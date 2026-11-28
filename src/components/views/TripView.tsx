@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import type { FlightInfo, RouteOption, TrainJourney, TripPreference, TripViewProps } from "@/src/types";
 import { getHotelDistance } from "@/src/utils/hotel";
-import { formatDistance } from "@/src/utils/format";
-import { formatDay } from "@/src/utils/date";
-import { LegFacts, SegmentList, TrainTimes } from "@/src/components/trip/Leg";
+import { formatDistance, timeOf } from "@/src/utils/format";
+import { dateOnly, formatDay } from "@/src/utils/date";
+import { resolveTimedSegments } from "@/src/utils/trip";
+import { LegFacts, SegmentList } from "@/src/components/trip/Leg";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap, TripMapDialog } from "@/src/components/trip/TripMap";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
+import { PriceTag } from "@/src/components/trip/PriceTag";
 import { walkingMinutes } from "@/src/components/trip/HotelPicker";
 import { IconArrow, IconBed, IconInfo, IconMap, IconStar } from "@/src/components/ui";
 
@@ -18,25 +20,56 @@ const PREFERENCES: TripPreference[] = ["fast", "cheap", "green"];
 function LegBlock({
   kind,
   date,
+  rawDate,
   option,
   loading,
+  pricesLoading,
   journeys,
   flights,
+  arriveBy,
+  leaveAfter,
   onChange,
 }: {
   kind: string;
   date: string;
+  rawDate?: string;
   option: RouteOption | null;
   loading: boolean;
+  pricesLoading?: boolean;
   journeys: TrainJourney[];
   flights: FlightInfo[];
+  arriveBy?: string;
+  leaveAfter?: string;
   onChange: () => void;
 }) {
+  const timedSegments = useMemo(() => {
+    if (!option) return [];
+    return resolveTimedSegments({
+      option,
+      journey: journeys[0],
+      flights,
+      date: rawDate,
+      arriveBy,
+      leaveAfter,
+      isReturn: kind === "Retour",
+    });
+  }, [option, journeys, flights, rawDate, arriveBy, leaveAfter, kind]);
+
+  const legDepartureTime = timedSegments[0]?.departureTime;
+  const legArrivalTime = timedSegments[timedSegments.length - 1]?.arrivalTime;
+  const legDepartureDate = timedSegments[0]?.departureTime ? dateOnly(timedSegments[0].departureTime) : rawDate;
+
   return (
     <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-line">
       <div className="flex items-center justify-between gap-2 px-4 pt-3.5">
         <span className="eyebrow text-slate-500">
-          {kind} · {date}
+          {kind} · {formatDay(legDepartureDate || "") || date}
+          {legDepartureTime && (
+            <>
+              {" · "}
+              Départ à <span className="font-mono font-bold text-ink">{timeOf(legDepartureTime)}</span>
+            </>
+          )}
         </span>
         <button type="button" onClick={onChange} className="text-[14px] font-semibold text-ink underline underline-offset-4">
           Changer
@@ -46,7 +79,13 @@ function LegBlock({
         {loading ? (
           <div className="h-20 animate-pulse rounded-xl bg-mist" />
         ) : option ? (
-          <LegFacts option={option} journey={option.mode === "train" ? journeys[0] : undefined} />
+          <LegFacts
+            option={option}
+            journey={option.mode === "train" ? journeys[0] : undefined}
+            departureTime={legDepartureTime}
+            arrivalTime={legArrivalTime}
+            departureDate={legDepartureDate}
+          />
         ) : (
           <p className="text-[14px] text-slate-500">Aucun trajet trouvé. Touche « Changer » pour voir les options.</p>
         )}
@@ -58,22 +97,21 @@ function LegBlock({
             <span className="text-slate-400 transition-transform group-open:rotate-90">›</span>
           </summary>
           <div className="grid gap-3 px-4 pb-4">
-            <SegmentList option={option} flights={flights} />
-            {option.mode === "train" && <TrainTimes journeys={journeys} />}
+            <SegmentList option={option} flights={flights} segments={timedSegments} />
           </div>
         </details>
       )}
       {option && !loading && (
-        <div className="flex items-center justify-between border-t border-line bg-page px-4 py-2.5 text-[13px] text-slate-500">
-          <span>Prix estimé</span>
-          <span className="font-display text-[18px] font-extrabold text-ink">{option.price} €</span>
+        <div className="flex items-center justify-between gap-3 border-t border-line bg-page px-4 py-2.5">
+          <span className="text-[13px] text-slate-500">Prix</span>
+          <PriceTag option={option} loading={pricesLoading} size="lg" />
         </div>
       )}
     </section>
   );
 }
 
-function HotelBlock({ trip, onChange }: { trip: TripViewProps["trip"]; onChange: () => void }) {
+function HotelBlock({ trip, onChange, onRemove }: { trip: TripViewProps["trip"]; onChange: () => void; onRemove?: () => void }) {
   const h = trip.hotel;
   const d = h ? getHotelDistance(h, trip.venue) : null;
   return (
@@ -82,9 +120,16 @@ function HotelBlock({ trip, onChange }: { trip: TripViewProps["trip"]; onChange:
         <span className="eyebrow text-slate-500">
           Nuit · {trip.nights} nuit{trip.nights > 1 ? "s" : ""}
         </span>
-        <button type="button" onClick={onChange} className="text-[14px] font-semibold text-ink underline underline-offset-4">
-          Changer
-        </button>
+        <span className="flex items-center gap-3">
+          {onRemove && (
+            <button type="button" onClick={onRemove} className="text-[14px] font-semibold text-slate-500 underline underline-offset-4">
+              Retirer
+            </button>
+          )}
+          <button type="button" onClick={onChange} className="text-[14px] font-semibold text-ink underline underline-offset-4">
+            Changer
+          </button>
+        </span>
       </div>
       {trip.hotelLoading && !h ? (
         <div className="m-4 h-24 animate-pulse rounded-xl bg-mist" />
@@ -135,12 +180,16 @@ function HotelBlock({ trip, onChange }: { trip: TripViewProps["trip"]; onChange:
   );
 }
 
-// TODO #137 : inutilisé tant que withHotel est forcé à true dans BundleBuilder.
-function DayTripNote() {
+function DayTripNote({ onAdd }: { onAdd: () => void }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-2xl border border-dashed border-line bg-white p-4 text-[14px] text-slate-500">
-      <IconInfo size={18} className="mt-0.5 shrink-0" />
-      <span>Aller-retour dans la journée : pas besoin d&apos;hôtel.</span>
+    <div className="flex items-start gap-2.5 rounded-2xl border border-dashed border-line bg-white p-4">
+      <IconInfo size={18} className="mt-0.5 shrink-0 text-slate-500" />
+      <div className="grid gap-2">
+        <p className="text-[14px] text-slate-500">Aller-retour dans la journée : pas d&apos;hôtel proposé. Tu passes directement au transport.</p>
+        <button type="button" onClick={onAdd} className="w-fit rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-ink ring-1 ring-line hover:bg-mist">
+          Ajouter un hôtel
+        </button>
+      </div>
     </div>
   );
 }
@@ -149,11 +198,12 @@ function TotalCard({ trip, onBook }: { trip: TripViewProps["trip"]; onBook: () =
   const parts = [`Aller ${trip.total.outbound} €`];
   if (trip.withHotel && trip.hotel) parts.push(`Hôtel ${trip.total.hotel} €`);
   if (trip.roundTrip) parts.push(`Retour ${trip.total.ret} €`);
+  const totalLabel = trip.total.allLive ? "Total" : "Total estimé";
   return (
     <div className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-line">
       <div className="flex items-center gap-4">
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <span className="text-[12px] text-slate-500">Total estimé</span>
+          <span className="text-[12px] text-slate-500">{totalLabel}</span>
           <span className="font-display text-[28px] font-extrabold leading-none text-ink">{trip.total.total}&nbsp;€</span>
         </div>
         <button
@@ -176,7 +226,7 @@ function TotalCard({ trip, onBook }: { trip: TripViewProps["trip"]; onBook: () =
   );
 }
 
-export function TripView({ trip, onGo, onOpenPanel, onPreference }: TripViewProps) {
+export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, onRemoveHotel }: TripViewProps) {
   const title = `${trip.departure?.name ?? "Départ"} → ${trip.venue?.name ?? "Événement"}`;
   const subtitles = {
     home: title,
@@ -220,23 +270,33 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference }: TripViewProp
         <LegBlock
           kind="Aller"
           date={formatDay(trip.checkin)}
+          rawDate={trip.checkin}
           option={trip.outbound}
           loading={trip.optionsLoading}
+          pricesLoading={trip.pricesLoading}
           journeys={trip.outboundTrains}
           flights={trip.outboundFlights}
+          arriveBy={trip.arriveBy}
           onChange={() => onOpenPanel("outbound")}
         />
 
-        {trip.withHotel ? <HotelBlock trip={trip} onChange={() => onOpenPanel("hotel")} /> : <DayTripNote />}
+        {trip.withHotel ? (
+          <HotelBlock trip={trip} onChange={() => onOpenPanel("hotel")} onRemove={trip.sameDay ? onRemoveHotel : undefined} />
+        ) : (
+          <DayTripNote onAdd={onAddHotel} />
+        )}
 
         {trip.roundTrip && (
           <LegBlock
             kind="Retour"
             date={formatDay(trip.returnDate)}
+            rawDate={trip.returnDate}
             option={trip.ret}
             loading={trip.optionsLoading}
+            pricesLoading={trip.pricesLoading}
             journeys={trip.returnTrains}
             flights={trip.returnFlights}
+            leaveAfter={trip.leaveAfter}
             onChange={() => onOpenPanel("return")}
           />
         )}
@@ -259,7 +319,7 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference }: TripViewProp
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white px-4 py-3 lg:hidden">
         <div className="mx-auto flex max-w-xl items-center gap-4">
           <div className="grid">
-            <span className="text-[12px] text-slate-500">Total estimé</span>
+            <span className="text-[12px] text-slate-500">{trip.total.allLive ? "Total" : "Total estimé"}</span>
             <span className="font-display text-[24px] font-extrabold leading-none text-ink">{trip.total.total} €</span>
           </div>
           <button

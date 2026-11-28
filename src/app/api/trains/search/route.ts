@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { SNCFSection, TrainDetail } from "@/src/types";
 import { formatSncfDate, toSncfDateTime } from "@/src/utils/date";
-import { sncfConfig } from "@/src/config";
+import { apiCacheConfig, sncfConfig } from "@/src/config";
+import { cached } from "@/src/lib/api-cache";
 
 export async function GET(request: NextRequest) {
   const fromId = request.nextUrl.searchParams.get("from");
@@ -33,6 +34,24 @@ export async function GET(request: NextRequest) {
 
   const url = `${sncfConfig.baseUrl}/coverage/sncf/journeys?${params}`;
 
+  // With a datetime it is a real timetable (short TTL). Without one, callers only read
+  // durations (short-haul flight check), which are stable: a few hours is fine.
+  const policy = sncfDateTime ? apiCacheConfig.policies.trainTimetable : apiCacheConfig.policies.trainDuration;
+
+  try {
+    const { data: journeys, status } = await cached({
+      provider: "sncf",
+      key: `journeys:${fromId}:${toId}:${sncfDateTime || "now"}:${represents}`,
+      ...policy,
+      fetcher: () => fetchJourneys(url, apiKey),
+    });
+    return Response.json({ journeys }, { headers: { "X-Cache": status } });
+  } catch {
+    return Response.json({ journeys: [], degraded: true }, { status: 503 });
+  }
+}
+
+async function fetchJourneys(url: string, apiKey: string) {
   const res = await fetch(url, {
     headers: {
       Authorization: `Basic ${btoa(apiKey + ":")}`,
@@ -40,16 +59,16 @@ export async function GET(request: NextRequest) {
   });
 
   if (!res.ok) {
-    return Response.json({ error: `SNCF API error: ${res.status}` }, { status: res.status });
+    throw new Error(`SNCF API error: ${res.status}`);
   }
 
   const data = await res.json();
 
   if (!data.journeys?.length) {
-    return Response.json({ journeys: [] });
+    return [];
   }
 
-  const journeys = data.journeys.map(
+  return data.journeys.map(
     (j: {
       duration: number;
       departure_date_time: string;
@@ -60,26 +79,36 @@ export async function GET(request: NextRequest) {
       fare?: { total?: { value?: string } };
     }) => {
       // Extract each train in the journey
-      const trains: TrainDetail[] = j.sections
-        .filter((s) => s.type === "public_transport")
-        .map((s) => {
-          const di = s.display_informations;
-          const commercialMode = di?.commercial_mode || "";
-          const tripNumber = di?.headsign || di?.trip_short_name || di?.code || "";
-          const label = di?.label || "";
+      const ptSections = j.sections.filter((s) => s.type === "public_transport");
+      const trains: TrainDetail[] = ptSections.map((s, idx) => {
+        const di = s.display_informations;
+        const commercialMode = di?.commercial_mode || "";
+        const tripNumber = di?.headsign || di?.trip_short_name || di?.code || "";
+        const label = di?.label || "";
 
-          return {
-            type: commercialMode,
-            name: `${commercialMode} ${label}`.trim() || `Train ${tripNumber}`,
-            number: tripNumber,
-            network: di?.network || "SNCF",
-            direction: di?.direction || "",
-            departureStation: s.from?.stop_area?.name || s.from?.name || "",
-            arrivalStation: s.to?.stop_area?.name || s.to?.name || "",
-            departureTime: s.departure_date_time ? formatSncfDate(s.departure_date_time) : "",
-            arrivalTime: s.arrival_date_time ? formatSncfDate(s.arrival_date_time) : "",
-          };
-        });
+        let waitTimeAfterMinutes: number | undefined;
+        const nextDep = ptSections[idx + 1]?.departure_date_time;
+        if (idx < ptSections.length - 1 && s.arrival_date_time && nextDep) {
+          const arrTime = Date.parse(formatSncfDate(s.arrival_date_time));
+          const depTime = Date.parse(formatSncfDate(nextDep));
+          if (Number.isFinite(arrTime) && Number.isFinite(depTime) && depTime >= arrTime) {
+            waitTimeAfterMinutes = Math.round((depTime - arrTime) / 60000);
+          }
+        }
+
+        return {
+          type: commercialMode,
+          name: `${commercialMode} ${label}`.trim() || `Train ${tripNumber}`,
+          number: tripNumber,
+          network: di?.network || "SNCF",
+          direction: di?.direction || "",
+          departureStation: s.from?.stop_area?.name || s.from?.name || "",
+          arrivalStation: s.to?.stop_area?.name || s.to?.name || "",
+          departureTime: s.departure_date_time ? formatSncfDate(s.departure_date_time) : "",
+          arrivalTime: s.arrival_date_time ? formatSncfDate(s.arrival_date_time) : "",
+          waitTimeAfterMinutes,
+        };
+      });
 
       // Collect geojson coordinates from all sections
       const coordinates: [number, number][] = [];
@@ -102,6 +131,4 @@ export async function GET(request: NextRequest) {
       };
     }
   );
-
-  return Response.json({ journeys });
 }

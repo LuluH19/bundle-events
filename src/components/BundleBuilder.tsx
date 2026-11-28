@@ -18,14 +18,17 @@ import type {
   TripPreference,
   TripSummary,
   Venue,
+  VenuePickSource,
 } from "@/src/types";
 import { STEPS } from "@/src/types";
-import { addDaysIso, dateOnly, formatDay, outboundSearch, returnSearch } from "@/src/utils/date";
+import { addDaysIso, dateOnly, formatDay, isSameDayTrip, outboundSearch, returnSearch } from "@/src/utils/date";
 import { pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
-import { stayNights, tripTotal } from "@/src/utils/trip";
+import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
+import { venueProvider } from "@/src/utils/analytics";
 import { searchLocation } from "@/src/services/geocoding";
 import { searchEvents } from "@/src/services/events";
 import { computeOptions, fetchFlightInfo, fetchTrainInfo } from "@/src/services/travel";
+import { quoteOptions } from "@/src/services/prices";
 import { createBundle, updateBundle, fetchBundle } from "@/src/services/bundles";
 import { Header } from "@/src/components/layout/Header";
 import { HomeView } from "@/src/components/views/HomeView";
@@ -50,6 +53,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const [cached] = useState(() => readTripCache(uuid));
   const snap = cached?.snapshot;
   const [hydrated, setHydrated] = useState(!uuid || !!cached);
+  // The saved bundle could not be read: never autosave the empty state over it.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [departure, setDeparture] = useState<Location | null>(snap?.departure ?? null);
   const [venue, setVenue] = useState<Location | null>(snap?.venue ?? null);
   const [checkin, setCheckin] = useState(snap?.checkin ?? "");
@@ -74,12 +79,15 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const [returnTrains, setReturnTrains] = useState<TrainJourney[]>(cached?.returnTrains ?? []);
   const [outboundFlights, setOutboundFlights] = useState<FlightInfo[]>(cached?.outboundFlights ?? []);
   const [returnFlights, setReturnFlights] = useState<FlightInfo[]>(cached?.returnFlights ?? []);
+  const [outPricesLoading, setOutPricesLoading] = useState(false);
+  const [retPricesLoading, setRetPricesLoading] = useState(false);
 
   const [hotelRadius, setHotelRadius] = useState(10);
   const [hotelResults, setHotelResults] = useState<HotelMapItem[]>(cached?.hotelResults ?? []);
   const [hotelFetching, setHotelFetching] = useState(false);
   const [hotelError, setHotelError] = useState("");
   const [selectedHotel, setSelectedHotel] = useState<HotelMapItem | null>(snap?.selectedHotel ?? null);
+  const [hotelOptIn, setHotelOptIn] = useState(() => (snap ? restoredHotelOptIn(snap) : false));
 
   const [panel, setPanel] = useState<Panel>(null);
   const [shareOpen, setShareOpen] = useState(false);
@@ -89,16 +97,20 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const hotelsKeyRef = useRef(cached?.hotelsKey ?? "");
   const outTimesKeyRef = useRef(cached?.outTimesKey ?? "");
   const retTimesKeyRef = useRef(cached?.retTimesKey ?? "");
+  const outPricesKeyRef = useRef(cached?.outPricesKey ?? "");
+  const retPricesKeyRef = useRef(cached?.retPricesKey ?? "");
+  const venueMetaRef = useRef<{ city: string; provider: string } | null>(null);
+  const stepRef = useRef(step);
   const preferenceRef = useRef(preference);
   useEffect(() => {
     preferenceRef.current = preference;
   }, [preference]);
+  useEffect(() => {
+    stepRef.current = step;
+  }, [step]);
 
-  const sameDay = roundTrip && !!checkin && !!checkout && dateOnly(checkout) === dateOnly(checkin);
-  // TODO #137 : temporaire, un aller-retour dans la journée garde un hôtel (1 nuit, check-out J+1).
-  // Quand #137 sera validé, supprimer la ligne `const withHotel = true;` et décommenter la suivante.
-  // const withHotel = !sameDay;
-  const withHotel = true;
+  const sameDay = isSameDayTrip(roundTrip, checkin, checkout);
+  const withHotel = !sameDay || hotelOptIn;
   const stayCheckout = useMemo(() => {
     if (!checkin) return "";
     if (roundTrip && checkout && !sameDay) return dateOnly(checkout);
@@ -127,13 +139,14 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
       roundTrip,
       outboundOption: outboundOptions.find((o) => o.id === selectedOutboundId) || null,
       returnOption: returnOptions.find((o) => o.id === selectedReturnId) || null,
-      selectedHotel,
+      selectedHotel: withHotel ? selectedHotel : null,
+      hotelOptIn: sameDay ? hotelOptIn : undefined,
       preference,
       arriveBy,
       leaveAfter,
       booked,
     }),
-    [departure, venue, checkin, checkout, roundTrip, outboundOptions, selectedOutboundId, returnOptions, selectedReturnId, selectedHotel, preference, arriveBy, leaveAfter, booked]
+    [departure, venue, checkin, checkout, roundTrip, outboundOptions, selectedOutboundId, returnOptions, selectedReturnId, selectedHotel, hotelOptIn, sameDay, withHotel, preference, arriveBy, leaveAfter, booked]
   );
 
   useEffect(() => {
@@ -147,6 +160,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
           return;
         }
         const d = record.data || ({} as BundleSnapshot);
+        posthog.capture("bundle_opened", { step: stepRef.current, round_trip: d.roundTrip ?? true });
         setDeparture(d.departure ?? null);
         setVenue(d.venue ?? null);
         setCheckin(d.checkin ?? "");
@@ -162,14 +176,24 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         setReturnOptions(retOpt ? [retOpt] : []);
         setSelectedOutboundId(outOpt?.id ?? null);
         setSelectedReturnId(retOpt?.id ?? null);
-        setSelectedHotel(d.selectedHotel ?? null);
+        const optIn = restoredHotelOptIn({
+          roundTrip: d.roundTrip ?? true,
+          checkin: d.checkin ?? "",
+          checkout: d.checkout ?? "",
+          hotelOptIn: d.hotelOptIn,
+          selectedHotel: d.selectedHotel ?? null,
+        });
+        const keepHotel = !isSameDayTrip(d.roundTrip ?? true, d.checkin ?? "", d.checkout ?? "") || optIn;
+        setSelectedHotel(keepHotel ? (d.selectedHotel ?? null) : null);
+        setHotelOptIn(optIn);
         setOptionsLoading(!!(d.departure && d.venue));
-        setHotelFetching(!!(d.venue && d.checkin));
+        setHotelFetching(!!(d.venue && d.checkin && keepHotel));
         setHydrated(true);
       })
       .catch(() => {
         if (!cancelled) {
           setOptionsLoading(false);
+          setLoadFailed(true);
           setHydrated(true);
         }
       });
@@ -179,13 +203,13 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   }, [uuid, hydrated, router]);
 
   useEffect(() => {
-    if (!uuid || !hydrated) return;
+    if (!uuid || !hydrated || loadFailed) return;
     const snapshot = buildSnapshot();
     const t = setTimeout(() => {
       updateBundle(uuid, snapshot).catch(() => {});
     }, 600);
     return () => clearTimeout(t);
-  }, [uuid, hydrated, buildSnapshot]);
+  }, [uuid, hydrated, loadFailed, buildSnapshot]);
 
   useEffect(() => {
     if (!depSearch.trim() || departure) return;
@@ -290,6 +314,54 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   }, [onTripPages, departure, venue, ret, returnDate, leaveAfter, arriveBy, sameDay]);
 
   useEffect(() => {
+    if (!onTripPages || !outboundOptions.length || !checkin) return;
+    const search = outboundSearch(checkin, arriveBy || undefined, new Date());
+    if (!search) return;
+    const key = `${optionsKeyRef.current}|${search.iso}|${search.represents}`;
+    if (outPricesKeyRef.current === key && outboundOptions.every((o) => o.quote)) return;
+    let cancelled = false;
+    setOutPricesLoading(true);
+    quoteOptions(outboundOptions, search)
+      .then((quoted) => {
+        if (cancelled) return;
+        outPricesKeyRef.current = key;
+        setOutboundOptions(quoted);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setOutPricesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- quote once per optionsKey + search window; options identity updates after quote
+  }, [onTripPages, checkin, arriveBy, outboundOptions.length, optionsLoading]);
+
+  useEffect(() => {
+    if (!onTripPages || !roundTrip || !returnOptions.length || !returnDate) return;
+    const search = returnSearch(returnDate, leaveAfter || undefined, new Date(), sameDay ? arriveBy || undefined : undefined);
+    if (!search) return;
+    const key = `${optionsKeyRef.current}|${search.iso}|${search.represents}`;
+    if (retPricesKeyRef.current === key && returnOptions.every((o) => o.quote)) return;
+    let cancelled = false;
+    setRetPricesLoading(true);
+    quoteOptions(returnOptions, search)
+      .then((quoted) => {
+        if (cancelled) return;
+        retPricesKeyRef.current = key;
+        setReturnOptions(quoted);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setRetPricesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- quote once per optionsKey + search window; options identity updates after quote
+  }, [onTripPages, roundTrip, returnDate, leaveAfter, arriveBy, sameDay, returnOptions.length, optionsLoading]);
+
+  useEffect(() => {
     if (!venue || !checkin || !stayCheckout || !withHotel) return;
     const key = `${venue.coords.lat},${venue.coords.lng}|${dateOnly(checkin)}|${dateOnly(stayCheckout)}`;
     if (hotelsKeyRef.current === key) return;
@@ -324,13 +396,25 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     return () => {
       cancelled = true;
       clearTimeout(t);
+      // The pending request is dropped (e.g. hotel unchecked): never leave the spinner on.
+      setHotelFetching(false);
     };
   }, [venue, checkin, stayCheckout, withHotel]);
+
+  const clearQuotes = (opts: RouteOption[]) =>
+    opts.map((o) => {
+      const next = { ...o };
+      delete next.quote;
+      delete next.modeQuotes;
+      return next;
+    });
 
   const resetRoutes = () => {
     optionsKeyRef.current = "";
     outTimesKeyRef.current = "";
     retTimesKeyRef.current = "";
+    outPricesKeyRef.current = "";
+    retPricesKeyRef.current = "";
     setOutboundOptions([]);
     setReturnOptions([]);
     setSelectedOutboundId(null);
@@ -339,6 +423,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     setReturnTrains([]);
     setOutboundFlights([]);
     setReturnFlights([]);
+    setOutPricesLoading(false);
+    setRetPricesLoading(false);
     setBooked({});
   };
 
@@ -367,8 +453,10 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     if (!val.trim()) setVenueResults([]);
   };
 
-  const handlePickVenue = (v: Venue) => {
-    posthog.capture("venue_selected", { source: "search" });
+  const handlePickVenue = (v: Venue, source: VenuePickSource) => {
+    const provider = venueProvider(v.id);
+    venueMetaRef.current = { city: v.city, provider };
+    posthog.capture("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
     setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address });
     setVenueSearch("");
     setVenueResults([]);
@@ -376,11 +464,13 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     resetRoutes();
     setHotelResults([]);
     setHotelError("");
-    setHotelFetching(true);
+    hotelsKeyRef.current = "";
+    setHotelFetching(withHotel);
     if (departure) setOptionsLoading(true);
   };
 
   const handleClearVenue = () => {
+    venueMetaRef.current = null;
     setVenue(null);
     setVenueSearch("");
     setVenueResults([]);
@@ -401,17 +491,40 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
 
   const handleDates = (d: DateSelection) => {
     const changed = d.checkin !== dateOnly(checkin) || d.checkout !== dateOnly(checkout);
+    const timesChanged =
+      changed || d.arriveBy !== arriveBy || d.leaveAfter !== leaveAfter;
+    if (changed) {
+      const oneDay = isSameDayTrip(roundTrip, d.checkin, d.checkout);
+      posthog.capture("dates_selected", {
+        round_trip: roundTrip,
+        same_day: oneDay,
+        nights: roundTrip && d.checkout && !oneDay ? stayNights(d.checkin, d.checkout) : 0,
+        has_arrive_by: Boolean(d.arriveBy),
+        has_leave_after: Boolean(d.leaveAfter),
+      });
+    }
     setCheckin(d.checkin);
     setCheckout(d.checkout);
     setArriveBy(d.arriveBy);
     setLeaveAfter(d.leaveAfter);
     setOutboundTrains([]);
     setReturnTrains([]);
+    if (timesChanged) {
+      outTimesKeyRef.current = "";
+      retTimesKeyRef.current = "";
+      outPricesKeyRef.current = "";
+      retPricesKeyRef.current = "";
+      setOutboundOptions((prev) => clearQuotes(prev));
+      setReturnOptions((prev) => clearQuotes(prev));
+    }
     if (changed) {
+      const nextSameDay = isSameDayTrip(true, d.checkin, d.checkout);
       setSelectedHotel(null);
       setHotelResults([]);
       setHotelError("");
       setBooked({});
+      hotelsKeyRef.current = "";
+      if (nextSameDay) setHotelOptIn(false);
     }
   };
 
@@ -468,8 +581,29 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
 
   const handleChooseHotel = (h: HotelMapItem) => {
     posthog.capture("hotel_selected", { has_price: Boolean(h.pricePerNight), has_rating: Boolean(h.stars || h.rating) });
+    setHotelOptIn(true);
     setSelectedHotel(h);
     setPreference(null);
+    unbook(["hotel"]);
+  };
+
+  const handleAddHotel = () => {
+    posthog.capture("hotel_opt_in", { enabled: true });
+    setHotelOptIn(true);
+    if (selectedHotel) return;
+    const next = venue && hotelResults.length ? pickHotel(hotelResults, venue.coords, preferenceRef.current ?? "fast") : null;
+    if (next) {
+      setSelectedHotel(next);
+      return;
+    }
+    hotelsKeyRef.current = "";
+    setHotelFetching(true);
+  };
+
+  const handleRemoveHotel = () => {
+    posthog.capture("hotel_opt_in", { enabled: false });
+    setHotelOptIn(false);
+    setSelectedHotel(null);
     unbook(["hotel"]);
   };
 
@@ -506,6 +640,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         returnFlights,
         outTimesKey: outTimesKeyRef.current,
         retTimesKey: retTimesKeyRef.current,
+        outPricesKey: outPricesKeyRef.current,
+        retPricesKey: retPricesKeyRef.current,
       },
     };
   });
@@ -521,16 +657,17 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const go = useCallback(
     (s: Step) => {
       if (s !== "home" && !uuid) return;
-      if (uuid && hydrated) {
+      if (uuid && hydrated && !loadFailed) {
         const snapshot = rememberTrip(uuid);
         if (snapshot) updateBundle(uuid, snapshot).catch(() => {});
       }
       router.push(pathFor(s));
     },
-    [uuid, hydrated, rememberTrip, router, pathFor]
+    [uuid, hydrated, loadFailed, rememberTrip, router, pathFor]
   );
 
   const canCompose = !!(departure && venue && checkin && (!roundTrip || checkout));
+  const total = tripTotal({ outbound, ret, hotel: selectedHotel, nights, roundTrip, withHotel });
 
   const handleCompose = useCallback(async () => {
     if (!canCompose) return;
@@ -542,15 +679,25 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     try {
       const snapshot = buildSnapshot();
       const id = await createBundle(snapshot);
-      posthog.capture("bundle_composed", { round_trip: roundTrip });
+      posthog.capture("bundle_composed", {
+        round_trip: roundTrip,
+        same_day: sameDay,
+        hotel_nights: withHotel ? nights : 0,
+        city: venueMetaRef.current?.city ?? null,
+        venue_provider: venueMetaRef.current?.provider ?? null,
+        outbound_mode: outbound?.mode ?? null,
+        return_mode: roundTrip ? ret?.mode ?? null : null,
+        preference,
+        estimated_total_eur: total.total > 0 ? Math.round(total.total) : null,
+      });
       rememberTrip(id);
       router.push(pathFor("trip", id));
     } catch {
       setComposing(false);
     }
-  }, [canCompose, uuid, go, buildSnapshot, rememberTrip, roundTrip, router, pathFor]);
+  }, [canCompose, uuid, go, buildSnapshot, rememberTrip, roundTrip, sameDay, withHotel, nights, outbound, ret, preference, total.total, router, pathFor]);
 
-  const total = tripTotal({ outbound, ret, hotel: selectedHotel, nights, roundTrip, withHotel });
+  const pricesLoading = outPricesLoading || retPricesLoading;
 
   const trip: TripSummary = {
     departure,
@@ -560,6 +707,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     stayCheckout,
     returnDate,
     roundTrip,
+    sameDay,
     withHotel,
     nights,
     outbound,
@@ -572,8 +720,11 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     outboundFlights,
     returnFlights,
     optionsLoading,
+    pricesLoading,
     hotelLoading,
     hotelError,
+    arriveBy,
+    leaveAfter,
   };
 
   const openPanel = (p: PanelKind) => setPanel(p);
@@ -628,7 +779,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         {step === "trip" && !missingSearch && optionsLoading && !outbound && <LoadingScreen embedded {...loadingCopy(roundTrip, withHotel)} />}
 
         {step === "trip" && !missingSearch && !(optionsLoading && !outbound) && (
-          <TripView trip={trip} onGo={go} onOpenPanel={openPanel} onPreference={handlePreference} />
+          <TripView trip={trip} onGo={go} onOpenPanel={openPanel} onPreference={handlePreference} onAddHotel={handleAddHotel} onRemoveHotel={handleRemoveHotel} />
         )}
 
         {step === "book" && !missingSearch && (
@@ -639,6 +790,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
             onGo={go}
             onOpenPanel={openPanel}
             onShare={() => setShareOpen(true)}
+            onAddHotel={handleAddHotel}
+            onRemoveHotel={handleRemoveHotel}
           />
         )}
       </main>
@@ -649,12 +802,14 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         roundTrip={roundTrip}
         onRoundTrip={step === "home" ? handleRoundTrip : undefined}
         dates={{ checkin, checkout, arriveBy, leaveAfter }}
+        stayCheckout={stayCheckout}
         onDates={handleDates}
         outboundOptions={outboundOptions}
         returnOptions={returnOptions}
         selectedOutboundId={selectedOutboundId}
         selectedReturnId={selectedReturnId}
         optionsLoading={optionsLoading}
+        pricesLoading={pricesLoading}
         onSelectOutbound={handleSelectOutbound}
         onSelectReturn={handleSelectReturn}
         hotels={hotelResults}

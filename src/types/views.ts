@@ -4,6 +4,9 @@ import type { Step } from "./step";
 
 export type PanelKind = "outbound" | "return" | "hotel" | "dates";
 
+/** Where a venue was picked from, sent as `source` on the `venue_selected` analytics event. */
+export type VenuePickSource = "search" | "home_ideas";
+
 export interface DepartureSuggestion {
   displayName: string;
   address: string;
@@ -18,6 +21,7 @@ export interface TripSummary {
   stayCheckout: string;
   returnDate: string;
   roundTrip: boolean;
+  sameDay: boolean;
   withHotel: boolean;
   nights: number;
   outbound: RouteOption | null;
@@ -30,8 +34,11 @@ export interface TripSummary {
   outboundFlights: FlightInfo[];
   returnFlights: FlightInfo[];
   optionsLoading: boolean;
+  pricesLoading: boolean;
   hotelLoading: boolean;
   hotelError: string;
+  arriveBy?: string;
+  leaveAfter?: string;
 }
 
 export interface TripViewProps {
@@ -39,6 +46,8 @@ export interface TripViewProps {
   onGo: (s: Step) => void;
   onOpenPanel: (p: PanelKind) => void;
   onPreference: (p: TripPreference) => void;
+  onAddHotel: () => void;
+  onRemoveHotel: () => void;
 }
 
 export interface BookViewProps {
@@ -48,6 +57,8 @@ export interface BookViewProps {
   onGo: (s: Step) => void;
   onOpenPanel: (p: PanelKind) => void;
   onShare: () => void;
+  onAddHotel: () => void;
+  onRemoveHotel: () => void;
 }
 
 export interface HomeViewProps {
@@ -61,7 +72,7 @@ export interface HomeViewProps {
   venueSearch: string;
   setVenueSearch: (v: string) => void;
   venueResults: Venue[];
-  onPickVenue: (v: Venue) => void;
+  onPickVenue: (v: Venue, source: VenuePickSource) => void;
   onClearVenue: () => void;
   dateLabel: string;
   onOpenDates: () => void;

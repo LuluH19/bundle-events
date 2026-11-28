@@ -11,7 +11,7 @@ docs/
 ├── getting-started/    Installation, environnement
 ├── architecture/       Couches, routing/URL, état & persistance
 ├── api/                Routes internes + APIs externes
-├── database/           Supabase (table bundles, migrations)
+├── database/           Supabase (bundles, cache des APIs)
 ├── design/             Design system
 ├── features/           Parcours, hôtels, transport, réservation, email
 └── contributing/       Conventions, tests, commits
@@ -27,6 +27,7 @@ docs/
 - [Vue d'ensemble (couches & flux)](./architecture/overview.md)
 - [Routing & URLs](./architecture/routing-and-urls.md)
 - [État & persistance](./architecture/state-and-persistence.md)
+- [Cache des APIs & fallbacks](./architecture/api-cache.md)
 
 ### API
 - [Routes internes (`/api/*`)](./api/internal-routes.md)
@@ -44,6 +45,7 @@ docs/
 - [Algorithme de transport](./features/transport-routing.md)
 - [Liens de réservation](./features/booking-links.md)
 - [Sauvegarde & email](./features/save-and-email.md)
+- [Analytics PostHog](./features/analytics.md)
 - [Compte utilisateur & historique](./features/account.md)
 
 ### Contribution

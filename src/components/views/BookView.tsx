@@ -7,13 +7,17 @@ import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/ut
 import { formatDay } from "@/src/utils/date";
 import { MODE_COLOR } from "@/src/utils/constants/transport";
 import { getHotelDistance } from "@/src/utils/hotel";
-import { formatDistance, formatDuration } from "@/src/utils/format";
+import { formatDistance, formatDuration, timeOf } from "@/src/utils/format";
+import { resolveTimedSegments } from "@/src/utils/trip";
+import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
-import { walkingMinutes } from "@/src/components/trip/HotelPicker";
+import { PriceTag } from "@/src/components/trip/PriceTag";
+import { HotelConditionsLine, walkingMinutes } from "@/src/components/trip/HotelPicker";
+import { transportConditions } from "@/src/utils/fare-conditions";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap } from "@/src/components/trip/TripMap";
-import { IconBed, IconBus, IconCheck, IconChevron, IconExternal, IconShare, IconStar, IconTrain, MODE_ICON } from "@/src/components/ui";
+import { IconBed, IconBus, IconCheck, IconChevron, IconExternal, IconInfo, IconShare, IconStar, IconTrain, MODE_ICON } from "@/src/components/ui";
 
 type LegItem = {
   key: "outbound" | "return";
@@ -42,22 +46,34 @@ function legLinks(trip: TripSummary): { outbound: BookingLink[]; ret: BookingLin
   };
 }
 
+function linkPriceLabel(option: RouteOption, link: BookingLink): string | null {
+  if (!TICKETED.has(link.mode)) return null;
+  const part = option.modeQuotes?.[link.mode as "plane" | "train" | "bus"];
+  if (!part) return null;
+  const approx = part.source !== "live" ? "≈ " : "";
+  if (link.roundTrip) return `${approx}${part.amount * 2} € A/R`;
+  return `${approx}${part.amount} €`;
+}
+
 function ActionLinks({
   links,
   booked,
   onOpened,
   bookable,
+  option,
 }: {
   links: BookingLink[];
   booked: boolean;
   onOpened: (l: BookingLink) => void;
   bookable?: boolean;
+  option?: RouteOption;
 }) {
   return (
     <>
       {links.map((l, i) => {
         const primary = i === 0 && !booked;
         const verb = bookable || TICKETED.has(l.mode) ? (booked ? "Revoir sur" : "Réserver sur") : "Itinéraire sur";
+        const price = option ? linkPriceLabel(option, l) : null;
         return (
           <a
             key={`${l.provider}-${l.mode}`}
@@ -69,12 +85,41 @@ function ActionLinks({
               primary ? "bg-billet text-white hover:bg-billet-600" : "bg-white text-ink ring-1 ring-inset ring-line hover:bg-mist"
             }`}
           >
-            {verb} {l.provider}
-            {l.roundTrip ? " (aller-retour)" : ""} <IconExternal size={15} />
+            <span className="min-w-0 flex-1 text-left">
+              {verb} {l.provider}
+              {l.roundTrip ? " (aller-retour)" : ""}
+            </span>
+            {price ? <span className="shrink-0 tabular-nums opacity-90">{price}</span> : null}
+            <IconExternal size={15} className="shrink-0" />
           </a>
         );
       })}
     </>
+  );
+}
+
+function TransportConditions({ option, links }: { option: RouteOption; links: BookingLink[] }) {
+  const carriers = transportConditions(option);
+  const plane = links.find((l) => l.mode === "plane");
+  if (!carriers.length && !plane) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-slate-500">
+      Échange et annulation :
+      {carriers.map((c, i) => (
+        <span key={c.mode} className="inline-flex items-center gap-1.5">
+          {i > 0 && "·"}
+          <a
+            href={c.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-semibold text-ink underline underline-offset-2"
+          >
+            conditions {c.carrier} <IconExternal size={12} />
+          </a>
+        </span>
+      ))}
+      {plane && <span>{carriers.length ? "· " : ""}selon la compagnie aérienne, affichées sur {plane.provider}</span>}
+    </p>
   );
 }
 
@@ -176,20 +221,35 @@ function LegCard({
       />
       <div className="flex flex-1 flex-col gap-2 px-4 pb-4 pt-2">
         <Badge>{trip.preference ? PREFERENCE_LABEL[trip.preference] : "Ton choix"}</Badge>
-        <LegFacts option={option} journey={option.mode === "train" ? journeys[0] : undefined} />
-        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <span className="font-display text-[22px] font-extrabold text-ink">{option.price} €</span>
-          <span className="text-[12px] text-slate-500">Prix estimé · vendu par {item.links[0]?.provider ?? "le transporteur"}</span>
+        <LegFacts
+          option={option}
+          journey={option.mode === "train" ? journeys[0] : undefined}
+          departureDate={item.key === "outbound" ? trip.checkin : trip.returnDate}
+        />
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5">
+          {item.includedInRoundTrip ? (
+            <span className="grid gap-0.5">
+              <span className="font-display text-[22px] font-extrabold text-ink">Inclus</span>
+              <span className="text-[12px] text-slate-500">Dans l&apos;aller-retour · équiv. {option.price}&nbsp;€ en aller simple</span>
+            </span>
+          ) : (
+            <PriceTag option={option} loading={trip.pricesLoading} size="lg" className="justify-items-start" />
+          )}
+          {!item.includedInRoundTrip && (
+            <span className="text-[12px] text-slate-500">Vendu par {item.links[0]?.provider ?? "le transporteur"}</span>
+          )}
         </div>
+        <TransportConditions option={option} links={item.links} />
         <div className="mt-auto grid gap-2 pt-2">
           {item.includedInRoundTrip ? (
             <p className="rounded-xl bg-page px-3 py-2.5 text-[13px] text-slate-500">
-              Inclus dans la réservation aller-retour de la carte Aller.
+              Réserve l&apos;aller-retour depuis la carte Aller (Kayak / Trainline). Le total additionne les allers simples ; le forfait A/R chez le vendeur peut être moins cher.
             </p>
           ) : (
             <ActionLinks
               links={item.links}
               booked={booked}
+              option={option}
               onOpened={(l) =>
                 posthog.capture("transport_booking_opened", {
                   booking_type: l.roundTrip ? "round_trip" : "one_way",
@@ -213,12 +273,14 @@ function HotelCard({
   booked,
   onToggle,
   onEdit,
+  onRemove,
 }: {
   hotel: HotelMapItem;
   trip: TripSummary;
   booked: boolean;
   onToggle: () => void;
   onEdit: () => void;
+  onRemove?: () => void;
 }) {
   const d = getHotelDistance(hotel, trip.venue);
   const link = getHotelBookingLink(hotel, trip.checkin, trip.stayCheckout, { adults: 1 });
@@ -272,6 +334,14 @@ function HotelCard({
           </span>
           <span className="text-[12px] text-slate-500">Vendu par {link.provider}</span>
         </div>
+        <div className="grid gap-0.5">
+          <HotelConditionsLine hotel={hotel} />
+          <p className="text-[12px] text-slate-500">
+            {hotel.refundable === undefined
+              ? `Conditions d'annulation à vérifier sur ${link.provider}.`
+              : `Conditions du tarif trouvé, à confirmer sur ${link.provider} avant de payer.`}
+          </p>
+        </div>
         <div className="mt-auto grid gap-2 pt-2">
           <ActionLinks
             links={[{ href: link.href, provider: link.provider, external: true, mode: "walking" }]}
@@ -280,9 +350,28 @@ function HotelCard({
             onOpened={(l) => posthog.capture("hotel_booking_opened", { provider: l.provider })}
           />
           <BookedToggle booked={booked} onToggle={onToggle} />
+          {onRemove && (
+            <button type="button" onClick={onRemove} className="justify-self-start text-[14px] font-semibold text-slate-500 underline underline-offset-4">
+              Retirer l&apos;hôtel
+            </button>
+          )}
         </div>
       </div>
     </article>
+  );
+}
+
+function DayTripHotelNote({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="order-3 flex items-start gap-2.5 rounded-2xl border border-dashed border-line bg-white p-4 md:order-none md:col-span-2">
+      <IconInfo size={18} className="mt-0.5 shrink-0 text-slate-500" />
+      <div className="grid gap-2">
+        <p className="text-[14px] text-slate-500">Aller-retour dans la journée : pas d&apos;hôtel proposé.</p>
+        <button type="button" onClick={onAdd} className="w-fit rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-ink ring-1 ring-line hover:bg-mist">
+          Ajouter un hôtel
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -332,7 +421,34 @@ function compactModes(option: RouteOption): RouteOption["mode"][] {
   return modes;
 }
 
-function RoadmapLeg({ option, from, to }: { option: RouteOption; from: string; to: string }) {
+function RoadmapLeg({
+  option,
+  from,
+  to,
+  journey,
+  flights,
+  date,
+  isReturn,
+}: {
+  option: RouteOption;
+  from: string;
+  to: string;
+  journey?: TrainJourney;
+  flights?: FlightInfo[];
+  date?: string;
+  isReturn?: boolean;
+}) {
+  const timedSegments = resolveTimedSegments({
+    option,
+    journey,
+    flights,
+    date,
+    isReturn,
+  });
+  const segments = timedSegments.length > 0 ? timedSegments : option.route.segments;
+  const depTime = segments[0]?.departureTime;
+  const arrTime = segments[segments.length - 1]?.arrivalTime;
+
   return (
     <details className="group rounded-xl bg-page">
       <summary className="flex cursor-pointer list-none items-center gap-2 p-3 [&::-webkit-details-marker]:hidden">
@@ -352,6 +468,11 @@ function RoadmapLeg({ option, from, to }: { option: RouteOption; from: string; t
           <span className="text-slate-400">→</span>
           <span className="break-words">{to}</span>
           <span className="w-full text-[12px] font-normal text-slate-500">
+            {depTime && arrTime ? (
+              <span className="font-mono font-bold text-ink mr-1">
+                {timeOf(depTime)} → {timeOf(arrTime)} ·{" "}
+              </span>
+            ) : null}
             {formatDuration(option.durationMin)} · <span className="group-open:hidden">voir les étapes</span>
             <span className="hidden group-open:inline">masquer les étapes</span>
           </span>
@@ -359,12 +480,24 @@ function RoadmapLeg({ option, from, to }: { option: RouteOption; from: string; t
         <IconChevron size={16} className="shrink-0 rotate-90 text-slate-500 transition-transform group-open:-rotate-90" />
       </summary>
       <ol className="grid gap-2 px-3 pb-3">
-        {option.route.segments.map((seg, i) => (
+        {segments.map((seg, i) => (
           <li key={i} className="flex min-w-0 flex-col items-start gap-1 text-[13px]">
             <ModeChip mode={seg.mode} label={seg.label} />
             <span className="min-w-0 max-w-full break-words text-ink">
               {seg.from.name} → {seg.to.name}
-              <span className="block text-[12px] text-slate-500">{formatDuration(seg.durationMinutes)}</span>
+              <span className="block text-[12px] text-slate-500">
+                {seg.departureTime && seg.arrivalTime && (
+                  <span className="font-mono font-bold text-ink mr-1.5">
+                    {timeOf(seg.departureTime)} → {timeOf(seg.arrivalTime)} ·
+                  </span>
+                )}
+                {formatDuration(seg.durationMinutes)}
+              </span>
+              {seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0 && (
+                <span className="mt-0.5 inline-block rounded bg-billet-soft px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+                  Correspondance · {formatDuration(seg.waitTimeMinutes)} d&apos;attente
+                </span>
+              )}
             </span>
           </li>
         ))}
@@ -380,7 +513,17 @@ function Roadmap({ trip }: { trip: TripSummary }) {
     <div className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-line">
       <h3 className="text-[17px] font-bold text-ink">Ta feuille de route</h3>
       <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-slate-500">{formatDay(trip.checkin)}</span>
-      {trip.outbound && <RoadmapLeg option={trip.outbound} from={home} to={venue} />}
+      {trip.outbound && (
+        <RoadmapLeg
+          option={trip.outbound}
+          from={home}
+          to={venue}
+          journey={trip.outboundTrains[0]}
+          flights={trip.outboundFlights}
+          date={trip.checkin}
+          isReturn={false}
+        />
+      )}
       {trip.withHotel && trip.hotel && (
         <div className="flex items-start gap-2 text-[13px]">
           <span className="rounded-md bg-walk px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">Hôtel</span>
@@ -390,7 +533,15 @@ function Roadmap({ trip }: { trip: TripSummary }) {
       {trip.roundTrip && trip.ret && (
         <>
           <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-slate-500">{formatDay(trip.returnDate)}</span>
-          <RoadmapLeg option={trip.ret} from={venue} to={home} />
+          <RoadmapLeg
+            option={trip.ret}
+            from={venue}
+            to={home}
+            journey={trip.returnTrains[0]}
+            flights={trip.returnFlights}
+            date={trip.returnDate}
+            isReturn={true}
+          />
         </>
       )}
     </div>
@@ -412,7 +563,7 @@ function Progress({ done, count }: { done: number; count: number }) {
   );
 }
 
-export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onShare }: BookViewProps) {
+export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onShare, onAddHotel, onRemoveHotel }: BookViewProps) {
   const links = legLinks(trip);
   const legs: LegItem[] = [];
   if (trip.outbound) {
@@ -435,7 +586,7 @@ export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onSh
   const returnLeg = legs.find((l) => l.key === "return");
   const subtitles = {
     home: `${trip.departure?.name ?? "Départ"} → ${trip.venue?.name ?? "Événement"}`,
-    trip: hasHotel ? "Hôtel, aller et retour" : "Aller et retour",
+    trip: trip.withHotel ? (trip.roundTrip ? "Hôtel, aller et retour" : "Hôtel et aller") : "Aller et retour",
     book: `${keys.length} réservation${keys.length > 1 ? "s" : ""}`,
   };
 
@@ -468,9 +619,11 @@ export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onSh
                 booked={!!booked.hotel}
                 onToggle={() => onToggleBooked("hotel")}
                 onEdit={() => onOpenPanel("hotel")}
+                onRemove={trip.sameDay ? onRemoveHotel : undefined}
               />
             </div>
           )}
+          {trip.sameDay && !trip.withHotel && <DayTripHotelNote onAdd={onAddHotel} />}
           <div className="order-2 md:order-none md:contents">{legCard(outboundLeg, !returnLeg)}</div>
           <div className="order-4 md:order-none md:contents">{legCard(returnLeg)}</div>
           <div className="order-5 md:order-none md:col-span-2">

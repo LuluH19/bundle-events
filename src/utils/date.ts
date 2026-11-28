@@ -1,9 +1,3 @@
-export function isoPlusDays(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 export function toDatetimeLocalValue(date: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -21,6 +15,11 @@ export function isDatetimeLocalAfter(value: string, than: string): boolean {
 
 export function dateOnly(iso: string): string {
   return iso.slice(0, 10);
+}
+
+/** Aller et retour choisis, et le même jour calendaire. */
+export function isSameDayTrip(roundTrip: boolean, checkin: string, checkout: string): boolean {
+  return roundTrip && !!checkin && !!checkout && dateOnly(checkout) === dateOnly(checkin);
 }
 
 export function addDaysIso(iso: string, days: number): string {
