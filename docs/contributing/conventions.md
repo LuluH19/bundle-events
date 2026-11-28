@@ -15,7 +15,7 @@
 
 ## Commits
 
-- `commitlint` (`.commitlintrc.json`) → format conventionnel (`feat:`, `fix:`, `chore:`, `style:`, …).
+- `commitlint` (`.commitlintrc.json`) → format conventionnel (`feat:`, `fix:`, `chore:`, `style:`, …). En CI, `@commitlint/cli` et `@commitlint/config-conventional` sont figés en 19.x, la version que l’action `wagoid/commitlint-github-action@v6` embarque : la 21.x ajoute la règle `header-breaking-change`, que l’action ne connaît pas, et fait échouer le job.
 
 ## Tests
 
