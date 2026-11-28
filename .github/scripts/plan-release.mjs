@@ -16,27 +16,19 @@ const isAncestor = (a, b) => {
 };
 
 const SEMVER_TAG = /^v\d+\.\d+\.\d+$/;
-const tag = process.env.TAG ?? "";
+const versions = sh("git tag --list --sort=-v:refname")
+  .split("\n")
+  .map((t) => t.trim())
+  .filter((t) => SEMVER_TAG.test(t));
+const tag = process.env.TAG || (versions.find((t) => isAncestor(t, "HEAD")) ?? "");
 
-if (!SEMVER_TAG.test(tag)) {
+if (!tag) {
   out("release", "false");
-  console.log(`${tag} is not a vX.Y.Z tag — no release.`);
+  console.log("No vX.Y.Z tag on main yet — no release. Tag a version first (bundle-tags).");
   process.exit(0);
 }
 
-sh("git fetch --quiet origin main");
-if (!isAncestor(tag, "origin/main")) {
-  out("release", "false");
-  console.log(`${tag} is not on main — no release. Tag a commit that reached production.`);
-  process.exit(0);
-}
-
-const previous =
-  sh("git tag --list --sort=-v:refname")
-    .split("\n")
-    .map((t) => t.trim())
-    .filter((t) => SEMVER_TAG.test(t) && t !== tag)
-    .find((t) => isAncestor(t, tag)) ?? "";
+const previous = versions.filter((t) => t !== tag).find((t) => isAncestor(t, tag)) ?? "";
 
 const subject = sh(`git tag --list ${tag} --format="%(contents:subject)"`);
 const message = sh(`git tag --list ${tag} --format="%(contents:body)"`).replace(/-----BEGIN PGP SIGNATURE-----[\s\S]*$/, "").trim();
@@ -70,5 +62,6 @@ if (previous) notes += `\n\n**Compare:** ${previous}...${tag}`;
 
 writeFileSync("release-notes.md", notes + "\n");
 out("release", "true");
+out("tag", tag);
 out("title", title.replace(/[\r\n]+/g, " "));
 console.log(`Release ${tag} "${title}" since ${previous || "the start"}.`);

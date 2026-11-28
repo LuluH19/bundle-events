@@ -2,18 +2,18 @@ name: Release
 
 on:
   push:
-    tags: ["v*.*.*"]
+    branches: [main]
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: release-main
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Publish the release of a pushed tag
+    name: Publish the release of the latest tag
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -24,21 +24,17 @@ jobs:
 
       - name: Write notes
         id: plan
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
-          node .github/scripts/plan-release.mjs
+        run: node .github/scripts/plan-release.mjs
 
       - name: Publish the release
         if: steps.plan.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.plan.outputs.tag }}
           TITLE: ${{ steps.plan.outputs.title }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; nothing to do."
+            echo "Release $TAG already exists; tag the new version first (bundle-tags)."
             exit 0
           fi
           gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file release-notes.md
