@@ -182,6 +182,8 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) s'exécute sur chaque push et 
 
 Le job `CI OK` agrège tous les jobs bloquants : c'est le seul check à rendre obligatoire dans la protection de branche. Sur les PR, un commentaire unique récapitule les résultats, la couverture, la taille du bundle client (comparée à la dernière valeur de la branche cible) et les scores Lighthouse. Sur les PR venant d'un fork, ce récapitulatif est écrit dans le résumé du job (token en lecture seule). L'installation des dépendances est factorisée dans `.github/actions/setup`.
 
+Les releases suivent les tags, jamais l'inverse : `.github/workflows/release.yml` ne crée aucun tag. Quand un tag `vX.Y.Z` est poussé sur un commit de `main`, il publie la release GitHub de ce tag (titre = première ligne du tag annoté, notes = son message puis les `feat`, `fix` et `perf` depuis le tag précédent, sans les scopes tests, docs, deps, ci, env et analytics ; `.github/scripts/plan-release.mjs`). Un tag hors de `main` ne publie rien. Les tags se posent à la main ou avec le skill d'équipe `bundle-tags`, seulement pour une version qu'un utilisateur peut remarquer. La publication déclenche la notification Discord (`discord-notify.yml`) si le secret `RELEASE_PAT` (token avec `contents: write`) est défini ; avec le `GITHUB_TOKEN` par défaut, la release est publiée sans notification.
+
 ## Déploiement
 
 Le projet est conçu pour être déployé sur **Vercel** :
