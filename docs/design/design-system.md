@@ -53,7 +53,7 @@ Source unique : `MODE_COLOR` dans `src/utils/constants/transport.ts`, utilisée 
 - **`ui.tsx`** — icônes SVG (`IconExternal`, `IconChevron`, `IconCalendar`, `IconInfo` ajoutées), `MODE_ICON`, primitives `Eyebrow`, `Chip`, `Button`.
 - **`Sheet.tsx`** — panneau générique : feuille qui monte du bas sur mobile ; sur ordinateur tiroir latéral (`variant="drawer"`) ou fenêtre centrée (`variant="modal"`). Échap ferme, défilement de la page bloqué.
 - **`StudentProjectNotice.tsx`** — bouton « Projet étudiant » à droite de l’en-tête (pastille blanche, `ring-line`, pas le rouge `billet`). Il ouvre une fenêtre modale : le site est un projet étudiant, les réservations se font ailleurs, puis le bouton sombre « Donner mon avis » ouvre le formulaire Google dans un nouvel onglet.
-- **`DateRangePicker.tsx`** — calendrier en plage + heures facultatives : bascule aller-retour / aller simple (accueil seulement), cases Aller / Retour (case active encadrée `billet`), bande continue `billet-soft` entre les deux dates, aperçu au survol (bande `billet-soft/60`, jour de retour cerclé `billet`).
+- **`DateRangePicker.tsx`** — calendrier en plage + heures facultatives : ni bascule ni cases Aller / Retour, une ligne d'aide (`aria-live`) au-dessus du calendrier indique la date attendue ; bande continue `billet-soft` entre les deux dates, aperçu au survol (bande `billet-soft/60`, jour de retour cerclé `billet`).
 - **`LoadingScreen.tsx`** / **`LogoLoader.tsx`** — écran d'attente : logo animé (étoile seule, sans orbite statique ni trait vers le centre) : un tracé orange part du pied gauche, passe en bas vers la droite, monte à droite, passe en haut, redescend à gauche et finit au centre de l'étoile, sa traînée s'effaçant derrière lui (3 couches `logo-trail-head/mid/tail`, dessinées au-dessus de l'étoile, dont l'épaisseur double progressivement) ; l'étoile pulse. Sans animation si `prefers-reduced-motion`. Titre et messages adaptés au voyage via `loadingCopy(roundTrip, withHotel)` (`src/utils/loading.ts`) : « On prépare ton aller-retour / aller simple », messages aller, hôtel, retour (retour seulement en aller-retour). Animations `logo-*` et `loading-bar` dans `globals.css`.
 - **`components/trip/`** — `Steps` (progression horizontale / verticale), `Leg` (faits, barre de modes, segments, horaires SNCF), `OptionList`, `HotelPicker`, `TripMap`, `TripPanels`.
 
@@ -65,7 +65,7 @@ Toutes les cartes d'une ligne ont la même hauteur. Le titre de la sortie est to
 
 Tout le contenu des pages suit le même axe : conteneur `mx-auto max-w-6xl` avec la marge **à l'intérieur** (`px-4 md:px-8`). Les fonds pleine largeur (hero, pied de page) portent la couleur ou l'image, et le conteneur à l'intérieur porte la marge. L'en-tête (logo) garde sa propre marge, sur toute la largeur.
 
-Le pied de page de l'accueil affiche le copyright et le lien vers le compte Instagram (`IconInstagram` + `@bundleevent`, ouvert dans un nouvel onglet). L'URL est dans `src/config/social.ts` (`socialConfig`).
+Le pied de page (`components/layout/Footer.tsx`, rendu par `BundleBuilder` sous `<main>` sur toutes les pages : accueil, Ton voyage, Réserver) affiche le copyright et le lien vers le compte Instagram (`IconInstagram` + `@bundleevent`, ouvert dans un nouvel onglet). L'URL est dans `src/config/social.ts` (`socialConfig`). Il garde de la place en bas pour ne pas passer sous les éléments fixes : `bottomSpace="mobile"` sur Ton voyage (barre Total + Réserver sur mobile), `"always"` sur Réserver (bouton flottant Partager).
 
 ## Ton éditorial
 
