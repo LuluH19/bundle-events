@@ -6,10 +6,9 @@ const out = (k, v) => {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`);
   else console.log(`${k}=${v}`);
 };
-
-const isAncestor = (ref) => {
+const isAncestor = (a, b) => {
   try {
-    execSync(`git merge-base --is-ancestor ${ref} HEAD`, { stdio: "ignore" });
+    execSync(`git merge-base --is-ancestor ${a} ${b}`, { stdio: "ignore" });
     return true;
   } catch {
     return false;
@@ -17,74 +16,59 @@ const isAncestor = (ref) => {
 };
 
 const SEMVER_TAG = /^v\d+\.\d+\.\d+$/;
-let lastTag = "";
-try {
-  const tags = sh("git tag --list --sort=-v:refname")
-    .split("\n")
-    .map((t) => t.trim())
-    .filter((t) => SEMVER_TAG.test(t));
-  lastTag = tags.find(isAncestor) ?? "";
-} catch {
-  lastTag = "";
-}
+const tag = process.env.TAG ?? "";
 
-const range = lastTag ? `${lastTag}..HEAD` : "HEAD";
-const SEP = "\u0001";
-const raw = sh(`git log ${range} --no-merges --pretty=format:%s${SEP}%b${SEP}%H`);
-const commits = raw ? raw.split("\n").map((l) => l.split(SEP)) : [];
-
-const CONV = /^(feat|fix|perf|refactor|revert|docs|chore|ci|test|style|build)(\([^)]*\))?(!)?:\s*(.+)$/i;
-const groups = { feat: [], fix: [], perf: [], refactor: [], revert: [] };
-let bump = ""; // major | minor | patch
-
-const rank = { patch: 1, minor: 2, major: 3 };
-const raise = (b) => {
-  if (!bump || rank[b] > rank[bump]) bump = b;
-};
-
-for (const [subject = "", body = ""] of commits) {
-  const m = subject.match(CONV);
-  const breaking = (m && m[3] === "!") || /\bBREAKING[ -]CHANGE\b/.test(`${subject}\n${body}`);
-  const type = m ? m[1].toLowerCase() : "";
-  const text = (m ? m[4] : subject).trim();
-  if (breaking) raise("major");
-  if (type === "feat") raise("minor");
-  else if (type === "fix" || type === "perf" || type === "refactor" || type === "revert") raise("patch");
-  if (groups[type]) {
-    const clean = text.charAt(0).toUpperCase() + text.slice(1);
-    if (!groups[type].includes(clean)) groups[type].push(clean);
-  }
-}
-
-if (!bump) {
+if (!SEMVER_TAG.test(tag)) {
   out("release", "false");
-  console.log("Only docs/chore/ci/test/style since", lastTag || "the start — no release.");
+  console.log(`${tag} is not a vX.Y.Z tag — no release.`);
   process.exit(0);
 }
 
-const [maj, min, pat] = (lastTag || "v0.0.0").replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
-const next =
-  bump === "major" ? `v${maj + 1}.0.0` : bump === "minor" ? `v${maj}.${min + 1}.0` : `v${maj}.${min}.${pat + 1}`;
+sh("git fetch --quiet origin main");
+if (!isAncestor(tag, "origin/main")) {
+  out("release", "false");
+  console.log(`${tag} is not on main — no release. Tag a commit that reached production.`);
+  process.exit(0);
+}
 
-const HEADINGS = {
-  feat: "✨ Features",
-  fix: "🐛 Fixes",
-  perf: "⚡ Performance",
-  refactor: "🔧 Internal",
-  revert: "⏪ Reverts",
-};
+const previous =
+  sh("git tag --list --sort=-v:refname")
+    .split("\n")
+    .map((t) => t.trim())
+    .filter((t) => SEMVER_TAG.test(t) && t !== tag)
+    .find((t) => isAncestor(t, tag)) ?? "";
 
-let notes = "";
-for (const key of ["feat", "fix", "perf", "refactor", "revert"]) {
+const subject = sh(`git tag --list ${tag} --format="%(contents:subject)"`);
+const message = sh(`git tag --list ${tag} --format="%(contents:body)"`).replace(/-----BEGIN PGP SIGNATURE-----[\s\S]*$/, "").trim();
+const title = subject && subject !== sh(`git log -1 --format=%s ${tag}`) ? subject : tag;
+
+const SEP = "\u0001";
+const raw = sh(`git log ${previous ? `${previous}..${tag}` : tag} --no-merges --pretty=format:%s${SEP}%H`);
+const CONV = /^(feat|fix|perf)(\(([^)]*)\))?!?:\s*(.+)$/i;
+const SKIP_SCOPES = new Set(["tests", "test", "docs", "doc", "deps", "deps-dev", "ci", "env", "analytics"]);
+const groups = { feat: [], fix: [], perf: [] };
+
+for (const line of raw ? raw.split("\n") : []) {
+  const m = line.split(SEP)[0].match(CONV);
+  if (!m || SKIP_SCOPES.has((m[3] ?? "").toLowerCase())) continue;
+  const text = m[4].trim();
+  const clean = text.charAt(0).toUpperCase() + text.slice(1);
+  const list = groups[m[1].toLowerCase()];
+  if (!list.includes(clean)) list.push(clean);
+}
+
+const HEADINGS = { feat: "✨ Features", fix: "🐛 Fixes", perf: "⚡ Performance" };
+let notes = message ? `${message}\n\n` : "";
+for (const key of ["feat", "fix", "perf"]) {
   if (!groups[key].length) continue;
   notes += `## ${HEADINGS[key]}\n`;
   for (const item of groups[key]) notes += `- ${item}\n`;
   notes += "\n";
 }
 notes = notes.trim() || "Update.";
-if (lastTag) notes += `\n\n**Compare:** ${lastTag}...${next}`;
+if (previous) notes += `\n\n**Compare:** ${previous}...${tag}`;
 
 writeFileSync("release-notes.md", notes + "\n");
 out("release", "true");
-out("version", next);
-console.log(`Next version: ${next} (${bump}) since ${lastTag || "start"}, ${commits.length} commits.`);
+out("title", title.replace(/[\r\n]+/g, " "));
+console.log(`Release ${tag} "${title}" since ${previous || "the start"}.`);
