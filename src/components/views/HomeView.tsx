@@ -5,8 +5,8 @@ import Image from "next/image";
 import posthog from "posthog-js";
 import type { HomeViewProps, Venue } from "@/src/types";
 import { searchEventIdeas } from "@/src/services/events";
-import { socialConfig } from "@/src/config";
-import { IconCalendar, IconClose, IconInstagram, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
+import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
+import { IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 
 interface Suggestion {
   key: string;
@@ -26,12 +26,13 @@ interface SearchFieldProps {
   suggestions: Suggestion[];
   onPick: (key: string) => void;
   onClear: () => void;
+  loading?: boolean;
 }
 
-function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided }: SearchFieldProps) {
+function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
-  const open = focus && !selected && suggestions.length > 0;
+  const open = focus && !selected && (suggestions.length > 0 || loading);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open) return;
@@ -86,7 +87,18 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
         </div>
       </div>
       {open && (
-        <ul id={`${id}-list`} role="listbox" className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
+        <ul
+          id={`${id}-list`}
+          role="listbox"
+          aria-busy={loading}
+          className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line"
+        >
+          {loading && (
+            <li role="presentation" className="flex items-center gap-2 px-3 py-2 text-[13px] text-slate-500">
+              <span className="h-3 w-3 animate-spin rounded-full border-2 border-line border-t-billet" aria-hidden />
+              Recherche…
+            </li>
+          )}
           {suggestions.map((s, i) => (
             <li key={s.key} role="option" aria-selected={i === active}>
               <button
@@ -112,18 +124,36 @@ const MY_POSITION = "my-position";
 
 const CITIES = ["Paris", "Lyon", "Marseille", "Bordeaux", "Lille", "Toulouse", "Nantes"];
 const ALL_CITIES = "Toutes";
+const ALL_CATEGORIES = { id: "", label: "Tout" };
+
+function Chip({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold ring-1 ring-inset ${
+        active ? "bg-nuit text-white ring-nuit" : "bg-white text-ink ring-line hover:bg-mist"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
 
 function CityIdeas({ onPick }: { onPick: (v: Venue) => void }) {
   const [city, setCity] = useState<string | null>(null);
+  const [category, setCategory] = useState("");
   const [ideas, setIdeas] = useState<Record<string, Venue[]>>({});
-  const key = city ?? ALL_CITIES;
+  const key = `${category}|${city ?? ALL_CITIES}`;
   const results = ideas[key];
   const loading = results === undefined;
+  const categoryLabel = EVENT_CATEGORIES.find((c) => c.id === category)?.label.toLowerCase();
 
   useEffect(() => {
     if (ideas[key] !== undefined) return;
     let cancelled = false;
-    searchEventIdeas(city ? [city] : CITIES)
+    searchEventIdeas(city ? [city] : CITIES, category || undefined)
       .catch(() => [] as Venue[])
       .then((r) => {
         if (!cancelled) setIdeas((prev) => ({ ...prev, [key]: r }));
@@ -131,40 +161,44 @@ function CityIdeas({ onPick }: { onPick: (v: Venue) => void }) {
     return () => {
       cancelled = true;
     };
-  }, [city, key, ideas]);
-
-  const chips = [ALL_CITIES, ...CITIES];
+  }, [city, category, key, ideas]);
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 md:px-8">
       <h2 className="font-display text-[26px] font-extrabold text-ink md:text-[32px]">Des idées de sortie</h2>
-      <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto">
-        {chips.map((c) => {
-          const active = c === key;
-          return (
-            <button
-              key={c}
-              type="button"
-              onClick={() => {
-                const next = c === ALL_CITIES || c === city ? null : c;
-                posthog.capture("event_ideas_filtered", { city: next ?? ALL_CITIES });
-                setCity(next);
-              }}
-              aria-pressed={active}
-              className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold ring-1 ring-inset ${
-                active ? "bg-nuit text-white ring-nuit" : "bg-white text-ink ring-line hover:bg-mist"
-              }`}
-            >
-              {c}
-            </button>
-          );
-        })}
+      <div role="group" aria-label="Type d'événement" className="no-scrollbar mt-4 flex gap-2 overflow-x-auto">
+        {[ALL_CATEGORIES, ...EVENT_CATEGORIES].map((c) => (
+          <Chip
+            key={c.id || "all"}
+            active={c.id === category}
+            label={c.label}
+            onClick={() => {
+              const next = c.id === category ? "" : c.id;
+              posthog.capture("event_ideas_filtered", { city: city ?? ALL_CITIES, category: next || ALL_CATEGORIES.label });
+              setCategory(next);
+            }}
+          />
+        ))}
+      </div>
+      <div role="group" aria-label="Ville" className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
+        {[ALL_CITIES, ...CITIES].map((c) => (
+          <Chip
+            key={c}
+            active={c === (city ?? ALL_CITIES)}
+            label={c}
+            onClick={() => {
+              const next = c === ALL_CITIES || c === city ? null : c;
+              posthog.capture("event_ideas_filtered", { city: next ?? ALL_CITIES, category: category || ALL_CATEGORIES.label });
+              setCity(next);
+            }}
+          />
+        ))}
       </div>
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {loading && [0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-mist" />)}
         {!loading && results.length === 0 && (
           <p className="text-[14px] text-slate-500">
-            {city ? `Rien trouvé à ${city} pour l'instant.` : "Rien trouvé pour l'instant."} Tape directement le nom de la salle plus haut.
+            {`Rien trouvé${categoryLabel ? ` en ${categoryLabel}` : ""}${city ? ` à ${city}` : ""} pour l'instant.`} Tape directement le nom de la salle plus haut.
           </p>
         )}
         {!loading &&
@@ -211,6 +245,7 @@ export function HomeView(props: HomeViewProps) {
     venueSearch,
     setVenueSearch,
     venueResults,
+    venueSearching,
     onPickVenue,
     onClearVenue,
     dateLabel,
@@ -272,20 +307,21 @@ export function HomeView(props: HomeViewProps) {
               id="venue"
               label="Pour quel événement ?"
               icon={<IconTicket size={18} />}
-              placeholder="Salle, stade, festival…"
+              placeholder="Salle, festival, adresse…"
               selected={venue?.name ?? null}
               query={venueSearch}
               onQuery={setVenueSearch}
               suggestions={venueResults.map((v) => ({
                 key: v.id,
                 title: v.name,
-                subtitle: [v.city, v.dateLabel].filter(Boolean).join(" · "),
+                subtitle: [v.city, v.dateLabel].filter(Boolean).join(" · ") || v.address,
               }))}
               onPick={(k) => {
                 const v = venueResults.find((x) => x.id === k);
                 if (v) onPickVenue(v, "search");
               }}
               onClear={onClearVenue}
+              loading={venueSearching}
             />
             <button
               type="button"
@@ -334,21 +370,6 @@ export function HomeView(props: HomeViewProps) {
 
       <CityIdeas onPick={(v) => onPickVenue(v, "home_ideas")} />
 
-      <footer className="border-t border-line py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-[13px] text-slate-500 sm:flex-row md:px-8">
-          <span>© 2026 Bundle Events</span>
-          <a
-            href={socialConfig.instagram.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Suivre Bundle Events sur ${socialConfig.instagram.label}`}
-            className="flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-mist hover:text-billet"
-          >
-            <IconInstagram size={18} />
-            {socialConfig.instagram.handle}
-          </a>
-        </div>
-      </footer>
     </div>
   );
 }

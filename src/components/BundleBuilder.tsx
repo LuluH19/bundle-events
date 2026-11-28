@@ -27,11 +27,13 @@ import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
 import { venueProvider } from "@/src/utils/analytics";
 import { reverseGeocode, searchLocation } from "@/src/services/geocoding";
 import { getCurrentCoords, isGeolocationGranted } from "@/src/utils/geolocation";
-import { searchEvents } from "@/src/services/events";
+import { cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents } from "@/src/services/events";
+import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
 import { computeOptions, fetchFlightInfo, fetchTrainInfo } from "@/src/services/travel";
 import { quoteOptions } from "@/src/services/prices";
 import { createBundle, updateBundle, fetchBundle } from "@/src/services/bundles";
 import { Header } from "@/src/components/layout/Header";
+import { Footer } from "@/src/components/layout/Footer";
 import { HomeView } from "@/src/components/views/HomeView";
 import { TripView } from "@/src/components/views/TripView";
 import { BookView } from "@/src/components/views/BookView";
@@ -48,6 +50,9 @@ interface BundleBuilderProps {
 }
 
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+const VENUE_SEARCH_MIN_CHARS = 2;
+const VENUE_SEARCH_DEBOUNCE_MS = 150;
 
 export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const router = useRouter();
@@ -72,7 +77,9 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const [depSearch, setDepSearch] = useState("");
   const [depResults, setDepResults] = useState<DepartureSuggestion[]>([]);
   const [venueSearch, setVenueSearch] = useState("");
-  const [venueResults, setVenueResults] = useState<Venue[]>([]);
+  const [venueEvents, setVenueEvents] = useState<Venue[]>([]);
+  const [venueAddresses, setVenueAddresses] = useState<Venue[]>([]);
+  const [venueSearching, setVenueSearching] = useState(false);
 
   const [outboundOptions, setOutboundOptions] = useState<RouteOption[]>(cached?.outboundOptions ?? []);
   const [returnOptions, setReturnOptions] = useState<RouteOption[]>(cached?.returnOptions ?? []);
@@ -120,15 +127,16 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     if (roundTrip && checkout && !sameDay) return dateOnly(checkout);
     return addDaysIso(checkin, 1);
   }, [checkin, checkout, roundTrip, sameDay]);
-  const returnDate = roundTrip ? dateOnly(checkout) : "";
+  const dayTrip = sameDay && !hotelOptIn;
+  const returnDate = roundTrip ? (sameDay && hotelOptIn ? stayCheckout : dateOnly(checkout)) : "";
   const nights = stayNights(checkin, stayCheckout);
 
   const dateLabel = useMemo(() => {
     if (!checkin) return "";
     if (!roundTrip || !checkout) return capitalize(formatDay(checkin));
-    if (sameDay) return `${capitalize(formatDay(checkin))}, aller-retour dans la journée`;
-    return `${capitalize(formatDay(checkin))} → ${formatDay(checkout)}`;
-  }, [checkin, checkout, roundTrip, sameDay]);
+    if (dayTrip) return `${capitalize(formatDay(checkin))}, aller-retour dans la journée`;
+    return `${capitalize(formatDay(checkin))} → ${formatDay(sameDay ? stayCheckout : checkout)}`;
+  }, [checkin, checkout, roundTrip, sameDay, dayTrip, stayCheckout]);
 
   const outbound = outboundOptions.find((o) => o.id === selectedOutboundId) || null;
   const ret = returnOptions.find((o) => o.id === selectedReturnId) || null;
@@ -229,18 +237,33 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   }, [depSearch, departure]);
 
   useEffect(() => {
-    if (!venueSearch.trim()) return;
-    let cancelled = false;
-    const t = setTimeout(async () => {
-      try {
-        const r = await searchEvents(venueSearch);
-        if (!cancelled) setVenueResults(r);
-      } catch {
-        if (!cancelled) setVenueResults([]);
+    const q = venueSearch.trim();
+    if (q.length < VENUE_SEARCH_MIN_CHARS) return;
+    const needEvents = !cachedEventSearch(q);
+    const needAddresses = !cachedAddressSearch(q);
+    if (!needEvents && !needAddresses) return;
+    const controller = new AbortController();
+    const live = () => !controller.signal.aborted;
+    const t = setTimeout(() => {
+      if (needAddresses) {
+        searchAddresses(q)
+          .catch(() => [] as Venue[])
+          .then((r) => {
+            if (live()) setVenueAddresses(r);
+          });
       }
-    }, 400);
+      if (needEvents) {
+        searchEvents(q, controller.signal)
+          .catch(() => [] as Venue[])
+          .then((r) => {
+            if (!live()) return;
+            setVenueEvents(r);
+            setVenueSearching(false);
+          });
+      }
+    }, VENUE_SEARCH_DEBOUNCE_MS);
     return () => {
-      cancelled = true;
+      controller.abort();
       clearTimeout(t);
     };
   }, [venueSearch]);
@@ -296,10 +319,10 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
 
   useEffect(() => {
     if (!onTripPages || !departure || !venue || !ret || !returnDate) return;
-    const key = `${ret.id}|${returnDate}|${leaveAfter}|${sameDay ? arriveBy : ""}`;
+    const key = `${ret.id}|${returnDate}|${leaveAfter}|${dayTrip ? arriveBy : ""}`;
     if (retTimesKeyRef.current === key) return;
     let cancelled = false;
-    const search = returnSearch(returnDate, leaveAfter || undefined, new Date(), sameDay ? arriveBy || undefined : undefined);
+    const search = returnSearch(returnDate, leaveAfter || undefined, new Date(), dayTrip ? arriveBy || undefined : undefined, dayTrip);
     const jobs: Promise<unknown>[] = [];
     if (ret.route.segments.some((s) => s.mode === "train") && search) {
       jobs.push(fetchTrainInfo(venue.coords, departure.coords, search.iso, search.represents).then((j) => !cancelled && setReturnTrains(j)));
@@ -315,7 +338,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     return () => {
       cancelled = true;
     };
-  }, [onTripPages, departure, venue, ret, returnDate, leaveAfter, arriveBy, sameDay]);
+  }, [onTripPages, departure, venue, ret, returnDate, leaveAfter, arriveBy, dayTrip]);
 
   useEffect(() => {
     if (!onTripPages || !outboundOptions.length || !checkin) return;
@@ -343,7 +366,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
 
   useEffect(() => {
     if (!onTripPages || !roundTrip || !returnOptions.length || !returnDate) return;
-    const search = returnSearch(returnDate, leaveAfter || undefined, new Date(), sameDay ? arriveBy || undefined : undefined);
+    const search = returnSearch(returnDate, leaveAfter || undefined, new Date(), dayTrip ? arriveBy || undefined : undefined, dayTrip);
     if (!search) return;
     const key = `${optionsKeyRef.current}|${search.iso}|${search.represents}`;
     if (retPricesKeyRef.current === key && returnOptions.every((o) => o.quote)) return;
@@ -363,7 +386,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- quote once per optionsKey + search window; options identity updates after quote
-  }, [onTripPages, roundTrip, returnDate, leaveAfter, arriveBy, sameDay, returnOptions.length, optionsLoading]);
+  }, [onTripPages, roundTrip, returnDate, leaveAfter, arriveBy, dayTrip, returnOptions.length, optionsLoading]);
 
   useEffect(() => {
     if (!venue || !checkin || !stayCheckout || !withHotel) return;
@@ -493,16 +516,29 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
 
   const handleVenueSearchChange = (val: string) => {
     setVenueSearch(val);
-    if (!val.trim()) setVenueResults([]);
+    const q = val.trim();
+    if (q.length < VENUE_SEARCH_MIN_CHARS) {
+      setVenueEvents([]);
+      setVenueAddresses([]);
+      setVenueSearching(false);
+      return;
+    }
+    const events = cachedEventSearch(q);
+    const addresses = cachedAddressSearch(q);
+    if (events) setVenueEvents(events);
+    if (addresses) setVenueAddresses(addresses);
+    setVenueSearching(!events);
   };
 
   const handlePickVenue = (v: Venue, source: VenuePickSource) => {
     const provider = venueProvider(v.id);
     venueMetaRef.current = { city: v.city, provider };
     posthog.capture("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
-    setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address });
+    setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address, startDate: v.startDate, endDate: v.endDate });
     setVenueSearch("");
-    setVenueResults([]);
+    setVenueSearching(false);
+    setVenueEvents([]);
+    setVenueAddresses([]);
     setSelectedHotel(null);
     resetRoutes();
     setHotelResults([]);
@@ -516,7 +552,9 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     venueMetaRef.current = null;
     setVenue(null);
     setVenueSearch("");
-    setVenueResults([]);
+    setVenueSearching(false);
+    setVenueEvents([]);
+    setVenueAddresses([]);
     setSelectedHotel(null);
     resetRoutes();
     setHotelResults([]);
@@ -797,7 +835,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
             geoError={geoError}
             venueSearch={venueSearch}
             setVenueSearch={handleVenueSearchChange}
-            venueResults={venueResults}
+            venueResults={mergeVenueSuggestions(venueEvents, venueAddresses)}
+            venueSearching={venueSearching}
             onPickVenue={handlePickVenue}
             onClearVenue={handleClearVenue}
             dateLabel={dateLabel}
@@ -841,6 +880,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
           />
         )}
       </main>
+
+      <Footer bottomSpace={step === "trip" ? "mobile" : step === "book" ? "always" : "none"} />
 
       <TripPanels
         panel={panel}

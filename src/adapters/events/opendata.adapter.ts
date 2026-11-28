@@ -1,5 +1,6 @@
 import { EventProvider, EventSearchCriteria, Venue } from "@/src/types";
 import { eventsConfig } from "@/src/config";
+import { parisIsoDate } from "@/src/utils/date";
 
 interface OpenDataEventRecord {
   uid: string;
@@ -32,13 +33,13 @@ export class OpenDataEventAdapter implements EventProvider {
     private readonly idPrefix = ""
   ) {}
 
-  async searchEvents({ query, city, limit = eventsConfig.defaultLimit }: EventSearchCriteria): Promise<Venue[]> {
-    const q = query.trim().replace(/["\\]/g, "");
+  async searchEvents({ query, city, limit = eventsConfig.defaultLimit, keywords }: EventSearchCriteria): Promise<Venue[]> {
+    const q = query.trim().replace(/["\\]/g, "").replace(/[-‐–—’']+/g, " ").replace(/\s+/g, " ");
     if (!q) return [];
     const c = city?.trim().replace(/["\\]/g, "");
 
     const recent = `firstdate_begin >= now(days=-${eventsConfig.maxEventSpanDays})`;
-    const ideas = eventsConfig.ideaKeywords.map((k) => `search(keywords_fr, "${k}") OR search(title_fr, "${k}")`).join(" OR ");
+    const ideas = (keywords?.length ? keywords : eventsConfig.ideaKeywords).map((k) => `search(keywords_fr, "${k}") OR search(title_fr, "${k}")`).join(" OR ");
     const filters = c
       ? [`search(location_city, "${c}")`, `(${ideas})`, "location_coordinates IS NOT NULL", "firstdate_begin >= now()", this.source.extraFilter]
       : [
@@ -75,6 +76,8 @@ export class OpenDataEventAdapter implements EventProvider {
           coords: { lat: c.lat, lng: c.lon },
           city: r.location_city ?? "",
           dateLabel: r.daterange_fr ?? undefined,
+          startDate: parisIsoDate(r.firstdate_begin),
+          endDate: parisIsoDate(r.lastdate_end),
         },
       ];
     });

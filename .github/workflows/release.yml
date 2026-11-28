@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish the release of the latest tag
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Write notes
+        id: plan
+        run: node .github/scripts/plan-release.mjs
+
+      - name: Publish the release
+        id: publish
+        if: steps.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          TITLE: ${{ steps.plan.outputs.title }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; tag the new version first (bundle-tags)."
+            exit 0
+          fi
+          gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file release-notes.md
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo "Published $TAG"
+
+  notify:
+    name: Notify Discord
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    uses: ./.github/workflows/discord-notify.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets: inherit
