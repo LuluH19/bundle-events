@@ -61,7 +61,8 @@ function DateRangePickerPanel({ onClose, roundTrip: initialRoundTrip, onRoundTri
   const [hovered, setHovered] = useState("");
   const [arriveBy, setArriveBy] = useState(value.arriveBy);
   const [leaveAfter, setLeaveAfter] = useState(value.leaveAfter);
-  const [month, setMonth] = useState(monthKey(from || today));
+  const firstEventDay = eventDates.find((d) => d >= today);
+  const [month, setMonth] = useState(monthKey(from || firstEventDay || today));
 
   const sameDay = !!from && from === to;
   const arrivePast = !!from && !!arriveBy && isPastTime(from, arriveBy, now);
