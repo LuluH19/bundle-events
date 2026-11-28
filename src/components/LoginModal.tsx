@@ -1,33 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import posthog from "posthog-js";
-import { signInWithEmail } from "@/src/services/account";
-import { Button, IconCheck, IconClose } from "@/src/components/ui";
-
-interface LoginModalProps {
-  onClose: () => void;
-}
+import { Sheet } from "@/src/components/Sheet";
+import { Button, IconCheck } from "@/src/components/ui";
+import { requestLoginLink } from "@/src/services/account";
 
 type Status = "idle" | "sending" | "sent" | "error";
 
-export function LoginModal({ onClose }: LoginModalProps) {
+export function LoginModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const close = () => {
+    onClose();
+    if (status === "sent") {
+      setStatus("idle");
+      setEmail("");
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatus("sending");
     setError("");
     try {
-      await signInWithEmail(email.trim().toLowerCase());
+      await requestLoginLink(email.trim().toLowerCase());
       posthog.capture("login_link_requested");
       setStatus("sent");
     } catch (err) {
@@ -37,65 +37,52 @@ export function LoginModal({ onClose }: LoginModalProps) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="login-title"
-        className="relative w-full max-w-md rounded-[1.75rem] bg-white p-8 shadow-2xl ring-1 ring-line"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-5 top-5 text-slate-400 transition-colors hover:text-ink"
-          aria-label="Fermer"
-        >
-          <IconClose size={20} />
-        </button>
+    <Sheet open={open} title="Retrouve tous tes voyages" onClose={close} variant="modal">
+      <p className="text-[15px] leading-relaxed text-slate-500">
+        Connecte-toi ou crée ton compte avec ton e-mail. Pas de mot de passe : on t&apos;envoie un lien, tu cliques, c&apos;est fait.
+      </p>
 
-        <div className="space-y-2">
-          <h2 id="login-title" className="font-display text-[26px] font-extrabold leading-tight text-ink">
-            Retrouve tous tes voyages
-          </h2>
-          <p className="text-[14px] text-slate-500">
-            Connecte-toi pour garder tes bundles dans ton espace. Pas de mot de passe : on t&apos;envoie un lien de connexion.
+      {status === "sent" ? (
+        <div className="mt-6 flex items-start gap-3 rounded-xl bg-billet-soft p-4" role="status">
+          <IconCheck size={18} className="mt-0.5 shrink-0 text-ember-ink" />
+          <p className="text-[14px] text-ember-ink">
+            C&apos;est envoyé à <strong>{email}</strong>. Ouvre l&apos;e-mail de Bundle Events et clique sur le lien. Pense à regarder tes spams.
           </p>
         </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3">
+          <label className="flex flex-col gap-2">
+            <span className="eyebrow text-slate-500">Adresse e-mail</span>
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              required
+              maxLength={254}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="toi@exemple.com"
+              className="rounded-xl border border-line bg-white px-4 py-3.5 text-[15px] text-ink transition-colors focus:border-billet"
+            />
+          </label>
 
-        {status === "sent" ? (
-          <div className="mt-6 flex items-start gap-3 rounded-xl bg-ember-soft/60 p-4">
-            <IconCheck size={18} className="mt-0.5 shrink-0 text-ember-ink" />
-            <p className="text-[13px] text-ember-ink">
-              Vérifie ta boîte mail : un lien de connexion a été envoyé à <strong>{email}</strong>. Pense à regarder tes spams.
+          {status === "error" && (
+            <p role="alert" className="text-[13px] font-medium text-ember-ink">
+              {error}
             </p>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3">
-            <label className="flex flex-col gap-2">
-              <span className="eyebrow text-slate-500">Adresse e-mail</span>
-              <input
-                type="email"
-                required
-                autoFocus
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="toi@exemple.com"
-                className="rounded-xl border border-line bg-white px-4 py-3.5 text-[15px] text-ink outline-none transition-colors focus:border-ember"
-              />
-            </label>
+          )}
 
-            {status === "error" && <p className="text-[13px] font-medium text-red-500">{error}</p>}
-
-            <Button type="submit" kind="primary" disabled={status === "sending"} className="w-full">
-              {status === "sending" ? "Envoi en cours…" : "Recevoir mon lien de connexion"}
-            </Button>
-          </form>
-        )}
-      </div>
-    </div>
+          <Button type="submit" kind="primary" disabled={status === "sending"} className="w-full">
+            {status === "sending" ? "Envoi en cours…" : "Recevoir mon lien"}
+          </Button>
+          <p className="text-[12px] leading-relaxed text-slate-500">
+            On utilise ton e-mail uniquement pour ton compte et tes voyages.{" "}
+            <Link href="/confidentialite" className="font-semibold text-ink underline hover:text-billet">
+              Politique de confidentialité
+            </Link>
+          </p>
+        </form>
+      )}
+    </Sheet>
   );
 }

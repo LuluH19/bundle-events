@@ -1,30 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { supabaseConfig } from "@/src/config";
-import { getSupabaseBrowser } from "@/src/lib/supabase/browser";
+import { useSyncExternalStore } from "react";
+import { fetchSession, type SessionInfo } from "@/src/services/account";
 
 export interface SessionUser {
-  id: string;
   email: string | null;
 }
 
-const authEnabled = Boolean(supabaseConfig.url && supabaseConfig.anonKey);
+let state: SessionInfo | undefined;
+let pending: Promise<void> | null = null;
+const listeners = new Set<() => void>();
 
-// `undefined` while loading, `null` when signed out.
+function load() {
+  if (pending) return;
+  pending = fetchSession()
+    .catch((): SessionInfo => ({ available: false, user: null }))
+    .then((s) => {
+      state = s;
+      listeners.forEach((l) => l());
+    });
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  load();
+  return () => listeners.delete(listener);
+}
+
+export function useSession(): SessionInfo | undefined {
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => undefined,
+  );
+}
+
 export function useCurrentUser(): SessionUser | null | undefined {
-  const [user, setUser] = useState<SessionUser | null | undefined>(authEnabled ? undefined : null);
-
-  useEffect(() => {
-    const supabase = getSupabaseBrowser();
-    if (!supabase) return;
-    const toUser = (u: { id: string; email?: string } | null | undefined) =>
-      u ? { id: u.id, email: u.email ?? null } : null;
-
-    supabase.auth.getUser().then(({ data }) => setUser(toUser(data.user)));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => setUser(toUser(session?.user)));
-    return () => sub.subscription.unsubscribe();
-  }, []);
-
-  return user;
+  const session = useSession();
+  return session === undefined ? undefined : session.user;
 }

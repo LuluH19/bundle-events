@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Figtree, JetBrains_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
+import { CookieBanner } from "@/src/components/CookieBanner";
+import { VercelAnalytics } from "@/src/components/VercelAnalytics";
 import "../styles/globals.css";
 
 const figtree = Figtree({
@@ -48,7 +49,8 @@ export default function RootLayout({
     <html lang="fr" className={`${figtree.variable} ${bricolage.variable} ${jetbrains.variable} h-full antialiased`}>
       <body className="min-h-full">
         {children}
-        <Analytics />
+        <CookieBanner />
+        <VercelAnalytics />
       </body>
     </html>
   );

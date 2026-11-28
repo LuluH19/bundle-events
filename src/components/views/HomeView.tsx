@@ -2,12 +2,14 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import posthog from "posthog-js";
 import type { HomeViewProps, Venue } from "@/src/types";
 import { searchEventIdeas } from "@/src/services/events";
 import { socialConfig } from "@/src/config";
 import { IconCalendar, IconClose, IconInstagram, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 import { MyBundles } from "@/src/components/MyBundles";
+import { ManageCookiesButton } from "@/src/components/CookieBanner";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 
 interface Suggestion {
@@ -322,6 +324,15 @@ export function HomeView(props: HomeViewProps) {
       <footer className="border-t border-line py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-[13px] text-slate-500 sm:flex-row md:px-8">
           <span>© 2026 Bundle Events</span>
+          <nav aria-label="Informations légales" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <Link href="/confidentialite" className="font-semibold text-ink hover:text-billet">
+              Confidentialité
+            </Link>
+            <Link href="/cookies" className="font-semibold text-ink hover:text-billet">
+              Cookies
+            </Link>
+            <ManageCookiesButton className="font-semibold text-ink hover:text-billet" />
+          </nav>
           <a
             href={socialConfig.instagram.url}
             target="_blank"

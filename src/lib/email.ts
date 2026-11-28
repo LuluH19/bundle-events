@@ -1,4 +1,5 @@
-import { supabaseConfig } from "@/src/config";
+import { supabaseConfig } from "@/src/config/supabase";
+import { loginEmailHtml, loginEmailSubject, loginEmailText } from "@/src/utils/login-email";
 
 export interface BundleLinkEmail {
   to: string;
@@ -26,17 +27,35 @@ export async function sendBundleLinkEmail(to: string, bundleId: string): Promise
   return { to, bundleId, link, sent };
 }
 
+export async function sendLoginEmail(to: string, link: string, isNew: boolean): Promise<boolean> {
+  if (!process.env.BREVO_API_KEY) {
+    if (process.env.NODE_ENV === "production") {
+      console.error("[email] BREVO_API_KEY missing: login email not sent");
+      return false;
+    }
+    console.log(`[email:stub] Login link for ${to} → ${link}`);
+    return true;
+  }
+  return sendViaBrevo(
+    to,
+    loginEmailSubject(isNew),
+    loginEmailHtml(supabaseConfig.siteUrl, link, isNew),
+    parseFrom(),
+    loginEmailText(link, isNew),
+  );
+}
+
 interface Sender {
   name: string;
   email: string;
 }
 
 function parseFrom(): Sender {
-  const raw = (process.env.EMAIL_FROM || "no-reply@bundle-events.app")
+  const raw = (process.env.EMAIL_FROM || "noreply@bundleevent.me")
     .trim()
     .replace(/^["']+|["']+$/g, "")
     .trim();
-  const fallbackName = process.env.EMAIL_FROM_NAME || "BundleEvent";
+  const fallbackName = process.env.EMAIL_FROM_NAME || "Bundle Events";
   const bracket = raw.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
   if (bracket) return { name: bracket[1] || fallbackName, email: bracket[2].trim() };
   const emailMatch = raw.match(/[^\s<>]+@[^\s<>]+\.[^\s<>]+/);
@@ -72,7 +91,7 @@ export async function sendTestEmail(to: string): Promise<{ ok: boolean; status: 
   return { ok: res.ok, status: res.status, body: await res.text() };
 }
 
-async function sendViaBrevo(to: string, subject: string, html: string, from: Sender): Promise<boolean> {
+async function sendViaBrevo(to: string, subject: string, html: string, from: Sender, text?: string): Promise<boolean> {
   try {
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
@@ -81,7 +100,7 @@ async function sendViaBrevo(to: string, subject: string, html: string, from: Sen
         "Content-Type": "application/json",
         accept: "application/json",
       },
-      body: JSON.stringify({ sender: from, to: [{ email: to }], subject, htmlContent: html }),
+      body: JSON.stringify({ sender: from, to: [{ email: to }], subject, htmlContent: html, ...(text ? { textContent: text } : {}) }),
     });
     if (!res.ok) {
       console.error(`[email] Brevo refused (${res.status}): ${await res.text()}`);

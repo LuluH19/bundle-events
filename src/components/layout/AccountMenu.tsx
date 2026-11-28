@@ -1,22 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { useCurrentUser } from "@/src/hooks/useCurrentUser";
+import { useSession } from "@/src/hooks/useCurrentUser";
 import { LoginModal } from "@/src/components/LoginModal";
+import { IconUser } from "@/src/components/ui";
 
-function IconUser({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
-    </svg>
-  );
-}
+const noopSubscribe = () => () => {};
 
 export function AccountMenu() {
-  const user = useCurrentUser();
+  const session = useSession();
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -35,46 +30,44 @@ export function AccountMenu() {
     };
   }, [menuOpen]);
 
-  if (user === undefined) return <div className="ml-auto h-10 w-28" aria-hidden />;
+  if (session === undefined) return <div className="h-10 w-10 shrink-0 md:w-32" aria-hidden />;
+  if (!session.available) return null;
 
-  const buttonClass =
-    "flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[14px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-mist";
-
+  const user = session.user;
   if (!user) {
     return (
       <>
-        <button type="button" onClick={() => setLoginOpen(true)} className={`ml-auto ${buttonClass}`}>
-          <IconUser /> Se connecter
+        <button
+          type="button"
+          onClick={() => setLoginOpen(true)}
+          className="flex shrink-0 items-center gap-2 rounded-full bg-white px-3 py-2 text-[13px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-page md:px-4"
+        >
+          <IconUser /> <span className="hidden sm:inline">Se connecter</span>
+          <span className="sr-only sm:hidden">Se connecter</span>
         </button>
-        {/* The header's backdrop-blur would otherwise contain the fixed overlay. */}
-        {loginOpen && createPortal(<LoginModal onClose={() => setLoginOpen(false)} />, document.body)}
+        {mounted && createPortal(<LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />, document.body)}
       </>
     );
   }
 
   return (
-    <div ref={containerRef} className="relative ml-auto">
+    <div ref={containerRef} className="relative shrink-0">
       <button
         type="button"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        aria-label={`Connecté : ${user.email ?? "mon compte"}`}
+        aria-label={`Mon compte : ${user.email ?? "connecté"}`}
         onClick={() => setMenuOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-full bg-white p-1 ring-1 ring-line transition-colors hover:bg-mist md:pr-4"
+        className="flex items-center gap-2 rounded-full bg-white p-1 ring-1 ring-line transition-colors hover:bg-page md:pr-4"
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-billet text-[14px] font-bold uppercase text-white">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-nuit text-[14px] font-bold uppercase text-white">
           {user.email?.[0] ?? <IconUser />}
         </span>
-        {user.email && (
-          <span className="hidden max-w-[16rem] truncate text-[14px] font-semibold text-ink md:block">{user.email}</span>
-        )}
+        {user.email && <span className="hidden max-w-[14rem] truncate text-[14px] font-semibold text-ink md:block">{user.email}</span>}
       </button>
 
       {menuOpen && (
-        <div
-          role="menu"
-          className="absolute right-0 top-[calc(100%+6px)] z-50 w-64 rounded-2xl bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(0,17,58,0.25)] ring-1 ring-line"
-        >
+        <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-50 w-64 rounded-2xl bg-white p-1.5 shadow-lg ring-1 ring-line">
           {user.email && (
             <p className="px-3 py-2 text-[12px] text-slate-500">
               Connecté en tant que
@@ -82,20 +75,16 @@ export function AccountMenu() {
             </p>
           )}
           <Link
-            href="/#mes-bundles"
+            href="/#mes-voyages"
             role="menuitem"
             onClick={() => setMenuOpen(false)}
             className="block rounded-xl px-3 py-2 text-[14px] font-semibold text-ink hover:bg-mist"
           >
-            Mes bundles
+            Mes voyages
           </Link>
-          <form action="/auth/signout" method="post">
-            <button
-              type="submit"
-              role="menuitem"
-              className="block w-full rounded-xl px-3 py-2 text-left text-[14px] font-semibold text-ink hover:bg-mist"
-            >
-              Se déconnecter
+          <form action="/api/auth/logout" method="post">
+            <button type="submit" role="menuitem" className="block w-full rounded-xl px-3 py-2 text-left text-[14px] font-semibold text-ink hover:bg-mist">
+              Me déconnecter
             </button>
           </form>
         </div>

@@ -48,17 +48,17 @@ export function MyBundles() {
   const { bundles, loading, error } = useMyBundles();
 
   return (
-    <section id="mes-bundles" className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-12 md:px-8">
-      <h2 className="font-display text-[26px] font-extrabold text-ink md:text-[32px]">Mes bundles</h2>
+    <section id="mes-voyages" className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-12 md:px-8">
+      <h2 className="font-display text-[26px] font-extrabold text-ink md:text-[32px]">Mes voyages</h2>
       <p className="mt-1 text-[15px] text-slate-500">Retrouve tous les voyages que tu as préparés.</p>
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {loading && [0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-mist" />)}
         {!loading && error && (
-          <p className="text-[14px] text-slate-500">Impossible de charger tes bundles pour le moment. Réessaie plus tard.</p>
+          <p className="text-[14px] text-slate-500">Impossible de charger tes voyages pour le moment. Réessaie plus tard.</p>
         )}
         {!loading && !error && bundles.length === 0 && (
           <p className="rounded-xl border border-dashed border-line bg-white p-4 text-[14px] text-slate-500 sm:col-span-2 lg:col-span-3">
-            Tu n&apos;as pas encore de bundle. Lance une recherche plus haut : il apparaîtra ici automatiquement.
+            Tu n&apos;as pas encore de voyage. Lance une recherche plus haut : il apparaîtra ici automatiquement.
           </p>
         )}
         {!loading && !error && bundles.map((b) => <BundleCard key={b.uuid} bundle={b} />)}
