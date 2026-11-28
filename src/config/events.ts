@@ -16,6 +16,7 @@ export const eventsConfig = {
     extraFilter: "",
   },
   timeoutMs: 6000,
+  searchBudgetMs: { events: 2500, venues: 1500 },
   /** Secondary venue sources (Mapbox Search Box, Nominatim): a stuck one must not hold the whole search. */
   venueTimeoutMs: 4000,
   defaultLimit: 6,
