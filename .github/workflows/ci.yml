@@ -78,7 +78,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - run: npm install --no-save @commitlint/cli @commitlint/config-conventional
+      - run: npm install --no-save @commitlint/cli@19 @commitlint/config-conventional@19
 
       - uses: wagoid/commitlint-github-action@v6
         with:
