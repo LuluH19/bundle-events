@@ -23,5 +23,6 @@ export const eventsConfig = {
   ideaKeywords: ["concert", "festival", "spectacle", "match"],
   ideaCategories: EVENT_CATEGORIES,
   ideasLimit: 8,
+  eventsPageLimit: 12,
   maxEventSpanDays: 31,
 } as const;

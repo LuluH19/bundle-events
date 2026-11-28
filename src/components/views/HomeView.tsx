@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import posthog from "posthog-js";
 import type { HomeViewProps, Venue } from "@/src/types";
 import { searchEventIdeas } from "@/src/services/events";
 import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
-import { IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
+import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
+import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 
 interface Suggestion {
   key: string;
@@ -122,7 +124,7 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
 
 const MY_POSITION = "my-position";
 
-const CITIES = ["Paris", "Lyon", "Marseille", "Bordeaux", "Lille", "Toulouse", "Nantes"];
+const CITIES = EVENT_CITIES;
 const ALL_CITIES = "Toutes";
 const ALL_CATEGORIES = { id: "", label: "Tout" };
 
@@ -165,7 +167,15 @@ function CityIdeas({ onPick }: { onPick: (v: Venue) => void }) {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 md:px-8">
-      <h2 className="font-display text-[26px] font-extrabold text-ink md:text-[32px]">Des idées de sortie</h2>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 className="font-display text-[26px] font-extrabold text-ink md:text-[32px]">Des idées de sortie</h2>
+        <Link
+          href={city ? `/evenements#${cityAnchor(city)}` : "/evenements"}
+          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[14px] font-bold text-ink ring-1 ring-inset ring-line hover:bg-mist"
+        >
+          Voir tous les événements <IconArrow size={14} />
+        </Link>
+      </div>
       <div role="group" aria-label="Type d'événement" className="no-scrollbar mt-4 flex gap-2 overflow-x-auto">
         {[ALL_CATEGORIES, ...EVENT_CATEGORIES].map((c) => (
           <Chip
