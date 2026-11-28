@@ -46,7 +46,8 @@ docs/
 - [Liens de réservation](./features/booking-links.md)
 - [Sauvegarde & email](./features/save-and-email.md)
 - [Analytics PostHog](./features/analytics.md)
-- [Compte utilisateur & historique](./features/account.md)
+- [Compte utilisateur & « Mes voyages »](./features/account.md)
+- [Confidentialité & cookies](./features/privacy-and-cookies.md)
 
 ### Contribution
 - [Conventions](./contributing/conventions.md)
