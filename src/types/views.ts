@@ -69,9 +69,13 @@ export interface HomeViewProps {
   depResults: DepartureSuggestion[];
   onPickDeparture: (r: DepartureSuggestion) => void;
   onClearDeparture: () => void;
+  onUseMyPosition: () => void;
+  locating: boolean;
+  geoError: string;
   venueSearch: string;
   setVenueSearch: (v: string) => void;
   venueResults: Venue[];
+  venueSearching: boolean;
   onPickVenue: (v: Venue, source: VenuePickSource) => void;
   onClearVenue: () => void;
   dateLabel: string;

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Header } from "@/src/components/layout/Header";
-import { SiteFooter } from "@/src/components/layout/SiteFooter";
+import { Footer } from "@/src/components/layout/Footer";
 import { IconChevron } from "@/src/components/ui";
 
 interface Crumb {
@@ -34,7 +34,7 @@ export function PageShell({ crumbs, children }: { crumbs: Crumb[]; children: Rea
         </nav>
         {children}
       </main>
-      <SiteFooter />
+      <Footer />
     </div>
   );
 }

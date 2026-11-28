@@ -14,6 +14,11 @@ on:
     types: [submitted]
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -104,7 +109,7 @@ jobs:
             if (!res.ok) core.setFailed(`Discord a répondu ${res.status} : ${await res.text()}`);
 
   release:
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || inputs.tag != ''
     name: Notify release
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -112,12 +117,14 @@ jobs:
       - uses: actions/github-script@v9
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_RELEASE }}
+          TAG: ${{ inputs.tag }}
         with:
           script: |
             const webhook = process.env.DISCORD_WEBHOOK;
             if (!webhook) { core.setFailed("Secret DISCORD_WEBHOOK_RELEASE manquant"); return; }
 
-            const r = context.payload.release;
+            const r = context.payload.release
+              ?? (await github.rest.repos.getReleaseByTag({ ...context.repo, tag: process.env.TAG })).data;
             let notes = (r.body || "").trim();
             if (notes.length > 1500) notes = notes.slice(0, 1500) + "…";
 

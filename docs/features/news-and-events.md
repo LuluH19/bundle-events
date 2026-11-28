@@ -2,7 +2,7 @@
 
 [← Sommaire](../README.md)
 
-Deux sections publiques, faites pour le référencement : `/actualites` (articles) et `/evenements` (événements à venir). Elles partagent le gabarit `PageShell` (`src/components/layout/PageShell.tsx` : en-tête inchangé, fil d'Ariane, `SiteFooter`).
+Deux sections publiques, faites pour le référencement : `/actualites` (articles) et `/evenements` (événements à venir). Elles partagent le gabarit `PageShell` (`src/components/layout/PageShell.tsx` : en-tête inchangé, fil d'Ariane, pied de page commun `Footer`).
 
 ## Actualités
 
