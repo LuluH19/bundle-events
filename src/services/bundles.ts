@@ -17,19 +17,20 @@ export const UPDATE_RETRY_DELAYS_MS = [1500, 5000];
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const latestSave = new Map<string, number>();
+const lastSaved = new Map<string, string>();
+const queues = new Map<string, Promise<void>>();
 let saveCounter = 0;
 
-// Persist the latest composition snapshot for an existing bundle.
-export async function updateBundle(uuid: string, data: BundleSnapshot, delays: number[] = UPDATE_RETRY_DELAYS_MS): Promise<void> {
-  const body = JSON.stringify({ data });
-  const ticket = ++saveCounter;
-  latestSave.set(uuid, ticket);
+async function sendUpdate(uuid: string, body: string, ticket: number, delays: number[]): Promise<void> {
   for (let attempt = 0; ; attempt++) {
-    if (attempt > 0 && latestSave.get(uuid) !== ticket) return;
+    if (latestSave.get(uuid) !== ticket || lastSaved.get(uuid) === body) return;
     let status = 0;
     try {
       const res = await fetch(`/api/bundles/${uuid}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
-      if (res.ok) return;
+      if (res.ok) {
+        lastSaved.set(uuid, body);
+        return;
+      }
       status = res.status;
     } catch {
       status = 0;
@@ -38,6 +39,19 @@ export async function updateBundle(uuid: string, data: BundleSnapshot, delays: n
     if (!retryable || attempt >= delays.length) throw new Error(`updateBundle failed: ${status || "network"}`);
     await wait(delays[attempt]);
   }
+}
+
+// Persist the latest composition snapshot for an existing bundle.
+export function updateBundle(uuid: string, data: BundleSnapshot, delays: number[] = UPDATE_RETRY_DELAYS_MS): Promise<void> {
+  const body = JSON.stringify({ data });
+  const ticket = ++saveCounter;
+  latestSave.set(uuid, ticket);
+  const run = (queues.get(uuid) ?? Promise.resolve()).then(() => sendUpdate(uuid, body, ticket, delays));
+  queues.set(
+    uuid,
+    run.catch(() => {}),
+  );
+  return run;
 }
 
 // Fetch a saved bundle by uuid. Returns null when it does not exist.
