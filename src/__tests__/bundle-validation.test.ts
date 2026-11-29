@@ -132,7 +132,7 @@ describe("bundles API limits", () => {
   it("creates a valid bundle", async () => {
     const res = await post(JSON.stringify({ data: snapshot }));
     expect(res.status).toBe(201);
-    expect(db.insert).toHaveBeenCalledWith({ data: snapshot });
+    expect(db.insert).toHaveBeenCalledWith({ data: snapshot, user_id: null });
   });
 
   it("answers 400 and writes nothing for invalid data", async () => {

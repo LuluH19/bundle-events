@@ -16,6 +16,10 @@ Tout est piloté par l'URL ; un seul composant client (`BundleBuilder`) est rend
   - autre → `notFound()`
   - `params` est `await`é (params asynchrones Next 16).
 
+- `src/app/connexion/confirmer/page.tsx` → confirmation du lien de connexion (`?jeton=`, `noindex`). `src/app/confidentialite/page.tsx` et `src/app/cookies/page.tsx` → pages légales. Segments statiques, prioritaires sur `[uuid]`.
+- `src/proxy.ts` (convention Next 16, ex-`middleware`) → rafraîchit le cookie de session Supabase quand un cookie `sb-*` est présent. Aucune redirection : le compte est facultatif.
+- Ancre `/#mes-voyages` → section « Mes voyages » de l'accueil (visible une fois connecté).
+
 ## Étapes (`src/types/step.ts`, `STEPS`)
 
 | id | label | segment |

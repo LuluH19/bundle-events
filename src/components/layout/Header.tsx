@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { StudentProjectNotice } from "@/src/components/StudentProjectNotice";
+import { AccountMenu } from "./AccountMenu";
 
 export function Header() {
   return (
@@ -9,6 +10,7 @@ export function Header() {
         <Image src="/favicon/favicon.svg" alt="Bundle Events" width={73} height={56} priority unoptimized style={{ width: "auto", height: 56 }} />
       </Link>
       <StudentProjectNotice />
+      <AccountMenu />
     </header>
   );
 }
