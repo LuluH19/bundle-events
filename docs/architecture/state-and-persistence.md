@@ -41,5 +41,6 @@ Au montage, `readTripCache(uuid)` (`src/utils/trip-cache.ts`, cache mémoire cô
 
 1. **Débounce (600 ms)** : un `useEffect` sauve le snapshot via `updateBundle` 600 ms après tout changement (panneaux, préférences, « J'ai réservé »).
 2. **Flush avant navigation** : `go()` écrit le cache (`writeTripCache`) et lance `updateBundle(uuid, buildSnapshot())` sans l'attendre, puis `router.push`. La sauvegarde débouncée étant annulée au démontage, ce flush garde Supabase à jour.
+3. **Nouvel essai** (`services/bundles.ts`) : une erreur réseau ou une erreur serveur (5xx, ex. Supabase injoignable un instant) relance la sauvegarde après 1,5 s puis 5 s (`UPDATE_RETRY_DELAYS_MS`). Un refus (4xx) n'est pas relancé, et un essai est abandonné si une sauvegarde plus récente du même voyage est partie entre-temps : un ancien état n'écrase jamais le dernier.
 
 > **Règle générale** : toute action qui sélectionne quelque chose **puis navigue dans le même clic** doit persister la valeur explicitement avant `router.push` (ne pas compter sur `setState` + débounce). Depuis la refonte, les choix se font dans des panneaux sans navigation, donc ce cas ne se présente plus.
