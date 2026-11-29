@@ -38,6 +38,12 @@ describe("login token and link", () => {
     expect(sameOrigin(null, "bundleevent.me")).toBe(false);
     expect(sameOrigin("not a url", "bundleevent.me")).toBe(false);
   });
+
+  it("lets the confirm page send its origin with the form", () => {
+    const page = readFileSync(join(process.cwd(), "src", "app", "connexion", "confirmer", "page.tsx"), "utf8");
+    expect(page).not.toContain('"no-referrer"');
+    expect(page).toContain('referrer: "same-origin"');
+  });
 });
 
 describe("login email", () => {
