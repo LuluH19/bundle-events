@@ -101,6 +101,12 @@ describe("validateBundleData", () => {
     expect(validateBundleData(data).ok).toBe(true);
   });
 
+  it("accepts an event with its dates", () => {
+    const venue = { ...snapshot.venue, startDate: "2026-12-09", endDate: "2026-12-13" };
+    expect(validateBundleData({ ...snapshot, venue }).ok).toBe(true);
+    expect(validateBundleData({ ...snapshot, venue: { ...venue, startDate: "x".repeat(41) } }).ok).toBe(false);
+  });
+
   it("accepts a partial snapshot and extra keys on API-built objects", () => {
     expect(validateBundleData({ checkin: "2026-12-01" }).ok).toBe(true);
     expect(validateBundleData({ outboundOption: { ...option, trainNumber: "6101" } }).ok).toBe(true);

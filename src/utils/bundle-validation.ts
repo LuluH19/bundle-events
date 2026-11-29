@@ -108,6 +108,8 @@ const location = object({
   address: opt(str()),
   iataCode: opt(str()),
   sncfId: opt(str()),
+  startDate: opt(str(40)),
+  endDate: opt(str(40)),
 });
 
 const place = object({ name: req(str()), coords: req(latLng) }, { extraKeys: true });

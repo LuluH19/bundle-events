@@ -5,6 +5,7 @@ export interface SNCFSection {
   from?: { name: string; stop_area?: { name: string } };
   to?: { name: string; stop_area?: { name: string } };
   geojson?: { coordinates: [number, number][] };
+  links?: { type?: string; id?: string }[];
   display_informations?: {
     commercial_mode?: string;
     physical_mode?: string;

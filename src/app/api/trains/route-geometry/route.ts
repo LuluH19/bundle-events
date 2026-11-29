@@ -2,13 +2,14 @@ import { NextRequest } from "next/server";
 import { StopCoord, RouteSection } from "@/src/types";
 import { apiCacheConfig, sncfConfig, openRailwayRoutingConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
+import { isUrbanLine, railProfiles, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
 import { fetchRoadRoute } from "@/src/services/road-routing";
 import { normalizeStationName } from "@/src/utils/algorithms/segments";
 import { geometrySearchDatetime, representativeJourneyIndex } from "@/src/utils/algorithms/representative-journey";
 
 export const dynamic = "force-dynamic";
 
-type Geometry = { coordinates: [number, number][]; sections: RouteSection[]; stops: string[] };
+type Geometry = { coordinates: [number, number][]; sections: RouteSection[]; stops: string[]; precise?: boolean };
 
 export async function GET(request: NextRequest) {
   const fromId = request.nextUrl.searchParams.get("from");
@@ -27,10 +28,10 @@ export async function GET(request: NextRequest) {
   try {
     const { data, status } = await cached({
       provider: "sncf",
-      key: `geometry:v5:${fromId}:${toId}`,
+      key: `geometry:v6:${fromId}:${toId}`,
       ...apiCacheConfig.policies.routeGeometry,
       fetcher: () => buildGeometry(fromId, toId, apiKey),
-      shouldStore: (g) => g.sections.length > 0,
+      shouldStore: (g) => g.sections.length > 0 && g.precise !== false,
     });
     return Response.json(data, { headers: { "X-Cache": status } });
   } catch {
@@ -57,6 +58,7 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
 
   // 2. Process sections to build coordinates per section (for styling)
   const resultSections: RouteSection[] = [];
+  let precise = true;
   const allStops: string[] = [];
 
   for (const section of journey.sections) {
@@ -84,9 +86,7 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
       if (di.color) {
         color = di.color.startsWith("#") ? di.color : `#${di.color}`;
       }
-      const commMode = di.commercial_mode || "";
-      const code = di.code || di.label || "";
-      label = commMode ? `${commMode} ${code}`.trim() : (di.name || "");
+      label = [sncfTrainName(di, section.links), sncfTrainNumber(di)].filter(Boolean).join(" ") || di.name || "";
     }
 
     if (section.type !== "public_transport" && section.type !== "on_demand_transport") {
@@ -159,22 +159,26 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
     // 2. Fetch routing
     if (sectionStops.length >= 2) {
       if (mode === "train") {
-        try {
-          const startNode = sectionStops[0];
-          const endNode = sectionStops[sectionStops.length - 1];
-          const url = `${openRailwayRoutingConfig.routingBaseUrl}/route?point=${startNode.lat},${startNode.lng}&point=${endNode.lat},${endNode.lng}&profile=all_tracks&points_encoded=false`;
-          const ormRes = await fetch(url);
-          if (ormRes.ok) {
+        const startNode = sectionStops[0];
+        const endNode = sectionStops[sectionStops.length - 1];
+        const type = sncfTrainType(di, section.links);
+        for (const profile of railProfiles(type)) {
+          try {
+            const url = `${openRailwayRoutingConfig.routingBaseUrl}/route?point=${startNode.lat},${startNode.lng}&point=${endNode.lat},${endNode.lng}&profile=${profile}&points_encoded=false`;
+            const ormRes = await fetch(url, { headers: { "User-Agent": openRailwayRoutingConfig.userAgent } });
+            if (!ormRes.ok) continue;
             const ormData = await ormRes.json();
             if (ormData.paths?.length > 0 && ormData.paths[0].points?.coordinates) {
               sectionCoords = ormData.paths[0].points.coordinates.map(
                 ([lng, lat]: [number, number]) => [lat, lng]
               );
+              break;
             }
+          } catch (err) {
+            console.error("OpenRailRouting fetch error", err);
           }
-        } catch (err) {
-          console.error("OpenRailRouting fetch error", err);
         }
+        if (sectionCoords.length === 0 && !isUrbanLine(type)) precise = false;
       }
       
       if (sectionCoords.length === 0 && mode !== "train") {
@@ -242,5 +246,6 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
     coordinates: flatCoordinates,
     sections: resultSections,
     stops: allStops,
+    precise,
   };
 }
