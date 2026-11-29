@@ -4,7 +4,7 @@ import { authConfig } from "@/src/config";
 import { supabaseConfig } from "@/src/config/supabase";
 import { allowed, reply, tooMany } from "@/src/lib/auth-route";
 import { getSupabaseAdmin } from "@/src/lib/supabase/server";
-import { getCurrentUser } from "@/src/lib/supabase/session";
+import { getCurrentUser, getSupabaseSession } from "@/src/lib/supabase/session";
 import { sameOrigin } from "@/src/utils/auth";
 import { isStrongPassword } from "@/src/utils/password";
 import { readJsonBody } from "@/src/utils/request-body";
@@ -44,6 +44,13 @@ export async function POST(request: NextRequest) {
   });
   if (error) {
     console.error("[me/password] update failed:", error.message);
+    return reply({ error: "failed" }, 500);
+  }
+
+  const session = await getSupabaseSession();
+  const signIn = session ? await session.auth.signInWithPassword({ email: user.email, password }) : null;
+  if (!signIn || signIn.error) {
+    console.error("[me/password] sign-in after change failed:", signIn?.error?.message ?? "no session client");
     return reply({ error: "failed" }, 500);
   }
   return reply({ ok: true });

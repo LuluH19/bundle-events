@@ -39,5 +39,11 @@ export async function POST(request: NextRequest) {
     return reply({ error: "failed" }, 500);
   }
 
+  const { error: signInError } = await supabase.auth.signInWithPassword({ email: data.user.email ?? "", password });
+  if (signInError) {
+    console.error("[auth] sign-in after signup failed:", signInError.message);
+    return reply({ error: "failed" }, 500);
+  }
+
   return reply({ ok: true });
 }
