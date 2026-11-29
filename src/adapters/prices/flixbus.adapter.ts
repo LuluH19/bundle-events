@@ -50,5 +50,5 @@ export async function flixbusQuote(leg: PriceLeg): Promise<PriceQuote> {
 
   const quote = parseFlixbusQuote((await res.json()) as FlixbusSearchResponse, leg.datetime);
   if (!quote) throw new Error("FlixBus: no available ride");
-  return quote;
+  return { ...quote, availabilityCheckedAt: new Date().toISOString() };
 }

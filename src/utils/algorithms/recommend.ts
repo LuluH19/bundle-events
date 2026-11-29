@@ -1,6 +1,7 @@
 import type { HotelMapItem, LatLng, RouteOption, TripPreference } from "@/src/types";
 import { CO2_GRAMS_PER_KM } from "@/src/utils/constants/transport";
 import { haversineDistance } from "./geodesic";
+import { hotelAvailability } from "@/src/utils/availability";
 
 export const WALKABLE_HOTEL_KM = 1.6;
 export const NEARBY_HOTEL_KM = 5;
@@ -51,8 +52,9 @@ export function pickHotel(
   venue: LatLng | null,
   preference: TripPreference
 ): HotelMapItem | null {
+  const available = hotels.filter((h) => hotelAvailability(h) === "available");
   const priced = hotels.filter((h) => h.pricePerNight != null);
-  const pool = priced.length ? priced : hotels;
+  const pool = available.length ? available : priced.length ? priced : hotels;
   if (!pool.length) return null;
   const dist = (h: HotelMapItem) => (venue ? haversineDistance(h.coords, venue) : 0);
   const walkable = pool.filter((h) => dist(h) <= WALKABLE_HOTEL_KM);

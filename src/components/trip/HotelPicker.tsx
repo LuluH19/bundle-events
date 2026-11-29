@@ -9,9 +9,10 @@ import { formatDistance } from "@/src/utils/format";
 import { hotelConditions } from "@/src/utils/fare-conditions";
 import { pickHotel } from "@/src/utils/algorithms/recommend";
 import { Dropdown } from "@/src/components/Dropdown";
-import posthog from "posthog-js";
 import { getHotelBookingLink } from "@/src/utils/booking";
-import { IconBed, IconCheck, IconExternal, IconMap, IconStar } from "@/src/components/ui";
+import { hotelAvailability } from "@/src/utils/availability";
+import { AvailabilityNote } from "@/src/components/trip/Availability";
+import { IconBed, IconCheck, IconMap, IconStar } from "@/src/components/ui";
 
 const TravelMap = dynamic(() => import("@/src/components/TravelMap"), {
   ssr: false,
@@ -174,39 +175,28 @@ export function HotelPicker({ hotels, venue, selected, preference, radius, onRad
                   )}
                 </p>
                 <HotelConditionsLine hotel={h} />
+                <AvailabilityNote state={hotelAvailability(h)} kind="hotel" partner={getHotelBookingLink(h, checkin, checkout).provider} />
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[15px] font-bold text-ink">
                     {h.pricePerNight ? `${h.pricePerNight} €` : "Prix indisponible"}
                     {h.pricePerNight ? <span className="text-[12px] font-medium text-slate-500"> / nuit</span> : null}
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <a
-                      href={getHotelBookingLink(h, checkin, checkout).href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="Vérifier la disponibilité sur Booking.com"
-                      onClick={() => posthog.capture("hotel_availability_opened", { provider: "Booking.com" })}
-                      className="flex items-center gap-1 rounded-full px-3 py-2 text-[13px] font-semibold text-ink ring-1 ring-inset ring-line transition-colors hover:bg-mist"
-                    >
-                      Voir sur Booking <IconExternal size={13} />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => onChoose(h)}
-                      disabled={isSelected}
-                      className={`flex items-center gap-1 rounded-full px-3.5 py-2 text-[13px] font-semibold ${
-                        isSelected ? "bg-ok-soft text-ok" : "bg-ink text-white hover:bg-navy-700"
-                      }`}
-                    >
-                      {isSelected ? (
-                        <>
-                          <IconCheck size={14} /> Choisi
-                        </>
-                      ) : (
-                        "Choisir"
-                      )}
-                    </button>
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onChoose(h)}
+                    disabled={isSelected}
+                    className={`flex items-center gap-1 rounded-full px-3.5 py-2 text-[13px] font-semibold ${
+                      isSelected ? "bg-ok-soft text-ok" : "bg-ink text-white hover:bg-navy-700"
+                    }`}
+                  >
+                    {isSelected ? (
+                      <>
+                        <IconCheck size={14} /> Choisi
+                      </>
+                    ) : (
+                      "Choisir"
+                    )}
+                  </button>
                 </div>
               </div>
             </article>

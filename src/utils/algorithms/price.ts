@@ -94,6 +94,12 @@ function spanEstimate(option: RouteOption, span: MainSpan): PriceQuote {
   return { amount: priceEstimate(span.mode, km), source: "estimate" };
 }
 
+function oldestCheck(quotes: PriceQuote[]): Pick<PriceQuote, "availabilityCheckedAt"> {
+  const checks = quotes.map((q) => q.availabilityCheckedAt);
+  if (!checks.length || checks.some((c) => !c)) return {};
+  return { availabilityCheckedAt: (checks as string[]).sort()[0] };
+}
+
 function mergeProviders(quotes: PriceQuote[]): string | undefined {
   const names = [...new Set(quotes.map((q) => q.provider).filter((p): p is string => !!p))];
   return names.length ? names.join(" + ") : undefined;
@@ -156,6 +162,7 @@ export function combineQuotes(
     source: worst,
     provider: mergeProviders(resolved),
     extras: extras || undefined,
+    ...oldestCheck(resolved),
   };
 }
 
@@ -183,6 +190,7 @@ export function aggregateModeQuotes(
       max: prev.max != null || q.max != null ? (prev.max ?? prev.amount) + (q.max ?? q.amount) : undefined,
       source: SOURCE_RANK[q.source] > SOURCE_RANK[prev.source] ? q.source : prev.source,
       provider: mergeProviders([prev, q]),
+      ...oldestCheck([prev, q]),
     };
   });
   return byMode;

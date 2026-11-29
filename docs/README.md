@@ -44,6 +44,7 @@ docs/
 - [Sous-système hôtels](./features/hotels.md)
 - [Algorithme de transport](./features/transport-routing.md)
 - [Liens de réservation](./features/booking-links.md)
+- [Disponibilité réelle](./features/availability.md)
 - [Sauvegarde & email](./features/save-and-email.md)
 - [Analytics PostHog](./features/analytics.md)
 - [Référencement web et IA](./features/seo.md)

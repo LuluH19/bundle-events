@@ -16,6 +16,7 @@ export interface HotelMapItem {
   refundable?: boolean;
   freeCancellationUntil?: string;
   board?: string;
+  availabilityCheckedAt?: string;
   source?: "liteapi" | "overpass";
 }
 

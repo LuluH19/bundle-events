@@ -37,6 +37,7 @@ export interface PriceQuote {
   provider?: string;
   /** Estimated access cost (car fuel, local transport) already included in `amount`. */
   extras?: number;
+  availabilityCheckedAt?: string;
 }
 
 /** One priced stretch of a trip (the main plane / train / bus span of an option). */

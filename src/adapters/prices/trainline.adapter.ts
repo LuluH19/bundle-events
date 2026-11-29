@@ -85,5 +85,5 @@ export async function trainlineQuote(leg: PriceLeg): Promise<PriceQuote> {
 
   const quote = parseTrainlineQuote((await res.json()) as TrainlineSearchResponse, leg.datetime);
   if (!quote) throw new Error("Trainline: no priced journey");
-  return quote;
+  return { ...quote, availabilityCheckedAt: new Date().toISOString() };
 }

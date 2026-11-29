@@ -12,6 +12,9 @@ import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap, TripMapDialog } from "@/src/components/trip/TripMap";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
+import { AvailabilityNote } from "@/src/components/trip/Availability";
+import { hotelAvailability, optionAvailability, partnerNames } from "@/src/utils/availability";
+import { getBookingLinks, getHotelBookingLink } from "@/src/utils/booking";
 import { walkingMinutes } from "@/src/components/trip/HotelPicker";
 import { IconArrow, IconBed, IconInfo, IconMap, IconStar } from "@/src/components/ui";
 
@@ -103,7 +106,16 @@ function LegBlock({
       )}
       {option && !loading && (
         <div className="flex items-center justify-between gap-3 border-t border-line bg-page px-4 py-2.5">
-          <span className="text-[13px] text-slate-500">Prix</span>
+          <span className="grid gap-0.5">
+            <span className="text-[13px] text-slate-500">Prix</span>
+            {!pricesLoading && (
+              <AvailabilityNote
+                state={optionAvailability(option)}
+                kind="transport"
+                partner={partnerNames(getBookingLinks(option, null, null, rawDate || "").map((l) => l.provider))}
+              />
+            )}
+          </span>
           <PriceTag option={option} loading={pricesLoading} size="lg" />
         </div>
       )}
@@ -166,6 +178,7 @@ function HotelBlock({ trip, onChange, onRemove }: { trip: TripViewProps["trip"];
                 "Prix indisponible"
               )}
             </p>
+            <AvailabilityNote state={hotelAvailability(h)} kind="hotel" partner={getHotelBookingLink(h, trip.checkin, trip.stayCheckout).provider} />
           </div>
         </div>
       ) : (

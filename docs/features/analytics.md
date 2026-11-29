@@ -32,7 +32,6 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 | `travel_option_selected` | `BundleBuilder.tsx` | `direction` (`outbound`, `return`), `transport_mode` |
 | `hotel_selected` | `BundleBuilder.tsx` | `has_price`, `has_rating` |
 | `hotel_opt_in` | `BundleBuilder.tsx` | `enabled` (ajout ou retrait de l'hôtel sur un aller-retour dans la journée) |
-| `hotel_availability_opened` | `trip/HotelPicker.tsx` | `provider` (`Booking.com`) |
 
 ### Réservation
 

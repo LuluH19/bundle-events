@@ -23,6 +23,7 @@ import type {
 import { STEPS } from "@/src/types";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip, outboundSearch, returnSearch } from "@/src/utils/date";
 import { pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
+import { bookableHotels } from "@/src/utils/availability";
 import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
 import { venueProvider } from "@/src/utils/analytics";
 import { reverseGeocode, searchLocation } from "@/src/services/geocoding";
@@ -407,11 +408,11 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
         .then((data: HotelMapItem[]) => {
           if (cancelled) return;
-          const list = Array.isArray(data) ? data : [];
+          const list = bookableHotels(Array.isArray(data) ? data : []);
           if (list.length) hotelsKeyRef.current = key;
           setHotelResults(list);
           setHotelError(list.length ? "" : "Aucun hôtel trouvé autour de la salle.");
-          setSelectedHotel((prev) => prev ?? pickHotel(list, venue.coords, preferenceRef.current ?? "fast"));
+          setSelectedHotel((prev) => (prev ? (list.find((h) => h.id === prev.id) ?? prev) : pickHotel(list, venue.coords, preferenceRef.current ?? "fast")));
         })
         .catch(() => {
           if (!cancelled) {

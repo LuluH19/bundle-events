@@ -13,6 +13,8 @@ import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
+import { AvailabilityNote } from "@/src/components/trip/Availability";
+import { hotelAvailability, optionAvailability, partnerNames } from "@/src/utils/availability";
 import { HotelConditionsLine, walkingMinutes } from "@/src/components/trip/HotelPicker";
 import { transportConditions } from "@/src/utils/fare-conditions";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
@@ -239,6 +241,9 @@ function LegCard({
             <span className="text-[12px] text-slate-500">Vendu par {item.links[0]?.provider ?? "le transporteur"}</span>
           )}
         </div>
+        {!item.includedInRoundTrip && !trip.pricesLoading && (
+          <AvailabilityNote state={optionAvailability(option)} kind="transport" partner={partnerNames(item.links.map((l) => l.provider))} />
+        )}
         <TransportConditions option={option} links={item.links} />
         <div className="mt-auto grid gap-2 pt-2">
           {item.includedInRoundTrip ? (
@@ -335,6 +340,7 @@ function HotelCard({
           <span className="text-[12px] text-slate-500">Vendu par {link.provider}</span>
         </div>
         <div className="grid gap-0.5">
+          <AvailabilityNote state={hotelAvailability(hotel)} kind="hotel" partner={link.provider} />
           <HotelConditionsLine hotel={hotel} />
           <p className="text-[12px] text-slate-500">
             {hotel.refundable === undefined

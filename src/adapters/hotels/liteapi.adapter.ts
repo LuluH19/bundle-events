@@ -101,6 +101,7 @@ export class LiteApiHotelAdapter implements HotelProvider {
       ((data.hotels || []) as LiteApiHotelMeta[]).map((h) => [h.id, h])
     );
 
+    const checkedAt = new Date().toISOString();
     return rates
       .map((h) => {
         const detail = meta.get(h.hotelId);
@@ -145,6 +146,7 @@ export class LiteApiHotelAdapter implements HotelProvider {
           currency,
           rating: detail?.rating,
           ...readRateConditions(bestRate),
+          ...(price && { availabilityCheckedAt: checkedAt }),
           type: "hotel",
           source: "liteapi" as const,
         };

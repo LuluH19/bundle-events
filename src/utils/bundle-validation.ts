@@ -136,6 +136,7 @@ const priceQuote = object(
     source: req(oneOf("live", "tariff", "estimate")),
     provider: opt(str()),
     extras: opt(num),
+    availabilityCheckedAt: opt(str(40)),
   },
   { extraKeys: true }
 );
@@ -186,6 +187,7 @@ const hotel = object(
     refundable: opt(bool),
     freeCancellationUntil: opt(str()),
     board: opt(str()),
+    availabilityCheckedAt: opt(str(40)),
     source: opt(oneOf("liteapi", "overpass")),
   },
   { extraKeys: true }

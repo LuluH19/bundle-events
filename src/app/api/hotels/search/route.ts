@@ -82,5 +82,5 @@ function respond(hotels: HotelMapItem[], source: string, status: CacheStatus) {
 
 // Rates depend on dates: only the hotel itself (name, photo, coords, rating) is reusable.
 function withoutPrices(hotels: HotelMapItem[]): HotelMapItem[] {
-  return hotels.map((h) => ({ ...h, pricePerNight: undefined, currency: undefined }));
+  return hotels.map((h) => ({ ...h, pricePerNight: undefined, currency: undefined, availabilityCheckedAt: undefined }));
 }

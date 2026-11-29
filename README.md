@@ -36,7 +36,7 @@ Chaque bundle possède une URL unique (`/{uuid}/...`), peut être sauvegardé, p
 | Étape | Description |
 |---|---|
 | **1. Départ et évènement** | Autocomplétion de l'adresse de départ (API Adresse) et recherche d'évènements ou de lieux agrégée depuis plusieurs sources (Ticketmaster, OpenAgenda, Open Data Île-de-France, Mapbox POI, OpenStreetMap). Choix des dates, aller simple ou aller-retour, avec validation des dates. |
-| **2. Hébergement** | Liste et carte des hôtels autour du lieu (LiteAPI), filtres par rayon et tri, fiche détaillée, vérification de disponibilité. |
+| **2. Hébergement** | Liste et carte des hôtels autour du lieu (LiteAPI), filtres par rayon et tri, fiche détaillée, disponibilité réelle aux dates du séjour quand le partenaire la donne. |
 | **3. Trajet aller** | Comparaison des modes de transport (train, avion, bus, voiture, marche) : durée, distance, prix indicatif et impact CO2. Détail en direct des trains SNCF et des vols. |
 | **4. Trajet retour** | Même comparaison pour le retour (masquée en aller simple). |
 | **5. Bundle final** | Récapitulatif complet, total estimé, liens de réservation (Trainline, FlixBus, Kayak, Google Flights, Booking.com, Google Maps), sauvegarde, partage et envoi par email. |
