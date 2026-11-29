@@ -1,3 +1,4 @@
+import { siteConfig } from "@/src/config/site";
 import { authConfig } from "@/src/config/auth";
 
 const FONT = "Figtree,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif";
@@ -44,7 +45,7 @@ export function loginEmailHtml(siteUrl: string, link: string, isNew: boolean): s
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:560px;max-width:100%;border-collapse:separate;background:#ffffff;border:1px solid #e3e4ee;border-radius:24px;overflow:hidden">
         <tr><td bgcolor="#16153a" style="background:#16153a;padding:32px 40px 36px">
           <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
-            <td style="vertical-align:middle"><img src="${site}/favicon/web-app-manifest-192x192.png" width="40" height="40" alt="" style="display:block;border-radius:10px"></td>
+            <td style="vertical-align:middle"><img src="${siteConfig.emailLogoUrl}" width="40" height="40" alt="" style="display:block;border-radius:10px"></td>
             <td style="vertical-align:middle;padding-left:12px;font-size:18px;font-weight:800;color:#ffffff;letter-spacing:-0.01em">Bundle Events</td>
           </tr></table>
           <h1 style="margin:28px 0 0;font-size:32px;line-height:1.1;font-weight:800;letter-spacing:-0.02em;color:#ffffff">${title}</h1>

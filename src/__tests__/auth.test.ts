@@ -54,6 +54,12 @@ describe("login email", () => {
     }
   });
 
+  it("loads the logo from the public site, even when sent from a local server", () => {
+    const html = loginEmailHtml("http://localhost:3000", link, true);
+    expect(html).toContain('src="https://bundleevent.me/favicon/web-app-manifest-192x192.png"');
+    expect(html).not.toContain("localhost:3000/favicon");
+  });
+
   it("escapes the link", () => {
     expect(loginEmailHtml("https://bundleevent.me", 'https://x.fr/"><script>', false)).not.toContain("<script>");
   });

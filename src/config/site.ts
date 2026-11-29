@@ -2,6 +2,7 @@ const vercelProductionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
 export const siteConfig = {
   name: "Bundle Events",
+  emailLogoUrl: "https://bundleevent.me/favicon/web-app-manifest-192x192.png",
   shortName: "Bundle Events",
   url: (
     process.env.NEXT_PUBLIC_SITE_URL ||

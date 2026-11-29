@@ -1,3 +1,4 @@
+import { siteConfig } from "@/src/config/site";
 import type { BundleSnapshot, Location, PriceQuote, RouteOption } from "@/src/types";
 import { getBookingLinks, getHotelBookingLink } from "@/src/utils/booking";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip } from "@/src/utils/date";
@@ -209,7 +210,6 @@ ${button(hotel.link.href, `Réserver sur ${escapeHtml(hotel.link.provider)}`, fa
 }
 
 export function recapEmailHtml(recap: TripRecap): string {
-  const site = escapeHtml(recap.siteUrl);
   const trip = escapeHtml(recap.tripLink);
   const subtitle = [recap.dateLabel, recap.eventAddress].filter(Boolean).map(escapeHtml).join(" · ");
   const total = recap.total
@@ -228,7 +228,7 @@ export function recapEmailHtml(recap: TripRecap): string {
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border-collapse:separate;background:#ffffff;border:1px solid ${LINE};border-radius:24px;overflow:hidden">
         <tr><td bgcolor="${NUIT}" style="background:${NUIT};padding:32px 40px 36px">
           <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
-            <td style="vertical-align:middle"><img src="${site}/favicon/web-app-manifest-192x192.png" width="40" height="40" alt="" style="display:block;border-radius:10px"></td>
+            <td style="vertical-align:middle"><img src="${siteConfig.emailLogoUrl}" width="40" height="40" alt="" style="display:block;border-radius:10px"></td>
             <td style="vertical-align:middle;padding-left:12px;font-size:18px;font-weight:800;color:#ffffff;letter-spacing:-0.01em">Bundle Events</td>
           </tr></table>
           <p style="margin:28px 0 0;font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#c9c9e0">Ton voyage pour</p>
