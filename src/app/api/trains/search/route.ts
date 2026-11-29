@@ -3,6 +3,7 @@ import { SNCFSection, TrainDetail } from "@/src/types";
 import { formatSncfDate, toSncfDateTime } from "@/src/utils/date";
 import { apiCacheConfig, sncfConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
+import { sncfFare, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
 
 export async function GET(request: NextRequest) {
   const fromId = request.nextUrl.searchParams.get("from");
@@ -76,15 +77,14 @@ async function fetchJourneys(url: string, apiKey: string) {
       nb_transfers: number;
 
       sections: SNCFSection[];
-      fare?: { total?: { value?: string } };
+      fare?: { found?: boolean; total?: { value?: string } };
     }) => {
       // Extract each train in the journey
       const ptSections = j.sections.filter((s) => s.type === "public_transport");
       const trains: TrainDetail[] = ptSections.map((s, idx) => {
         const di = s.display_informations;
-        const commercialMode = di?.commercial_mode || "";
-        const tripNumber = di?.headsign || di?.trip_short_name || di?.code || "";
-        const label = di?.label || "";
+        const type = sncfTrainType(di, s.links);
+        const tripNumber = sncfTrainNumber(di);
 
         let waitTimeAfterMinutes: number | undefined;
         const nextDep = ptSections[idx + 1]?.departure_date_time;
@@ -97,8 +97,8 @@ async function fetchJourneys(url: string, apiKey: string) {
         }
 
         return {
-          type: commercialMode,
-          name: `${commercialMode} ${label}`.trim() || `Train ${tripNumber}`,
+          type,
+          name: sncfTrainName(di, s.links),
           number: tripNumber,
           network: di?.network || "SNCF",
           direction: di?.direction || "",
@@ -126,7 +126,7 @@ async function fetchJourneys(url: string, apiKey: string) {
         arrivalAt: formatSncfDate(j.arrival_date_time),
         transfers: j.nb_transfers,
         trains,
-        price: j.fare?.total?.value ? Number(j.fare.total.value) / 100 : undefined,
+        price: sncfFare(j.fare),
         coordinates,
       };
     }

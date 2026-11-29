@@ -17,7 +17,7 @@ import {
 } from "@/src/utils/algorithms/price";
 import { parseTrainlineQuote, type TrainlineSearchResponse } from "@/src/adapters/prices/trainline.adapter";
 import { parseFlixbusQuote, type FlixbusSearchResponse } from "@/src/adapters/prices/flixbus.adapter";
-import { parseTariffRecords, pickTariffUics } from "@/src/adapters/prices/sncf-tariffs.adapter";
+import { nearestUics, parseTariffRecords, parseUicStations, pickTariffUics } from "@/src/adapters/prices/sncf-tariffs.adapter";
 import { tripTotal } from "@/src/utils/trip";
 import { pricesConfig } from "@/src/config/prices";
 
@@ -289,6 +289,28 @@ describe("parseTariffRecords", () => {
 
   it("returns null when no positive fare exists", () => {
     expect(parseTariffRecords([{ min: 0, max: 0 }])).toBeNull();
+  });
+});
+
+describe("UIC codes from the open data station list", () => {
+  const rows = [
+    { codes_uic: "87723197", position_geographique: { lat: 45.760559, lon: 4.859355 } },
+    { codes_uic: "87721159", position_geographique: { lat: 45.766077, lon: 4.826954 } },
+    { codes_uic: "87318964;87981902", position_geographique: { lat: 43.921586, lon: 4.786079 } },
+    { codes_uic: null, position_geographique: { lat: 1, lon: 1 } },
+    { codes_uic: "87000001", position_geographique: null },
+  ];
+
+  it("keeps stations with a position and splits several codes", () => {
+    const stations = parseUicStations(rows);
+    expect(stations).toHaveLength(3);
+    expect(stations[2].uics).toEqual(["87318964", "87981902"]);
+  });
+
+  it("lists the codes of nearby stations, nearest first", () => {
+    const stations = parseUicStations(rows);
+    expect(nearestUics({ lat: 45.76511, lng: 4.835769 }, stations, 15)).toEqual(["87721159", "87723197"]);
+    expect(nearestUics({ lat: 48.85, lng: 2.35 }, stations, 15)).toEqual([]);
   });
 });
 

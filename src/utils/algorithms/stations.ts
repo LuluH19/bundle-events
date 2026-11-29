@@ -1,16 +1,29 @@
 import type { LatLng } from "@/src/types";
 import { haversineDistance } from "@/src/utils/algorithms/geodesic";
-import { MAIN_STATION_DETOUR_KM, MAIN_STATION_UICS } from "@/src/utils/constants/main-stations";
+import { MAIN_STATION_DETOUR_KM, MAIN_STATION_NAMES, MAIN_STATION_UICS } from "@/src/utils/constants/main-stations";
 
 interface StationLike {
   id: string;
   sncfId: string;
   coords: LatLng;
+  name?: string;
 }
 
-export function isMainStation(s: Pick<StationLike, "sncfId">): boolean {
+export function normalizeStationName(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+const MAIN_NAMES = new Set(MAIN_STATION_NAMES.map(normalizeStationName));
+
+export function isMainStation(s: Pick<StationLike, "sncfId" | "name">): boolean {
   const uic = s.sncfId.match(/(\d{8})$/)?.[1];
-  return !!uic && MAIN_STATION_UICS.has(uic);
+  if (uic && MAIN_STATION_UICS.has(uic)) return true;
+  return !!s.name && MAIN_NAMES.has(normalizeStationName(s.name));
 }
 
 export function rankStations<T extends StationLike>(point: LatLng, stations: T[]): T[] {
