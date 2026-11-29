@@ -4,7 +4,7 @@
 
 ## Bandeau cookies
 
-`components/CookieBanner.tsx`, monté dans `app/layout.tsx`, s'affiche tant qu'aucun choix valide n'est enregistré. « Tout refuser » et « Tout accepter » ont le même style (bouton `dark`) : refuser est aussi simple qu'accepter. « Personnaliser » ouvre un `Sheet` avec les cookies nécessaires (toujours actifs) et la mesure d'audience (case à cocher). Le bouton « Gérer les cookies » (`ManageCookiesButton`, pied de page de l'accueil et page `/cookies`) rouvre ce `Sheet` à tout moment via l'événement `be:open-consent`.
+`components/CookieBanner.tsx`, monté dans `app/layout.tsx`, s'affiche tant qu'aucun choix valide n'est enregistré. « Tout refuser » et « Tout accepter » ont le même style (bouton `dark`) : refuser est aussi simple qu'accepter. « Personnaliser » ouvre un `Sheet` avec les cookies nécessaires (toujours actifs) et la mesure d'audience (case à cocher). Le bouton « Gérer les cookies » (`ManageCookiesButton`, pied de page commun `layout/Footer.tsx` sur toutes les pages et page `/cookies`) rouvre ce `Sheet` à tout moment via l'événement `be:open-consent`.
 
 Le choix est stocké dans le cookie `be-consent` (`v1.<granted|denied>.<timestamp>`, `utils/consent.ts`), valable 6 mois : passé ce délai, ou si la version change, le bandeau revient.
 

@@ -14,6 +14,7 @@ export * from "./bus";
 export * from "./prices";
 export * from "./fare-conditions";
 export * from "./social";
+export * from "./site";
 export * from "./bundles";
 export * from "./auth";
 export * from "./legal";

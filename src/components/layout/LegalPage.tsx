@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Header } from "@/src/components/layout/Header";
+import { Footer } from "@/src/components/layout/Footer";
 import { legalConfig } from "@/src/config";
 
 export function LegalPage({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
@@ -22,6 +23,7 @@ export function LegalPage({ title, lead, children }: { title: string; lead: stri
           </p>
         </article>
       </main>
+      <Footer />
     </div>
   );
 }

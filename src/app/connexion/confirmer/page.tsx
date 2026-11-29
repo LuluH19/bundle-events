@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Header } from "@/src/components/layout/Header";
+import { Footer } from "@/src/components/layout/Footer";
 import { IconArrow } from "@/src/components/ui";
 import { isLoginToken } from "@/src/utils/auth";
 
@@ -53,6 +54,7 @@ export default async function ConfirmLoginPage({ searchParams }: Props) {
           )}
         </div>
       </main>
+      <Footer />
     </div>
   );
 }
