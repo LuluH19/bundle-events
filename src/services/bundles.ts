@@ -19,9 +19,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const latestSave = new Map<string, number>();
 let saveCounter = 0;
 
-// Persist the latest composition snapshot for an existing bundle. A network error or a
-// server error (5xx) is retried, so a short database hiccup does not lose the change;
-// a refusal (4xx) is not, and neither is a snapshot that a newer save has replaced.
+// Persist the latest composition snapshot for an existing bundle.
 export async function updateBundle(uuid: string, data: BundleSnapshot, delays: number[] = UPDATE_RETRY_DELAYS_MS): Promise<void> {
   const body = JSON.stringify({ data });
   const ticket = ++saveCounter;
