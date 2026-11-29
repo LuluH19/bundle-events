@@ -44,17 +44,20 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
   if (!valid.ok) return Response.json({ error: valid.error }, { status: 400 });
 
   const supabase = getSupabaseAdmin();
-  const { data: updated, error } = await supabase
-    .from("bundles")
-    .update({ data: valid.data })
-    .eq("uuid", uuid)
-    .select("uuid");
+  const savedAt = typeof valid.data.savedAt === "number" && Number.isSafeInteger(valid.data.savedAt) ? valid.data.savedAt : null;
+  let update = supabase.from("bundles").update({ data: valid.data }).eq("uuid", uuid);
+  if (savedAt) update = update.or(`data->>savedAt.is.null,data->>savedAt.lt.${savedAt}`);
+  const { data: updated, error } = await update.select("uuid");
 
   if (error) {
     console.error("[bundles] update failed:", error.message);
     return Response.json({ error: "Database error" }, { status: 500 });
   }
   if (!updated?.length) {
+    if (savedAt) {
+      const { data: existing } = await supabase.from("bundles").select("uuid").eq("uuid", uuid).maybeSingle();
+      if (existing) return Response.json({ ok: true, stale: true });
+    }
     return Response.json({ error: "Bundle not found" }, { status: 404 });
   }
 
