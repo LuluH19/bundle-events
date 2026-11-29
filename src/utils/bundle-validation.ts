@@ -207,6 +207,7 @@ const snapshot = object({
   arriveBy: opt(shortStr),
   leaveAfter: opt(shortStr),
   booked: opt(object({ outbound: opt(bool), hotel: opt(bool), return: opt(bool) })),
+  savedAt: opt(num),
 });
 
 export type BundleValidation = { ok: true; data: Partial<BundleSnapshot> } | { ok: false; error: string };

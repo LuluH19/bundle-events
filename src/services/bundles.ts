@@ -18,17 +18,28 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const latestSave = new Map<string, number>();
 const lastSaved = new Map<string, string>();
-const queues = new Map<string, Promise<void>>();
 let saveCounter = 0;
+let lastStamp = 0;
 
-async function sendUpdate(uuid: string, body: string, ticket: number, delays: number[]): Promise<void> {
+function nextStamp(): number {
+  lastStamp = Math.max(Date.now(), lastStamp + 1);
+  return lastStamp;
+}
+
+// Persist the latest composition snapshot for an existing bundle.
+export async function updateBundle(uuid: string, data: BundleSnapshot, delays: number[] = UPDATE_RETRY_DELAYS_MS): Promise<void> {
+  const content = JSON.stringify(data);
+  if (lastSaved.get(uuid) === content) return;
+  const ticket = ++saveCounter;
+  latestSave.set(uuid, ticket);
+  const body = JSON.stringify({ data: { ...data, savedAt: nextStamp() } });
   for (let attempt = 0; ; attempt++) {
-    if (latestSave.get(uuid) !== ticket || lastSaved.get(uuid) === body) return;
+    if (attempt > 0 && latestSave.get(uuid) !== ticket) return;
     let status = 0;
     try {
       const res = await fetch(`/api/bundles/${uuid}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
       if (res.ok) {
-        lastSaved.set(uuid, body);
+        if (latestSave.get(uuid) === ticket) lastSaved.set(uuid, content);
         return;
       }
       status = res.status;
@@ -39,19 +50,6 @@ async function sendUpdate(uuid: string, body: string, ticket: number, delays: nu
     if (!retryable || attempt >= delays.length) throw new Error(`updateBundle failed: ${status || "network"}`);
     await wait(delays[attempt]);
   }
-}
-
-// Persist the latest composition snapshot for an existing bundle.
-export function updateBundle(uuid: string, data: BundleSnapshot, delays: number[] = UPDATE_RETRY_DELAYS_MS): Promise<void> {
-  const body = JSON.stringify({ data });
-  const ticket = ++saveCounter;
-  latestSave.set(uuid, ticket);
-  const run = (queues.get(uuid) ?? Promise.resolve()).then(() => sendUpdate(uuid, body, ticket, delays));
-  queues.set(
-    uuid,
-    run.catch(() => {}),
-  );
-  return run;
 }
 
 // Fetch a saved bundle by uuid. Returns null when it does not exist.

@@ -50,34 +50,39 @@ describe("updateBundle", () => {
     expect(sentCheckins(fetchMock)[1]).toBe("2026-12-19");
   });
 
-  it("sends one save at a time, so a slow old save never lands after a newer one", async () => {
+  it("stamps every save so the server can drop an older one", async () => {
     const uuid = nextUuid();
-    const order: string[] = [];
-    const fetchMock = vi.fn().mockImplementation(async (_url: string, init: { body: string }) => {
-      const checkin = JSON.parse(init.body).data.checkin;
-      order.push(`start ${checkin}`);
-      await new Promise((r) => setTimeout(r, checkin === "a" ? 30 : 1));
-      order.push(`end ${checkin}`);
-      return reply(200);
-    });
+    const fetchMock = vi.fn().mockResolvedValue(reply(200));
     vi.stubGlobal("fetch", fetchMock);
-    const a = updateBundle(uuid, { ...emptySnapshot(), checkin: "a" }, [0]);
-    await new Promise((r) => setTimeout(r, 2));
-    const b = updateBundle(uuid, { ...emptySnapshot(), checkin: "b" }, [0]);
-    await Promise.all([a, b]);
-    expect(order).toEqual(["start a", "end a", "start b", "end b"]);
+    await Promise.all(["a", "b", "c"].map((checkin) => updateBundle(uuid, { ...emptySnapshot(), checkin }, [0])));
+    const stamps = fetchMock.mock.calls.map((call) => JSON.parse(call[1].body).data.savedAt as number);
+    expect(sentCheckins(fetchMock)).toEqual(["a", "b", "c"]);
+    expect(stamps[0]).toBeLessThan(stamps[1]);
+    expect(stamps[1]).toBeLessThan(stamps[2]);
   });
 
-  it("skips queued saves that a newer one replaced, and unchanged snapshots", async () => {
+  it("sends a change right away, even while an older save is still slow", async () => {
     const uuid = nextUuid();
-    const fetchMock = vi.fn().mockImplementation(async () => {
-      await new Promise((r) => setTimeout(r, 10));
+    const started: string[] = [];
+    const fetchMock = vi.fn().mockImplementation(async (_url: string, init: { body: string }) => {
+      const checkin = JSON.parse(init.body).data.checkin;
+      started.push(checkin);
+      await new Promise((r) => setTimeout(r, checkin === "slow" ? 40 : 1));
       return reply(200);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const saves = ["a", "b", "c", "d"].map((checkin) => updateBundle(uuid, { ...emptySnapshot(), checkin }, [0]));
-    await Promise.all(saves);
-    expect(sentCheckins(fetchMock)).toEqual(["d"]);
+    const slow = updateBundle(uuid, { ...emptySnapshot(), checkin: "slow" }, [0]);
+    await new Promise((r) => setTimeout(r, 2));
+    await updateBundle(uuid, { ...emptySnapshot(), checkin: "booked" }, [0]);
+    expect(started).toEqual(["slow", "booked"]);
+    await slow;
+  });
+
+  it("does not resend an unchanged snapshot", async () => {
+    const uuid = nextUuid();
+    const fetchMock = vi.fn().mockResolvedValue(reply(200));
+    vi.stubGlobal("fetch", fetchMock);
+    await updateBundle(uuid, { ...emptySnapshot(), checkin: "d" }, [0]);
     await updateBundle(uuid, { ...emptySnapshot(), checkin: "d" }, [0]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

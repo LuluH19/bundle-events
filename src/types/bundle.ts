@@ -22,6 +22,7 @@ export interface BundleSnapshot {
   arriveBy?: string;
   leaveAfter?: string;
   booked?: BookedState;
+  savedAt?: number;
 }
 
 /** A persisted bundle row (public shape: neither the internal bigint id nor the owner's email is exposed). */
