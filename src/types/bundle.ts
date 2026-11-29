@@ -22,6 +22,7 @@ export interface BundleSnapshot {
   arriveBy?: string;
   leaveAfter?: string;
   booked?: BookedState;
+  savedAt?: number;
 }
 
 /** A persisted bundle row (public shape: neither the internal bigint id nor the owner's email is exposed). */
@@ -31,6 +32,9 @@ export interface BundleRecord {
   created_at: string;
   updated_at: string;
 }
+
+/** A bundle as listed in the signed-in user's account. */
+export type BundleSummary = Omit<BundleRecord, "email">;
 
 export function emptySnapshot(): BundleSnapshot {
   return {

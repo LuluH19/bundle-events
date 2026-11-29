@@ -2,12 +2,14 @@ import { NextRequest } from "next/server";
 import { StopCoord, RouteSection } from "@/src/types";
 import { apiCacheConfig, sncfConfig, openRailwayRoutingConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
+import { isUrbanLine, railProfiles, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
 import { fetchRoadRoute } from "@/src/services/road-routing";
 import { normalizeStationName } from "@/src/utils/algorithms/segments";
+import { geometrySearchDatetime, representativeJourneyIndex } from "@/src/utils/algorithms/representative-journey";
 
 export const dynamic = "force-dynamic";
 
-type Geometry = { coordinates: [number, number][]; sections: RouteSection[]; stops: string[] };
+type Geometry = { coordinates: [number, number][]; sections: RouteSection[]; stops: string[]; precise?: boolean };
 
 export async function GET(request: NextRequest) {
   const fromId = request.nextUrl.searchParams.get("from");
@@ -26,10 +28,10 @@ export async function GET(request: NextRequest) {
   try {
     const { data, status } = await cached({
       provider: "sncf",
-      key: `geometry:${fromId}:${toId}`,
+      key: `geometry:v6:${fromId}:${toId}`,
       ...apiCacheConfig.policies.routeGeometry,
       fetcher: () => buildGeometry(fromId, toId, apiKey),
-      shouldStore: (g) => g.sections.length > 0,
+      shouldStore: (g) => g.sections.length > 0 && g.precise !== false,
     });
     return Response.json(data, { headers: { "X-Cache": status } });
   } catch {
@@ -41,7 +43,7 @@ export async function GET(request: NextRequest) {
 async function buildGeometry(fromId: string, toId: string, apiKey: string): Promise<Geometry> {
   // 1. Find a journey to get the vehicle_journey/line
   const journeyRes = await fetch(
-    `${sncfConfig.baseUrl}/coverage/sncf/journeys?${new URLSearchParams({ from: fromId, to: toId, count: "1", disable_geojson: "false" })}`,
+    `${sncfConfig.baseUrl}/coverage/sncf/journeys?${new URLSearchParams({ from: fromId, to: toId, datetime: geometrySearchDatetime(new Date()), count: "5", disable_geojson: "false" })}`,
     { headers: { Authorization: `Basic ${btoa(apiKey + ":")}` } }
   );
 
@@ -49,13 +51,14 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
     throw new Error(`SNCF journeys error: ${journeyRes.status}`);
   }
   const journeyData = await journeyRes.json();
-  const journey = journeyData.journeys?.[0];
+  const journey = journeyData.journeys?.[representativeJourneyIndex(journeyData.journeys)];
   if (!journey) {
     return { coordinates: [], sections: [], stops: [] };
   }
 
   // 2. Process sections to build coordinates per section (for styling)
   const resultSections: RouteSection[] = [];
+  let precise = true;
   const allStops: string[] = [];
 
   for (const section of journey.sections) {
@@ -69,7 +72,7 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
 
     // Drop zero-length transfers inside the same station (e.g. "Paris Gare de Lyon" -> "Paris Gare de Lyon").
     if (
-      (section.type === "transfer" || section.type === "street_network") &&
+      section.type !== "public_transport" && section.type !== "on_demand_transport" &&
       normalizeStationName(fromName) !== "" &&
       normalizeStationName(fromName) === normalizeStationName(toName)
     ) {
@@ -83,12 +86,10 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
       if (di.color) {
         color = di.color.startsWith("#") ? di.color : `#${di.color}`;
       }
-      const commMode = di.commercial_mode || "";
-      const code = di.code || di.label || "";
-      label = commMode ? `${commMode} ${code}`.trim() : (di.name || "");
+      label = [sncfTrainName(di, section.links), sncfTrainNumber(di)].filter(Boolean).join(" ") || di.name || "";
     }
 
-    if (section.type === "transfer" || section.type === "street_network" || section.type === "crow_fly") {
+    if (section.type !== "public_transport" && section.type !== "on_demand_transport") {
       mode = "walking";
       color = "#94a3b8";
       label = "Transfert à pied";
@@ -158,22 +159,26 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
     // 2. Fetch routing
     if (sectionStops.length >= 2) {
       if (mode === "train") {
-        try {
-          const startNode = sectionStops[0];
-          const endNode = sectionStops[sectionStops.length - 1];
-          const url = `${openRailwayRoutingConfig.routingBaseUrl}/route?point=${startNode.lat},${startNode.lng}&point=${endNode.lat},${endNode.lng}&profile=all_tracks&points_encoded=false`;
-          const ormRes = await fetch(url);
-          if (ormRes.ok) {
+        const startNode = sectionStops[0];
+        const endNode = sectionStops[sectionStops.length - 1];
+        const type = sncfTrainType(di, section.links);
+        for (const profile of railProfiles(type)) {
+          try {
+            const url = `${openRailwayRoutingConfig.routingBaseUrl}/route?point=${startNode.lat},${startNode.lng}&point=${endNode.lat},${endNode.lng}&profile=${profile}&points_encoded=false`;
+            const ormRes = await fetch(url, { headers: { "User-Agent": openRailwayRoutingConfig.userAgent } });
+            if (!ormRes.ok) continue;
             const ormData = await ormRes.json();
             if (ormData.paths?.length > 0 && ormData.paths[0].points?.coordinates) {
               sectionCoords = ormData.paths[0].points.coordinates.map(
                 ([lng, lat]: [number, number]) => [lat, lng]
               );
+              break;
             }
+          } catch (err) {
+            console.error("OpenRailRouting fetch error", err);
           }
-        } catch (err) {
-          console.error("OpenRailRouting fetch error", err);
         }
+        if (sectionCoords.length === 0 && !isUrbanLine(type)) precise = false;
       }
       
       if (sectionCoords.length === 0 && mode !== "train") {
@@ -227,6 +232,7 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
         fromName,
         toName,
         coordinates: sectionCoords,
+        durationMinutes: typeof section.duration === "number" ? section.duration / 60 : undefined,
       });
     }
   }
@@ -240,5 +246,6 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
     coordinates: flatCoordinates,
     sections: resultSections,
     stops: allStops,
+    precise,
   };
 }

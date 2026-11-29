@@ -7,16 +7,18 @@ import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/ut
 import { formatDay } from "@/src/utils/date";
 import { MODE_COLOR } from "@/src/utils/constants/transport";
 import { getHotelDistance } from "@/src/utils/hotel";
-import { formatDistance, formatDuration, timeOf } from "@/src/utils/format";
+import { formatDistance, formatDuration, timeOf, legCost, spanMinutes } from "@/src/utils/format";
 import { resolveTimedSegments } from "@/src/utils/trip";
 import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
+import { SaveToAccount } from "@/src/components/trip/SaveToAccount";
 import { HotelConditionsLine, walkingMinutes } from "@/src/components/trip/HotelPicker";
 import { transportConditions } from "@/src/utils/fare-conditions";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap } from "@/src/components/trip/TripMap";
+import { EndOfTripQuiz } from "@/src/components/feedback/EndOfTripQuiz";
 import { IconBed, IconBus, IconCheck, IconChevron, IconExternal, IconInfo, IconShare, IconStar, IconTrain, MODE_ICON } from "@/src/components/ui";
 
 type LegItem = {
@@ -205,7 +207,7 @@ function LegCard({
   const Icon = option.mode === "bus" ? IconBus : option.mode === "train" ? IconTrain : MODE_ICON[option.mode];
   const color = MODE_COLOR[option.mode];
   return (
-    <article className={`flex flex-col overflow-hidden rounded-2xl bg-white ${booked ? "ring-2 ring-ok" : "ring-1 ring-line"}`}>
+    <article className={`flex flex-1 flex-col overflow-hidden rounded-2xl bg-white ${booked ? "ring-2 ring-ok" : "ring-1 ring-line"}`}>
       {option.mode === "train" && (
         <div className="relative h-28 w-full">
           <Image src="/images/tgv.jpg" alt="TGV en circulation" fill sizes="(min-width: 1024px) 320px, 100vw" className="object-cover" />
@@ -285,7 +287,7 @@ function HotelCard({
   const d = getHotelDistance(hotel, trip.venue);
   const link = getHotelBookingLink(hotel, trip.checkin, trip.stayCheckout, { adults: 1 });
   return (
-    <article className={`flex flex-col overflow-hidden rounded-2xl bg-white ${booked ? "ring-2 ring-ok" : "ring-1 ring-line"}`}>
+    <article className={`flex flex-1 flex-col overflow-hidden rounded-2xl bg-white ${booked ? "ring-2 ring-ok" : "ring-1 ring-line"}`}>
       <div className="relative h-28 w-full bg-gradient-to-br from-navy to-ink">
         {hotel.photo ? (
           <Image src={hotel.photo} alt={hotel.name} fill sizes="(min-width: 1024px) 320px, 100vw" unoptimized className="object-cover" />
@@ -376,9 +378,9 @@ function DayTripHotelNote({ onAdd }: { onAdd: () => void }) {
 }
 
 function EventCard({ trip, onEditDates, wide }: { trip: TripSummary; onEditDates: () => void; wide: boolean }) {
-  const parts = [`Aller ${trip.total.outbound} €`];
+  const parts = [`Aller ${legCost(trip.total.outbound, trip.outbound?.mode)}`];
   if (trip.withHotel && trip.hotel) parts.push(`Hôtel ${trip.total.hotel} €`);
-  if (trip.roundTrip) parts.push(`Retour ${trip.total.ret} €`);
+  if (trip.roundTrip) parts.push(`Retour ${legCost(trip.total.ret, trip.ret?.mode)}`);
   return (
     <article className={`relative flex min-h-64 flex-col overflow-hidden rounded-2xl bg-nuit p-5 text-white ${wide ? "md:col-span-2" : ""}`}>
       <Image src="/images/concert-crowd-hd.jpg" alt="" fill sizes="(min-width: 1024px) 640px, 100vw" className="object-cover" priority />
@@ -473,7 +475,7 @@ function RoadmapLeg({
                 {timeOf(depTime)} → {timeOf(arrTime)} ·{" "}
               </span>
             ) : null}
-            {formatDuration(option.durationMin)} · <span className="group-open:hidden">voir les étapes</span>
+            {formatDuration(spanMinutes(depTime, arrTime) ?? option.durationMin)} · <span className="group-open:hidden">voir les étapes</span>
             <span className="hidden group-open:inline">masquer les étapes</span>
           </span>
         </span>
@@ -563,7 +565,7 @@ function Progress({ done, count }: { done: number; count: number }) {
   );
 }
 
-export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onShare, onAddHotel, onRemoveHotel }: BookViewProps) {
+export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenPanel, onShare, onAddHotel, onRemoveHotel }: BookViewProps) {
   const links = legLinks(trip);
   const legs: LegItem[] = [];
   if (trip.outbound) {
@@ -592,7 +594,7 @@ export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onSh
 
   const legCard = (l: LegItem | undefined, wide = false) =>
     l ? (
-      <div className={wide ? "md:col-span-2" : ""}>
+      <div className={`flex flex-col ${wide ? "md:col-span-2" : ""}`}>
         <LegCard
           item={l}
           trip={trip}
@@ -604,7 +606,7 @@ export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onSh
     ) : null;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-28 pt-5 md:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8 lg:pt-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-5 md:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8 lg:pt-8">
       <div className="grid content-start gap-4">
         <div className="lg:hidden">
           <StepsInline current="book" onGo={onGo} />
@@ -612,7 +614,7 @@ export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onSh
         <div className="grid gap-4 md:grid-cols-2">
           <EventCard trip={trip} onEditDates={() => onOpenPanel("dates")} wide={!hasHotel} />
           {hasHotel && trip.hotel && (
-            <div className="order-3 md:order-none">
+            <div className="order-3 flex flex-col md:order-none">
               <HotelCard
                 hotel={trip.hotel}
                 trip={trip}
@@ -629,6 +631,11 @@ export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onSh
           <div className="order-5 md:order-none md:col-span-2">
             <Progress done={done} count={keys.length} />
           </div>
+          {bundleId && (
+            <div className="order-6 md:order-none md:col-span-2">
+              <SaveToAccount bundleId={bundleId} />
+            </div>
+          )}
         </div>
         <details className="overflow-hidden rounded-2xl bg-white ring-1 ring-line lg:hidden">
           <summary className="px-4 py-3 text-[14px] font-semibold text-ink">Feuille de route et carte</summary>
@@ -652,6 +659,7 @@ export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onSh
       >
         <IconShare size={18} /> Partager
       </button>
+      <EndOfTripQuiz />
     </div>
   );
 }

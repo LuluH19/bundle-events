@@ -128,7 +128,7 @@ export function Dropdown<T extends string | number>({ label, value, options, onC
           tabIndex={-1}
           aria-activedescendant={`${listId}-${activeIndex}`}
           onKeyDown={onListKeyDown}
-          className="absolute left-0 top-[calc(100%+6px)] z-30 min-w-[var(--dropdown-min,9rem)] overflow-hidden rounded-2xl bg-white p-1 shadow-[0_16px_40px_-12px_rgba(0,17,58,0.25)] ring-1 ring-line outline-none"
+          className="dropdown-list absolute left-0 top-[calc(100%+6px)] z-30 min-w-[var(--dropdown-min,9rem)] overflow-hidden rounded-2xl bg-white p-1 shadow-[0_16px_40px_-12px_rgba(0,17,58,0.25)] ring-1 ring-line outline-none"
         >
           {options.map((o, i) => {
             const selected = o.value === value;

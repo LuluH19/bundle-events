@@ -6,7 +6,8 @@ Tout est piloté par l'URL ; un seul composant client (`BundleBuilder`) est rend
 
 ## Pages
 
-- `src/app/page.tsx` → `/` → `<BundleBuilder step="home" />` (sans uuid).
+- `src/app/page.tsx` → `/` → `<BundleBuilder step="home" />` (sans uuid). Accepte un lien d'événement `/?evenement=…&lat=…&lng=…` (page Événements) : l'événement est présélectionné puis l'URL revient à `/` (voir [../features/news-and-events.md](../features/news-and-events.md)).
+- `src/app/evenements/page.tsx` → `/evenements` (serveur, régénéré toutes les 6 h) ; `src/app/actualites/page.tsx` → `/actualites` ; `src/app/actualites/[slug]/page.tsx` → `/actualites/{slug}` (statique, slug inconnu → 404). Ces routes statiques passent avant `[uuid]`.
 - `src/app/[uuid]/[[...step]]/page.tsx` → `/{uuid}/{segment?}` (catch-all optionnel) ; un `uuid` mal formé (`isUuid`, `src/utils/uuid.ts`) → `notFound()` :
   - vide → `home` (modifier la recherche d'un bundle existant)
   - `voyage` → `trip`
@@ -14,6 +15,11 @@ Tout est piloté par l'URL ; un seul composant client (`BundleBuilder`) est rend
   - anciens segments, redirigés (307) pour que les liens déjà partagés marchent : `hotels`, `routes-outbound`, `routes-return` → `voyage` ; `bundle` → `reserver`
   - autre → `notFound()`
   - `params` est `await`é (params asynchrones Next 16).
+
+- `src/app/connexion/page.tsx` → connexion, inscription (`?mode=inscription`) et mot de passe oublié (`?mode=oubli`). `src/app/inscription/finaliser/page.tsx` → pseudo + mot de passe après le lien d'inscription (`?jeton=&email=`). `src/app/connexion/nouveau-mot-de-passe/page.tsx` → nouveau mot de passe (`?jeton=`). `src/app/compte/page.tsx` → « Mon compte ». `src/app/connexion/confirmer/page.tsx` → redirige les anciens liens vers l'inscription. Toutes en `noindex`.
+- `src/app/confidentialite/page.tsx` et `src/app/cookies/page.tsx` → pages légales. Segments statiques, prioritaires sur `[uuid]`.
+- `src/proxy.ts` (convention Next 16, ex-`middleware`) → rafraîchit le cookie de session Supabase quand un cookie `sb-*` est présent. Aucune redirection : le compte est facultatif.
+- Ancre `/#mes-voyages` → section « Mes voyages » de l'accueil (visible une fois connecté).
 
 ## Étapes (`src/types/step.ts`, `STEPS`)
 

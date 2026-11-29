@@ -1,7 +1,8 @@
-import type { PriceLeg, PriceQuote } from "@/src/types";
+import type { LatLng, PriceLeg, PriceQuote } from "@/src/types";
 import { pricesConfig } from "@/src/config";
 import { memoize } from "@/src/lib/memo-cache";
 import { nearbySncfStations, uicFromStopArea } from "@/src/lib/sncf-stations";
+import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 
 /** Official SNCF fare grids (2nd class, "Tarif Normal"), one record per origin-destination and carrier. */
 const DATASETS = [
@@ -56,12 +57,57 @@ export function pickTariffUics(nearestFirst: string[], priced: Set<string> | nul
   return (priced ? unique.filter((c) => priced.has(c)) : unique).slice(0, limit);
 }
 
+export interface UicStation {
+  uics: string[];
+  coords: LatLng;
+}
+
+type StationRow = { codes_uic?: string | null; position_geographique?: { lat?: number; lon?: number } | null };
+
+export function parseUicStations(rows: StationRow[]): UicStation[] {
+  return rows.flatMap((r) => {
+    const uics = String(r.codes_uic ?? "")
+      .split(";")
+      .map((c) => c.trim())
+      .filter((c) => /^\d{8}$/.test(c));
+    const lat = Number(r.position_geographique?.lat);
+    const lng = Number(r.position_geographique?.lon);
+    if (!uics.length || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
+    return [{ uics, coords: { lat, lng } }];
+  });
+}
+
+async function fetchUicStations(): Promise<UicStation[]> {
+  const params = new URLSearchParams({ select: "codes_uic,position_geographique" });
+  const res = await fetch(`${pricesConfig.sncfOpenDataUrl}/gares-de-voyageurs/exports/json?${params}`, {
+    signal: AbortSignal.timeout(pricesConfig.timeoutMs),
+  });
+  if (!res.ok) throw new Error(`SNCF open data: HTTP ${res.status}`);
+  const stations = parseUicStations((await res.json()) as StationRow[]);
+  if (!stations.length) throw new Error("SNCF open data: empty station list");
+  return stations;
+}
+
+const uicStations = () => memoize("sncf-tariffs|stations", pricesConfig.tariffStationsTtl, fetchUicStations).catch(() => null);
+
+export function nearestUics(point: LatLng, stations: UicStation[], radiusKm: number): string[] {
+  return stations
+    .map((s) => ({ uics: s.uics, d: haversineDistance(point, s.coords) }))
+    .filter((s) => s.d <= radiusKm)
+    .sort((a, b) => a.d - b.d)
+    .flatMap((s) => s.uics);
+}
+
 async function nearbyUics(end: PriceLeg["from"], priced: Promise<Set<string> | null>): Promise<string[]> {
-  const [stations, set] = await Promise.all([
-    nearbySncfStations(end.coords, pricesConfig.stationRadiusKm, Number.POSITIVE_INFINITY),
+  const [navitia, openData, set] = await Promise.all([
+    nearbySncfStations(end.coords, pricesConfig.stationRadiusKm, Number.POSITIVE_INFINITY).catch(() => []),
+    uicStations(),
     priced,
   ]);
-  const uics = stations.map((s) => uicFromStopArea(s.sncfId)).filter((c): c is string => !!c);
+  const uics = [
+    ...nearestUics(end.coords, openData ?? [], pricesConfig.stationRadiusKm),
+    ...navitia.map((s) => uicFromStopArea(s.sncfId)).filter((c): c is string => !!c),
+  ];
   return pickTariffUics(uics, set, pricesConfig.stationCandidates);
 }
 

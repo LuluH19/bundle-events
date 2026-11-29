@@ -26,6 +26,47 @@ export function IconArrow({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+export function IconUser({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)} aria-hidden>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+    </svg>
+  );
+}
+export function IconEye({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)} aria-hidden>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+export function IconEyeOff({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)} aria-hidden>
+      <path d="M3 3l18 18" />
+      <path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </svg>
+  );
+}
+export function IconLock({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)} aria-hidden>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+export function IconHome({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-9.5Z" />
+    </svg>
+  );
+}
+
 export function IconPin({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size, className)}>
@@ -302,5 +343,13 @@ export function Button({
     >
       {children}
     </button>
+  );
+}
+export function IconChat({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12Z" />
+      <path d="M8.5 12h.01M12 12h.01M15.5 12h.01" />
+    </svg>
   );
 }

@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import type { FlightInfo, RouteOption, TrainJourney, TripPreference, TripViewProps } from "@/src/types";
 import { getHotelDistance } from "@/src/utils/hotel";
-import { formatDistance, timeOf } from "@/src/utils/format";
+import { formatDistance, timeOf, legCost } from "@/src/utils/format";
 import { dateOnly, formatDay } from "@/src/utils/date";
 import { resolveTimedSegments } from "@/src/utils/trip";
 import { LegFacts, SegmentList } from "@/src/components/trip/Leg";
@@ -195,9 +195,9 @@ function DayTripNote({ onAdd }: { onAdd: () => void }) {
 }
 
 function TotalCard({ trip, onBook }: { trip: TripViewProps["trip"]; onBook: () => void }) {
-  const parts = [`Aller ${trip.total.outbound} €`];
+  const parts = [`Aller ${legCost(trip.total.outbound, trip.outbound?.mode)}`];
   if (trip.withHotel && trip.hotel) parts.push(`Hôtel ${trip.total.hotel} €`);
-  if (trip.roundTrip) parts.push(`Retour ${trip.total.ret} €`);
+  if (trip.roundTrip) parts.push(`Retour ${legCost(trip.total.ret, trip.ret?.mode)}`);
   const totalLabel = trip.total.allLive ? "Total" : "Total estimé";
   return (
     <div className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-line">
@@ -237,7 +237,7 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, on
   const closeMap = useCallback(() => setMapOpen(false), []);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 md:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 lg:pb-12 lg:pt-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-5 md:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 lg:pb-12 lg:pt-8">
       <div className="grid content-start gap-4">
         <div className="lg:hidden">
           <StepsInline current="trip" onGo={onGo} />

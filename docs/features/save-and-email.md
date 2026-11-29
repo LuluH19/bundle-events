@@ -13,16 +13,34 @@ Popup « Partager ton voyage », ouverte par le **bouton flottant « Partager »
 
 ## Backend — `/api/bundles/[uuid]/save`
 
-`POST` : valide l'email (regex), l'enregistre sur la ligne `bundles`, appelle `sendBundleLinkEmail`, retourne `{ ok, link, sent }`.
+`POST` : limite le débit (5 / 10 min par IP, 5 / h par adresse), valide l'email (regex), l'enregistre sur la ligne `bundles`, envoie le récapitulatif construit depuis `data`, retourne `{ ok, link, sent, failed }`.
 
 ## Envoi email — `src/lib/email.ts`
 
-`sendBundleLinkEmail(to, bundleId)` envoie via **Brevo** en REST (sans SDK/npm) :
+`sendBundleLinkEmail(to, bundleId, snapshot)` envoie le **récapitulatif du voyage** via **Brevo** en REST (sans SDK/npm) :
 
 1. Si `BREVO_API_KEY` est défini → **Brevo** (`api.brevo.com/v3/smtp/email`). Gratuit 300/j, expéditeur unique vérifié **sans domaine** — chemin gratuit pour écrire à n'importe qui. Deliverabilité imparfaite depuis un `@gmail` (peut tomber en spam) → le lien copiable reste le canal fiable.
-2. sinon → **stub** (log, `sent:false`).
+2. sinon → **stub** (log, `sent:false`, `failed:false`).
 
-`EMAIL_FROM` parsé (`Nom <email>` ou email brut). Le HTML (`bundleEmailHtml`) reprend l'identité (panneau ink `#00113a`, wordmark « assemblée. » ember) en **table-based + inline + hex** pour Gmail/Outlook/Apple Mail. Une sauvegarde ne bloque jamais : même si l'envoi échoue (`sent:false`), l'email est enregistré et le lien retourné.
+Un refus ou une panne Brevo est journalisé (`[email] Brevo refused …`, puis `[email] Trip recap for bundle … not sent`) et renvoie `failed:true`.
+
+`EMAIL_FROM` parsé (`Nom <email>` ou email brut).
+
+## Contenu — `src/utils/trip-recap-email.ts` (tickets #31, #49)
+
+Fonctions pures, testées dans `src/__tests__/trip-recap-email.test.ts` :
+- `buildTripRecap(snapshot, siteUrl, uuid)` : événement et adresse, dates (aller simple, aller-retour dans la journée ou séjour), aller et retour (départ → arrivée, horaires, durée, modes et changements, prix, liens « Réserver sur … »), hôtel (nuits, prix total et par nuit, lien Booking.com), total et la mention « estimé » si un prix n'est pas un prix du jour, lien « Voir mon voyage ». Mêmes règles que les écrans : `isSameDayTrip`, `stayNights`, `tripTotal`, `getBookingLinks`, `getHotelBookingLink`. Les liens internes (`/api/booking/*`) deviennent absolus.
+- Horaires : le voyage enregistré ne garde pas les trains précis, donc l'e-mail calcule des **horaires indicatifs** avec `resolveTimedSegments` (heure d'arrivée souhaitée, heure de départ du retour) et le dit.
+- Chaque trajet de l'e-mail affiche la durée entre son heure de départ et son heure d'arrivée (`spanMinutes`), attentes comprises : les heures et la durée concordent toujours. Ces heures sont l'estimation du voyage (« Horaires indicatifs »), pas les horaires SNCF du jour que la page affiche.
+- `recapEmailHtml` / `recapEmailText` / `recapEmailSubject` : charte « Nuit de concert, billet rouge » (en-tête `#16153a` avec le logo, chargé depuis `siteConfig.emailLogoUrl` sur `https://bundleevent.me` pour qu'il s'affiche même quand l'e-mail part d'un serveur local ou d'une preview protégée, filet et bouton `#d23f24`), tutoiement, version texte envoyée en `textContent`. Tables + styles en ligne + hex pour Gmail, Outlook et Apple Mail, largeur fluide jusqu'à 600 px. Tout texte venant du voyage passe par `escapeHtml`. Aucun nom de fournisseur technique.
+
+## Tester l'e-mail (TASK-03, #49)
+
+1. **Rendu** : `npm run dev`, puis ouvrir `/api/dev/recap-email` (HTML) et `/api/dev/recap-email?format=text`. `?uuid=<uuid>` affiche un vrai voyage. Vérifier à 375 px et en largeur bureau (DevTools).
+2. **Envoi réel** : sur une preview Vercel avec `BREVO_API_KEY` et `EMAIL_FROM`, créer un voyage, « Partager » → saisir son adresse. Faire l'essai avec une adresse **Gmail** et une adresse **Outlook / Hotmail**.
+3. **Délivrabilité** : noter si le message arrive en boîte de réception, en Promotions ou en spam. Dans Gmail, « Afficher l'original » doit montrer `SPF: PASS`, `DKIM: PASS` et `DMARC: PASS` ; sinon, authentifier le domaine d'envoi dans Brevo (enregistrements DNS) avant la mise en production.
+4. **Rendu clients** : ouvrir le même message sur Gmail web, Gmail mobile, Outlook web et l'app mail du téléphone ; vérifier les boutons, les liens « Réserver sur … » et « Voir mon voyage ».
+5. **Échec** : avec une clé Brevo invalide sur une preview, l'envoi doit afficher « L'e-mail n'est pas parti… » et « Réessayer l'envoi », et les logs Vercel la ligne `[email] Trip recap … not sent`.
 
 ### Activation Brevo
 Compte → vérifier un expéditeur (code) → API key → `BREVO_API_KEY` + `EMAIL_FROM=<expéditeur vérifié>`. Les nouveaux comptes ont l'envoi transactionnel désactivé jusqu'à validation (profil + téléphone).

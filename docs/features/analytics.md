@@ -1,12 +1,12 @@
 # Analytics (PostHog)
 
-PostHog est initialisé côté navigateur dans `src/instrumentation-client.ts` (voir [Vue d'ensemble](../architecture/overview.md#mesure-daudience)). Cette page liste les événements métier envoyés par l'application et décrit les dashboards qui les exploitent.
+PostHog est initialisé côté navigateur dans `src/instrumentation-client.ts`, **seulement si le visiteur a accepté la mesure d'audience** dans le bandeau cookies (voir [privacy-and-cookies.md](./privacy-and-cookies.md)) (voir [Vue d'ensemble](../architecture/overview.md#mesure-daudience)). Cette page liste les événements métier envoyés par l'application et décrit les dashboards qui les exploitent.
 
-Sans `POSTHOG_PROJECT_TOKEN` ou `POSTHOG_HOST`, PostHog n'est pas initialisé et les appels `posthog.capture` sont ignorés.
+Sans `POSTHOG_PROJECT_TOKEN` ou `POSTHOG_HOST`, ou sans accord du visiteur, PostHog n'est pas initialisé et les appels `posthog.capture` sont ignorés. Comptes (`components/auth/`) : `signup_link_requested`, `signup_completed` (`remember`), `login_succeeded` (`remember`), `password_reset_requested`, `password_reset_completed`, `password_changed`, `profile_updated` — jamais l'e-mail ni le pseudo. Autres : `bundle_saved_to_account` (`trip/SaveToAccount.tsx`) quand un voyage est ajouté au compte depuis Réserver, `home_address_saved` et `home_address_deleted` (`HomeAddressModal.tsx`) quand l'adresse de domicile est enregistrée ou supprimée (sans l'adresse).
 
 ## Identification des utilisateurs
 
-Aucun appel `posthog.identify` pour l'instant : l'application n'a pas encore de compte utilisateur. Tous les visiteurs restent anonymes.
+Aucun appel `posthog.identify`, même pour un compte connecté : tous les visiteurs restent anonymes.
 
 ## Événements
 
@@ -16,9 +16,9 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 
 | Événement | Fichier | Propriétés |
 |---|---|---|
-| `departure_selected` | `BundleBuilder.tsx` | `source` (`search`) |
-| `venue_selected` | `BundleBuilder.tsx` | `source` (`search` : champ de recherche, `home_ideas` : carte « Des idées de sortie »), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `opendata`), `city`, `has_date` |
-| `event_ideas_filtered` | `views/HomeView.tsx` | `city` (ville choisie, ou `Toutes`) |
+| `departure_selected` | `BundleBuilder.tsx` | `source` (`search`, `geolocation`, `geolocation_auto`, `home_address` : option « Domicile », `home_address_auto` : départ rempli avec l'adresse du compte) |
+| `venue_selected` | `BundleBuilder.tsx` | `source` (`search` : champ de recherche, `home_ideas` : carte « Des idées de sortie », `events_page` : carte de la page `/evenements`), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `address` : adresse choisie dans le champ événement, `opendata`), `city`, `has_date` |
+| `event_ideas_filtered` | `views/HomeView.tsx` | `city` (ville choisie, ou `Toutes`), `category` (id de la catégorie, ou `Tout`) |
 | `dates_selected` | `BundleBuilder.tsx` | `round_trip`, `same_day`, `nights` (nuits entre l'aller et le retour, 0 en aller simple ou dans la journée), `has_arrive_by`, `has_leave_after`. Envoyé seulement si les dates changent. |
 | `bundle_composed` | `BundleBuilder.tsx` | `round_trip`, `same_day`, `hotel_nights`, `city`, `venue_provider`, `outbound_mode`, `return_mode`, `preference`, `estimated_total_eur` (arrondi, `null` si inconnu) |
 
@@ -30,6 +30,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 |---|---|---|
 | `preference_selected` | `BundleBuilder.tsx` | `preference` (`fast`, `cheap`, `green`) |
 | `travel_option_selected` | `BundleBuilder.tsx` | `direction` (`outbound`, `return`), `transport_mode` |
+| `transport_filter_changed` | `trip/OptionList.tsx` | `direction` (`outbound`, `return`), `modes` (modes cochés, ou `["all"]`), `results` (trajets affichés) |
 | `hotel_selected` | `BundleBuilder.tsx` | `has_price`, `has_rating` |
 | `hotel_opt_in` | `BundleBuilder.tsx` | `enabled` (ajout ou retrait de l'hôtel sur un aller-retour dans la journée) |
 | `hotel_availability_opened` | `trip/HotelPicker.tsx` | `provider` (`Booking.com`) |
@@ -49,6 +50,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 | `bundle_link_copied` | `SaveBundleModal.tsx` | - |
 | `bundle_shared` | `SaveBundleModal.tsx` | - |
 | `bundle_email_saved` | `SaveBundleModal.tsx` | `email_sent` |
+| `feedback_quiz_opened` | `feedback/quiz.ts` | `source` (`floating_button` : bouton flottant « Ton avis », `end_popup` : fenêtre de fin de parcours sur Réserver) |
 | `bundle_opened` | `BundleBuilder.tsx` | `step`, `round_trip`. Envoyé quand un bundle est chargé depuis Supabase (lien partagé, rechargement sans cache local). |
 
 Côté serveur, `src/lib/posthog-logs.ts` envoie des **logs** OpenTelemetry (pas des événements) pour la création d'un bundle et la demande d'email.

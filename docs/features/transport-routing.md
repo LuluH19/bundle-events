@@ -16,6 +16,11 @@ Exports de `routing.ts` : `computeDirectRoute`, `computeBusRoute`, `computeTrain
 - `planeSegment` — arc grand-cercle (`interpolateGreatCircle`) + `estimateFlightDuration`.
 - `fetchOpenRailRoutingSegment` — géométrie rail via **OpenRailRouting** (`profile=all_tracks`).
 - `trainSegments` — privilégie `/api/trains/route-geometry` (sections SNCF stylées) ; repli OpenRailRouting, puis route (Mapbox/OSRM) à 200 km/h.
+- `/api/trains/route-geometry` cherche les trajets du lendemain à 8 h (`geometrySearchDatetime`) et en demande 5 ; il garde celui qui a le moins de changements, puis le plus court (`representativeJourneyIndex`, `utils/algorithms/representative-journey.ts`). Avant, il prenait le premier trajet « à partir de maintenant », parfois un détour par Paris (ex. Rennes → Lyon en 6 trains), gardé une semaine en cache. Clé de cache : `geometry:v5:{from}:{to}`.
+- Les étapes d'accès (à pied, en voiture, en bus) sont étiquetées selon le point de correspondance et le sens : « Accès à la gare / Depuis la gare », « Accès à l'aéroport / Depuis l'aéroport », « Accès à l'arrêt de bus / Depuis l'arrêt de bus ». Elles portent `access: true` : elles ne comptent ni comme transport (`countTransports`) ni comme « Changement à … » (`SegmentList`).
+- Durée de chaque étape de train : la vraie durée de la section SNCF (`durationMinutes` renvoyé par `/api/trains/route-geometry`, depuis `section.duration`). L'estimation par la distance (120 km/h, 5 km/h à pied) ne sert plus que de repli. Toute section qui n'est pas un transport public (`public_transport`, `on_demand_transport`) est de la marche, ignorée si elle relie une gare à elle-même.
+- Avion : la durée totale du trajet ajoute `AIRPORT_TIME_MIN` (110 min : `AIRPORT_CHECKIN_MIN` 90 min d'avance à l'aéroport + `AIRPORT_EXIT_MIN` 20 min de sortie, les mêmes marges que la frise horaire) aux étapes, pour comparer honnêtement avec le train porte à porte. Les étapes affichées gardent leur durée propre.
+- Choix des gares (`pickStationPair`, `utils/algorithms/stations.ts`), partagé par `computeTrainRoute` et `fetchTrainInfo` pour que le trajet et les horaires du jour partent des mêmes gares : la plus proche, sauf si une grande gare est à moins de 4 km de plus (`MAIN_STATION_DETOUR_KM`). Ex. à Lyon, Part-Dieu ou Perrache plutôt que Saint-Paul, mal desservie. Une grande gare se reconnaît à son code UIC (`MAIN_STATION_UICS`) quand l'identifiant SNCF le porte (`stop_area:SNCF:87723197`), sinon à son nom (`MAIN_STATION_NAMES`, `utils/constants/main-stations.ts`, noms vérifiés contre `/api/stations`) : depuis fin 2026, Navitia renvoie des identifiants sans code UIC (`stop_area:SNC:FR::LMU:<uuid>:`). À Paris, la gare de Lyon s'appelle « Gare de Lyon » (`stop_area:IDFM:73626`).
 - `computeBusRoute` — interroge d'abord `/api/buses/search` (horaires GTFS FlixBus / BlaBlaCar Bus) : vrais arrêts, durée réelle du car, opérateur dans `segment.label`. Sans liaison directe, repli sur l'estimation : gares routières de `bus-stations.ts` et `busLongSegment` (route, 55 km/h).
 - `accessSegment` — premier/dernier km vers gares/aéroports ; mode d'accès le plus rapide (marche ≤ 8 km ; train/bus approximés depuis le driving).
 
@@ -41,7 +46,7 @@ La loi vit **uniquement dans le routing** ; aucun garde-fou dans `booking.ts`.
 
 ## Multimodal & géodésie
 
-`computeMultimodalRoute` évalue les candidats **en parallèle**, retourne le plus rapide ; `buildResult` retire d'abord les étapes vides (`removeEmptySegments`, `utils/algorithms/empty-segments.ts` : durée arrondie à 0 min et moins de 100 m, au moins une étape gardée), puis agrège et pose `isMultimodal`. Ces étapes venaient des sections SNCF sans transport (liaisons `crow_fly` de 0 m en début et fin de trajet, affichées comme un faux « train », et transferts de 0 m dans une même gare). `/api/trains/route-geometry` traite désormais `crow_fly` comme de la marche.
+`computeMultimodalRoute` évalue les candidats **en parallèle**, retourne le plus rapide ; `buildResult` retire d'abord les étapes vides (`removeEmptySegments`, `utils/algorithms/empty-segments.ts` : durée arrondie à 0 min et moins de 100 m, au moins une étape gardée), puis agrège et pose `isMultimodal`. Ces étapes venaient des sections SNCF sans transport (liaisons `crow_fly` de 0 m en début et fin de trajet, affichées comme un faux « train », et transferts de 0 m dans une même gare). `/api/trains/route-geometry` traite désormais `crow_fly` comme de la marche et l'ignore quand il relie une gare à elle-même.
 
 `src/utils/algorithms/geodesic.ts` : `haversineDistance` (km, R=6371), `interpolateGreatCircle`, `estimateFlightDuration` (800 km/h + 60 min).
 
@@ -52,9 +57,9 @@ La loi vit **uniquement dans le routing** ; aucun garde-fou dans `booking.ts`.
 | Mode | Source live | Repli |
 |---|---|---|
 | avion | Travelpayouts (`/api/flights/search`) | estimation km |
-| train | tarifs SNCF open data min/max (`/api/prices/train`) ; Trainline seulement si `TRAINLINE_LIVE_PRICES=true` | estimation km (liaisons TER absentes des grilles) |
+| train | tarifs SNCF open data min/max (`/api/prices/train`, codes UIC des gares proches retrouvés par distance dans le jeu open data `gares-de-voyageurs`, `sncf-tariffs.adapter.ts`) ; Trainline seulement si `TRAINLINE_LIVE_PRICES=true` | estimation km (liaisons TER absentes des grilles) |
 | bus | FlixBus (`/api/prices/bus`) | estimation (BlaBlaCar Bus non coté) |
-| voiture | `/api/prices/fuel` × conso + péages | `pricesConfig.fallbackFuelPrice` |
+| voiture | `/api/prices/fuel` × conso + péages ; un trajet de moins d'1 € s'affiche « < 1 € » (`legCost`, `utils/format.ts`), pas « ≈ 0 € » | `pricesConfig.fallbackFuelPrice` |
 | marche | 0 | — |
 
 `bookableSpans` aligne le prix sur chaque bouton « Réserver sur … » : **le segment le plus long** par mode (ex. Rennes → Paris Montparnasse, pas toute la chaîne Mont-Saint-Michel → salle). Train : tarifs SNCF open data (min/max), sinon estimation (Trainline live en tête uniquement si `TRAINLINE_LIVE_PRICES=true`, l'API étant bloquée par DataDome depuis les serveurs). `combineQuotes` additionne ces billets + accès voiture. `modeQuotes` alimente le prix affiché sur chaque bouton.
@@ -79,7 +84,7 @@ Affichage (`RoutesView`) : un seul mode → « 3 Trains » ; modes mélangés �
 Pour permettre au voyageur de savoir quand partir et de ne pas attendre inutilement en gare :
 - `resolveTimedSegments` et `getLegTiming` (`src/utils/algorithms/timed-segments.ts`) attribuent à chaque segment son **heure exacte de départ et d'arrivée** (`departureTime`, `arrivalTime` ISO) et calculent les **temps d'attente en correspondance** (`waitTimeMinutes`).
 - **Train SNCF** : aligne les segments avec les sections réelles de `TrainJourney.trains` (horaires et numéros de train SNCF), calcule le temps d'attente entre l'arrivée du premier train et le départ du suivant (`waitTimeAfterMinutes`). L'accès amont est calé à rebours pour arriver à temps en gare.
-- **Avion** : cale le vol sur `FlightInfo.departureAt`, intègre la marge aéroportuaire (90 min) et la récupération des bagages (20 min).
+- **Avion** : cale le vol sur `FlightInfo.departureAt`, intègre la marge aéroportuaire (`AIRPORT_CHECKIN_MIN`, 90 min) et la récupération des bagages (`AIRPORT_EXIT_MIN`, 20 min), définies dans `routing.ts`. Sans vol connu (pas d'horaire Aviasales), l'horaire général compte aussi ces deux marges avant et après l'avion : départ, arrivée et durée affichée concordent. Les cartes « Ton voyage » et « Réserver » affichent la durée entre l'heure de départ et l'heure d'arrivée quand elles sont connues (`spanMinutes`, `utils/format.ts`), attentes de correspondance comprises.
 - **Voiture, bus, repli** : horodatage séquentiel à partir de l'heure cible (départ calculé depuis `arriveBy` pour l'aller, ou à partir de `leaveAfter` pour le retour), avec temps de battement en correspondance inter-modes.
 - La date et l'heure de départ sont affichées sur chaque bloc aller et retour (`LegBlock`, `LegFacts`), sur chaque segment de transport (`SegmentList`), dans le détail des horaires SNCF (`TrainTimes`) et dans la feuille de route (`RoadmapLeg`).
 

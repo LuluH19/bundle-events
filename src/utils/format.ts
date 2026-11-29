@@ -30,3 +30,13 @@ const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "
 export function escapeHtml(value: unknown): string {
   return String(value ?? "").replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 }
+
+export function legCost(amount: number, mode?: string): string {
+  return mode === "car" && amount < 1 ? "< 1 €" : `${amount} €`;
+}
+
+export function spanMinutes(from?: string, to?: string): number | null {
+  if (!from || !to) return null;
+  const minutes = (Date.parse(to) - Date.parse(from)) / 60000;
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : null;
+}

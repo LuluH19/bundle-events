@@ -49,3 +49,29 @@ src/
     ├── algorithms/    # Pure math and logic functions
     └── constants/     # Static datasets
 ````
+## Agent skills
+
+The team skills live in the bundle-events-skills repo (`./install.sh claude`, `codex`, `cursor` or `gemini` there). Pick the skill yourself from the request: the user does not have to name it. Read its SKILL.md before you start. If a skill below is not installed, say so and carry on without it.
+
+- New feature, or an issue to take all the way to a PR: `bundle-orchestrate`. It is too heavy for a question, a docs change or a small fix; use the area skill instead.
+- Area skills, by symptom or change:
+  - fare, hotel subtotal or trip total that disagrees: `bundle-fare-check`
+  - missing transport mode, wrong duration, flight to ban: `bundle-transport-routing`
+  - hotels missing, unpriced, far or wrongly picked: `bundle-hotels`
+  - event or venue missing, duplicated or badly ranked: `bundle-event-search`
+  - dates, times, same-day trips, arrive-by or leave-after: `bundle-trip-dates`
+  - blank map, missing route line, wrong framing: `bundle-map-rendering`
+  - wrong "Réserver" link: `bundle-booking-links`
+  - share email or share link: `bundle-share-email`
+  - what a trip stores, reloading or sharing a UUID link: `bundle-snapshot-field`
+  - tables, columns, functions or policies: `bundle-supabase-migration`
+  - provider call and cache: `bundle-api-cache`; new provider: `bundle-new-provider`
+  - API route timeouts, input checks, rate limits: `bundle-route-guard`
+  - screen, component or wording: `bundle-ui`; PostHog event: `bundle-analytics-event`
+  - works locally but not on Vercel: `bundle-env-check`
+  - Playwright test: `bundle-e2e-flow`
+  - news article for the site: `bundle-news`
+- Before opening or reviewing any PR: `bundle-security`. Review: `bundle-review`, or `bundle-council` for several models.
+- Open a PR: `bundle-pr`. Watch it until it is ready: `bundle-babysit-pr`.
+- Release from `dev` to `main`: `bundle-release`. Tags: `bundle-tags`.
+- In this repo, these skills win over generic ones with the same purpose, such as `council` or `babysit-pr`.

@@ -1,11 +1,11 @@
-import type { FlightInfo, HotelMapItem, LatLng, Location, RouteOption, TrainJourney, Venue } from "./index";
+import type { FlightInfo, HomeAddress, HotelMapItem, LatLng, Location, RouteOption, TrainJourney, Venue } from "./index";
 import type { BookedState, BookingKey, TripPreference, TripTotal } from "./trip";
 import type { Step } from "./step";
 
 export type PanelKind = "outbound" | "return" | "hotel" | "dates";
 
 /** Where a venue was picked from, sent as `source` on the `venue_selected` analytics event. */
-export type VenuePickSource = "search" | "home_ideas";
+export type VenuePickSource = "search" | "home_ideas" | "events_page";
 
 export interface DepartureSuggestion {
   displayName: string;
@@ -51,6 +51,7 @@ export interface TripViewProps {
 }
 
 export interface BookViewProps {
+  bundleId: string | null;
   trip: TripSummary;
   booked: BookedState;
   onToggleBooked: (key: BookingKey) => void;
@@ -69,9 +70,15 @@ export interface HomeViewProps {
   depResults: DepartureSuggestion[];
   onPickDeparture: (r: DepartureSuggestion) => void;
   onClearDeparture: () => void;
+  onUseMyPosition: () => void;
+  homeAddress: HomeAddress | null;
+  onUseHome: () => void;
+  locating: boolean;
+  geoError: string;
   venueSearch: string;
   setVenueSearch: (v: string) => void;
   venueResults: Venue[];
+  venueSearching: boolean;
   onPickVenue: (v: Venue, source: VenuePickSource) => void;
   onClearVenue: () => void;
   dateLabel: string;
