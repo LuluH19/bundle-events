@@ -10,5 +10,4 @@ export interface Venue {
   dateLabel?: string;
   startDate?: string;
   endDate?: string;
-  precision?: "city";
 }

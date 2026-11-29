@@ -8,7 +8,7 @@ import type { HomeViewProps, LatLng, Venue } from "@/src/types";
 import { searchEventIdeas } from "@/src/services/events";
 import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
-import { nearestCity, REMOTE_SEARCH_MIN_CHARS } from "@/src/utils/places";
+import { nearestCity } from "@/src/utils/places";
 import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 import { MyBundles } from "@/src/components/MyBundles";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
@@ -32,17 +32,15 @@ interface SearchFieldProps {
   onPick: (key: string) => void;
   onClear: () => void;
   loading?: boolean;
-  emptyText?: string;
 }
 
-function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText }: SearchFieldProps) {
+function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
-  const empty = !!emptyText && !loading && suggestions.length === 0 && query.trim().length >= REMOTE_SEARCH_MIN_CHARS;
-  const open = focus && !selected && (suggestions.length > 0 || loading || empty);
+  const open = focus && !selected && (suggestions.length > 0 || loading);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open || empty) return;
+    if (!open) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, suggestions.length - 1));
@@ -59,8 +57,10 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
 
   return (
     <div className="relative min-w-0">
-      <div className={`flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-page ${divided ? "md:border-l md:border-line" : ""}`}>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink">{icon}</span>
+      <div className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-page ${divided ? "md:border-l md:border-line" : ""}`}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-within:bg-ink group-focus-within:text-white">
+          {icon}
+        </span>
         <div className="min-w-0 flex-1">
           <label htmlFor={id} className="block text-[12px] font-semibold text-slate-500">
             {label}
@@ -104,11 +104,6 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
             <li role="presentation" className="flex items-center gap-2 px-3 py-2 text-[13px] text-slate-500">
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-line border-t-billet" aria-hidden />
               Recherche…
-            </li>
-          )}
-          {empty && (
-            <li role="presentation" className="px-3 py-2.5 text-[13px] text-slate-500">
-              {emptyText}
             </li>
           )}
           {suggestions.map((s, i) => (
@@ -348,14 +343,13 @@ export function HomeView(props: HomeViewProps) {
               }}
               onClear={onClearVenue}
               loading={venueSearching}
-              emptyText="Aucun résultat. Essaie le nom de la salle, une ville ou une adresse."
             />
             <button
               type="button"
               onClick={onOpenDates}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line"
+              className="search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-visible:bg-ink group-focus-visible:text-white">
                 <IconCalendar size={18} />
               </span>
               <span className="min-w-0">
@@ -401,8 +395,13 @@ export function HomeView(props: HomeViewProps) {
         near={departure?.coords ?? null}
         onPick={(v) => {
           onPickVenue(v, "home_ideas");
+          const card = document.getElementById("search-card");
+          if (!card) return;
           const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          document.getElementById("search-card")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+          card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+          card.classList.remove("search-card-filled");
+          void card.offsetWidth;
+          card.classList.add("search-card-filled");
         }}
       />
 

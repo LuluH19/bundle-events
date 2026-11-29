@@ -11,7 +11,6 @@ export interface DepartureSuggestion {
   displayName: string;
   address: string;
   coords: LatLng;
-  type?: string;
 }
 
 export interface TripSummary {

@@ -1,47 +1,23 @@
 import type { LatLng } from "@/src/types";
-import { TOP_CITIES, type TopCity } from "@/src/utils/constants/top-cities";
+import { EVENT_CITY_COORDS } from "@/src/utils/constants/cities";
 import { addDaysIso } from "@/src/utils/date";
 import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 
-export const REMOTE_SEARCH_MIN_CHARS = 3;
-export const LOCAL_CITY_SUGGESTIONS_MAX = 5;
 export const NEAR_CITY_MAX_KM = 80;
 export const EVENT_PREFILL_MAX_DAYS = 3;
 
-const TOWN_TYPES = new Set(["municipality", "place", "city", "town", "village", "locality", "district", "postcode", "region", "county", "state"]);
+const ADDRESS_HINT = /^\s*\d|\b\d{5}\b|(^|\s)(rue|avenue|av|boulevard|bd|place|chemin|all[ée]e|quai|impasse|route|cours|square|lieu-dit)(\s|$)/i;
 
-export function normalizeText(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-export function matchTopCities(query: string, max = LOCAL_CITY_SUGGESTIONS_MAX): TopCity[] {
-  const q = normalizeText(query);
-  if (!q) return [];
-  const starts: TopCity[] = [];
-  const contains: TopCity[] = [];
-  for (const c of TOP_CITIES) {
-    const name = normalizeText(c.name);
-    if (name.startsWith(q) || c.postcode.startsWith(q)) starts.push(c);
-    else if (name.split(" ").some((w) => w.startsWith(q))) contains.push(c);
-  }
-  return [...starts, ...contains].slice(0, max);
-}
-
-export function isTownType(type: string | undefined): boolean {
-  return !!type && TOWN_TYPES.has(type.toLowerCase());
+export function looksLikeAddress(query: string): boolean {
+  return ADDRESS_HINT.test(query);
 }
 
 export function nearestCity(coords: LatLng, names: string[], maxKm = NEAR_CITY_MAX_KM): string | null {
   let best: { name: string; km: number } | null = null;
   for (const name of names) {
-    const city = TOP_CITIES.find((c) => c.name === name);
-    if (!city) continue;
-    const km = haversineDistance(coords, city.coords);
+    const center = EVENT_CITY_COORDS[name];
+    if (!center) continue;
+    const km = haversineDistance(coords, center);
     if (km <= maxKm && (!best || km < best.km)) best = { name, km };
   }
   return best?.name ?? null;

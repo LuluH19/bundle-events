@@ -47,12 +47,12 @@ Source unique : `MODE_COLOR` dans `src/utils/constants/transport.ts`, utilisée 
 - `.font-display`, `.eyebrow` (label uppercase 12px, `letter-spacing: 0.12em`), `.scroll-slim`, `.no-scrollbar`.
 - Animations `animate-fade-in`, `animate-sheet-up`, `md:animate-slide-in`, `md:animate-fade-up` (panneaux), désactivées si `prefers-reduced-motion`.
 - Contour de focus clavier bleu (`--color-train`) sur `:focus-visible`.
+- Champs de la barre de recherche (`.search-field`, `globals.css`) : pas de contour bleu. Le champ actif passe en blanc avec un filet `ink` de 2 px et une ombre douce, et sa pastille d'icône passe en `ink` avec l'icône blanche. Même traitement pour le bouton « Quand ? » au focus clavier.
 
 ## Composants
 
 - **`ui.tsx`** — icônes SVG (`IconExternal`, `IconChevron`, `IconCalendar`, `IconInfo` ajoutées), `MODE_ICON`, primitives `Eyebrow`, `Chip`, `Button`.
 - **`Sheet.tsx`** — panneau générique : feuille qui monte du bas sur mobile ; sur ordinateur tiroir latéral (`variant="drawer"`) ou fenêtre centrée (`variant="modal"`). Échap ferme, défilement de la page bloqué.
-- **`CityOnlyWarning.tsx`** — fenêtre `Sheet` modale « Il manque l'adresse exacte » avant de créer le voyage quand le départ ou l'événement n'est qu'une ville : lignes Départ / Événement avec `IconPin` sur fond `page`, bouton `dark` « Renseigner l'adresse exacte » (choix conseillé) et bouton `ghost` « Poursuivre avec cette ville ». Pas de rouge : ce n'est pas l'action principale de l'écran.
 - **`StudentProjectNotice.tsx`** — bouton « Projet étudiant » à droite de l’en-tête (pastille blanche, `ring-line`, pas le rouge `billet`). Il ouvre une fenêtre modale : le site est un projet étudiant, les réservations se font ailleurs, puis le bouton sombre « Donner mon avis » ouvre le formulaire Google dans un nouvel onglet.
 - **`layout/AccountMenu.tsx`** — à droite de « Projet étudiant ». Déconnecté : pastille blanche « Se connecter » avec `IconUser` (icône seule sous `sm:`, nom accessible conservé). Connecté : initiale sur fond `nuit` + e-mail dès `md:`, menu « Mes voyages » / « Me déconnecter ». Masqué si la connexion n'est pas configurée.
 - **`LoginModal.tsx`** — `Sheet` modal « Retrouve tous tes voyages » : un champ e-mail, bouton principal « Recevoir mon lien », lien vers la politique de confidentialité. L'e-mail envoyé reprend la charte : bandeau `nuit`, filet et bouton `billet`, tutoiement (`utils/login-email.ts`).

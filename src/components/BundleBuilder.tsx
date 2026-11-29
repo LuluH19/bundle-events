@@ -21,17 +21,15 @@ import type {
   VenuePickSource,
 } from "@/src/types";
 import { STEPS } from "@/src/types";
-import { addDaysIso, dateOnly, formatDay, isSameDayTrip, outboundSearch, returnSearch } from "@/src/utils/date";
+import { addDaysIso, dateOnly, formatDay, isSameDayTrip, localIsoDate, outboundSearch, returnSearch } from "@/src/utils/date";
+import { eventTripDates } from "@/src/utils/places";
 import { pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
 import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
 import { venueProvider } from "@/src/utils/analytics";
 import { reverseGeocode, searchLocation } from "@/src/services/geocoding";
 import { getCurrentCoords, isGeolocationGranted } from "@/src/utils/geolocation";
 import { cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents } from "@/src/services/events";
-import { cityVenue, mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
-import { eventTripDates, isTownType, matchTopCities, REMOTE_SEARCH_MIN_CHARS } from "@/src/utils/places";
-import { localIsoDate } from "@/src/utils/date";
-import { CityOnlyWarning } from "@/src/components/CityOnlyWarning";
+import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
 import { computeOptions, fetchFlightInfo, fetchTrainInfo } from "@/src/services/travel";
 import { quoteOptions } from "@/src/services/prices";
 import { createBundle, updateBundle, fetchBundle } from "@/src/services/bundles";
@@ -84,9 +82,6 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const [venueEvents, setVenueEvents] = useState<Venue[]>([]);
   const [venueAddresses, setVenueAddresses] = useState<Venue[]>([]);
   const [venueSearching, setVenueSearching] = useState(false);
-  const [departureIsCity, setDepartureIsCity] = useState(false);
-  const [venueIsCity, setVenueIsCity] = useState(false);
-  const [cityWarningOpen, setCityWarningOpen] = useState(false);
 
   const [outboundOptions, setOutboundOptions] = useState<RouteOption[]>(cached?.outboundOptions ?? []);
   const [returnOptions, setReturnOptions] = useState<RouteOption[]>(cached?.returnOptions ?? []);
@@ -231,11 +226,11 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   }, [uuid, hydrated, loadFailed, buildSnapshot]);
 
   useEffect(() => {
-    if (depSearch.trim().length < REMOTE_SEARCH_MIN_CHARS || departure) return;
+    if (!depSearch.trim() || departure) return;
     const t = setTimeout(async () => {
       try {
         const r = await searchLocation(depSearch);
-        setDepResults(r.map((x) => ({ displayName: x.displayName, address: x.address, coords: x.coords, type: x.type })));
+        setDepResults(r.map((x) => ({ displayName: x.displayName, address: x.address, coords: x.coords })));
       } catch {
         setDepResults([]);
       }
@@ -247,7 +242,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     const q = venueSearch.trim();
     if (q.length < VENUE_SEARCH_MIN_CHARS) return;
     const needEvents = !cachedEventSearch(q);
-    const needAddresses = q.length >= REMOTE_SEARCH_MIN_CHARS && !cachedAddressSearch(q);
+    const needAddresses = !cachedAddressSearch(q);
     if (!needEvents && !needAddresses) return;
     const controller = new AbortController();
     const live = () => !controller.signal.aborted;
@@ -466,16 +461,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     departureTouchedRef.current = true;
     setGeoError("");
     setDepSearch(val);
-    if (val.trim().length < REMOTE_SEARCH_MIN_CHARS) {
-      setDepResults(
-        matchTopCities(val).map((c) => ({
-          displayName: `${c.name}, ${c.postcode}`,
-          address: `${c.postcode} ${c.name}`,
-          coords: c.coords,
-          type: "municipality",
-        }))
-      );
-    }
+    if (val.length < 3) setDepResults([]);
   };
 
   const handleUseMyPosition = async (source: "button" | "auto" = "button") => {
@@ -488,7 +474,6 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
       if (source === "auto" && departureTouchedRef.current) return;
       posthog.capture("departure_selected", { source: source === "auto" ? "geolocation_auto" : "geolocation" });
       setDeparture({ id: `dep-${Date.now()}`, name: label.split(",")[0], coords, type: "departure", address: label });
-      setDepartureIsCity(false);
       setDepSearch(label);
       setDepResults([]);
       resetRoutes();
@@ -518,7 +503,6 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     departureTouchedRef.current = true;
     posthog.capture("departure_selected", { source: "search" });
     setDeparture({ id: `dep-${Date.now()}`, name: r.displayName.split(",")[0], coords: r.coords, type: "departure", address: r.address });
-    setDepartureIsCity(isTownType(r.type));
     setDepSearch(r.displayName);
     setDepResults([]);
     resetRoutes();
@@ -528,24 +512,21 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const handleClearDeparture = () => {
     departureTouchedRef.current = true;
     setDeparture(null);
-    setDepartureIsCity(false);
     setDepSearch("");
-    setDepResults([]);
     resetRoutes();
   };
 
   const handleVenueSearchChange = (val: string) => {
     setVenueSearch(val);
     const q = val.trim();
-    const localCities = q.length < REMOTE_SEARCH_MIN_CHARS ? matchTopCities(q).map(cityVenue) : null;
     if (q.length < VENUE_SEARCH_MIN_CHARS) {
       setVenueEvents([]);
-      setVenueAddresses(localCities ?? []);
+      setVenueAddresses([]);
       setVenueSearching(false);
       return;
     }
     const events = cachedEventSearch(q);
-    const addresses = localCities ?? cachedAddressSearch(q);
+    const addresses = cachedAddressSearch(q);
     if (events) setVenueEvents(events);
     if (addresses) setVenueAddresses(addresses);
     setVenueSearching(!events);
@@ -556,7 +537,6 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     venueMetaRef.current = { city: v.city, provider };
     posthog.capture("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
     setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address, startDate: v.startDate, endDate: v.endDate });
-    setVenueIsCity(v.precision === "city");
     const eventDates = eventTripDates(v.startDate, v.endDate, localIsoDate(new Date()));
     if (eventDates) {
       setRoundTrip(true);
@@ -588,7 +568,6 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const handleClearVenue = () => {
     venueMetaRef.current = null;
     setVenue(null);
-    setVenueIsCity(false);
     setVenueSearch("");
     setVenueSearching(false);
     setVenueEvents([]);
@@ -646,6 +625,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
       if (nextSameDay) setHotelOptIn(false);
     }
   }
+
 
   const unbook = (keys: BookingKey[]) =>
     setBooked((b) => {
@@ -788,18 +768,12 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const canCompose = !!(departure && venue && checkin && (!roundTrip || checkout));
   const total = tripTotal({ outbound, ret, hotel: selectedHotel, nights, roundTrip, withHotel });
 
-  const handleCompose = useCallback(async (confirmedCityOnly = false) => {
+  const handleCompose = useCallback(async () => {
     if (!canCompose) return;
     if (uuid) {
       go("trip");
       return;
     }
-    if (!confirmedCityOnly && (departureIsCity || venueIsCity)) {
-      posthog.capture("city_only_warning_shown", { departure: departureIsCity, venue: venueIsCity });
-      setCityWarningOpen(true);
-      return;
-    }
-    setCityWarningOpen(false);
     setComposing(true);
     try {
       const snapshot = buildSnapshot();
@@ -820,7 +794,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     } catch {
       setComposing(false);
     }
-  }, [canCompose, uuid, go, departureIsCity, venueIsCity, buildSnapshot, rememberTrip, roundTrip, sameDay, withHotel, nights, outbound, ret, preference, total.total, router, pathFor]);
+  }, [canCompose, uuid, go, buildSnapshot, rememberTrip, roundTrip, sameDay, withHotel, nights, outbound, ret, preference, total.total, router, pathFor]);
 
   const pricesLoading = outPricesLoading || retPricesLoading;
 
@@ -879,7 +853,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
             geoError={geoError}
             venueSearch={venueSearch}
             setVenueSearch={handleVenueSearchChange}
-            venueResults={mergeVenueSuggestions(venueEvents, venueAddresses)}
+            venueResults={mergeVenueSuggestions(venueEvents, venueAddresses, venueSearch)}
             venueSearching={venueSearching}
             onPickVenue={handlePickVenue}
             onClearVenue={handleClearVenue}
@@ -887,23 +861,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
             onOpenDates={() => openPanel("dates")}
             canCompose={canCompose}
             composing={composing}
-            onCompose={() => void handleCompose()}
-          />
-        )}
-
-        {step === "home" && (
-          <CityOnlyWarning
-            open={cityWarningOpen}
-            departure={departureIsCity ? departure?.name ?? null : null}
-            venue={venueIsCity ? venue?.name ?? null : null}
-            onCancel={() => {
-              posthog.capture("city_only_warning_answered", { choice: "precise" });
-              setCityWarningOpen(false);
-            }}
-            onContinue={() => {
-              posthog.capture("city_only_warning_answered", { choice: "continue" });
-              void handleCompose(true);
-            }}
+            onCompose={handleCompose}
           />
         )}
 

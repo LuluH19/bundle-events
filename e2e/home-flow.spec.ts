@@ -199,10 +199,6 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await expect(cta).toBeEnabled();
     await cta.click();
 
-    const warning = page.getByRole("dialog", { name: "Il manque l'adresse exacte" });
-    await expect(warning).toBeVisible();
-    await warning.getByRole("button", { name: "Poursuivre avec cette ville" }).click();
-
     await page.waitForURL(new RegExp(`/${BUNDLE_UUID}/voyage$`), { timeout: 30000 });
 
     await expect(page.getByRole("heading", { name: /Lyon → Accor Arena/ })).toBeVisible({ timeout: 30000 });

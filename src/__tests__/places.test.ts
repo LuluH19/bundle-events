@@ -1,47 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { eventTripDates, isTownType, matchTopCities, nearestCity, normalizeText } from "@/src/utils/places";
-import { addressVenue, cityVenue } from "@/src/utils/venue-suggestions";
-import { TOP_CITIES } from "@/src/utils/constants/top-cities";
+import { eventTripDates, looksLikeAddress, nearestCity } from "@/src/utils/places";
 import { EVENT_CITIES } from "@/src/utils/constants/cities";
 
-describe("matchTopCities", () => {
-  it("suggests big cities from the first letter, accents ignored", () => {
-    expect(matchTopCities("p").map((c) => c.name)).toEqual(["Paris", "Perpignan", "Poitiers", "Pau", "Aix-en-Provence"]);
-    expect(matchTopCities("sai")[0].name).toBe("Saint-Étienne");
-    expect(matchTopCities("ETIENNE")[0].name).toBe("Saint-Étienne");
-    expect(matchTopCities("69")[0].name).toBe("Lyon");
-    expect(matchTopCities("  ")).toEqual([]);
-  });
-
-  it("caps the list", () => {
-    expect(matchTopCities("a").length).toBeLessThanOrEqual(5);
-  });
-
-  it("covers every event city", () => {
-    for (const city of EVENT_CITIES) expect(TOP_CITIES.some((c) => c.name === city)).toBe(true);
-  });
-});
-
-describe("normalizeText", () => {
-  it("strips accents and punctuation", () => {
-    expect(normalizeText(" Nîmes-Centre ")).toBe("nimes centre");
-  });
-});
-
-describe("city precision", () => {
-  it("flags towns, not addresses or venues", () => {
-    expect(isTownType("municipality")).toBe(true);
-    expect(isTownType("place")).toBe(true);
-    expect(isTownType("housenumber")).toBe(false);
-    expect(isTownType("street")).toBe(false);
-    expect(isTownType(undefined)).toBe(false);
-  });
-
-  it("marks city venues and town addresses", () => {
-    expect(cityVenue(TOP_CITIES[0]).precision).toBe("city");
-    const coords = { lat: 45.76, lng: 4.83 };
-    expect(addressVenue({ displayName: "Lyon, 69000", address: "Rhône", coords, type: "municipality" }).precision).toBe("city");
-    expect(addressVenue({ displayName: "12 Rue X, 69001 Lyon", address: "69001 Lyon", coords, type: "housenumber" }).precision).toBeUndefined();
+describe("looksLikeAddress", () => {
+  it("spots house numbers, postcodes and street words", () => {
+    expect(looksLikeAddress("56 boulevard Jean Jaurès")).toBe(true);
+    expect(looksLikeAddress("91000")).toBe(true);
+    expect(looksLikeAddress("rue de Rivoli")).toBe(true);
+    expect(looksLikeAddress("Avenue Jean Jaurès Paris")).toBe(true);
+    expect(looksLikeAddress("zenith de paris")).toBe(false);
+    expect(looksLikeAddress("hellfest")).toBe(false);
   });
 });
 
