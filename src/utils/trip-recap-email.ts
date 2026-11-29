@@ -2,7 +2,7 @@ import { siteConfig } from "@/src/config/site";
 import type { BundleSnapshot, Location, PriceQuote, RouteOption } from "@/src/types";
 import { getBookingLinks, getHotelBookingLink } from "@/src/utils/booking";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip } from "@/src/utils/date";
-import { escapeHtml, formatDuration, timeOf } from "@/src/utils/format";
+import { escapeHtml, formatDuration, spanMinutes, timeOf } from "@/src/utils/format";
 import { modeSummary, resolveTimedSegments, stayNights, transferLabel, tripTotal } from "@/src/utils/trip";
 
 const FONT = "Figtree,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif";
@@ -86,7 +86,7 @@ function buildLeg(
     summary: `${modeSummary(option)} · ${transferLabel(option)}`,
     departure,
     arrival,
-    duration: formatDuration(option.durationMin),
+    duration: formatDuration(spanMinutes(segments[0]?.departureTime, segments[segments.length - 1]?.arrivalTime) ?? option.durationMin),
     price: quoteLabel(option),
     links: getBookingLinks(option, from, to, date).map((l) => ({ provider: l.provider, href: absolute(siteUrl, l.href) })),
   };
