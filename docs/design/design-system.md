@@ -47,6 +47,7 @@ Source unique : `MODE_COLOR` dans `src/utils/constants/transport.ts`, utilisée 
 - `.font-display`, `.eyebrow` (label uppercase 12px, `letter-spacing: 0.12em`), `.scroll-slim`, `.no-scrollbar`.
 - Animations `animate-fade-in`, `animate-sheet-up`, `md:animate-slide-in`, `md:animate-fade-up` (panneaux), désactivées si `prefers-reduced-motion`.
 - Contour de focus clavier bleu (`--color-train`) sur `:focus-visible`.
+- Champs de la barre de recherche (`.search-field`, `globals.css`) : pas de contour bleu. Le champ actif passe en blanc avec un filet `ink` de 2 px et une ombre douce, et sa pastille d'icône passe en `ink` avec l'icône blanche. Même traitement pour le bouton « Quand ? » au focus clavier.
 
 ## Composants
 

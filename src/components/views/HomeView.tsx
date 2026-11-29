@@ -4,10 +4,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import posthog from "posthog-js";
-import type { HomeViewProps, Venue } from "@/src/types";
+import type { HomeViewProps, LatLng, Venue } from "@/src/types";
 import { searchEventIdeas } from "@/src/services/events";
 import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
+import { nearestCity } from "@/src/utils/places";
 import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 import { MyBundles } from "@/src/components/MyBundles";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
@@ -56,8 +57,10 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
 
   return (
     <div className="relative min-w-0">
-      <div className={`flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-page ${divided ? "md:border-l md:border-line" : ""}`}>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink">{icon}</span>
+      <div className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-page ${divided ? "md:border-l md:border-line" : ""}`}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-within:bg-ink group-focus-within:text-white">
+          {icon}
+        </span>
         <div className="min-w-0 flex-1">
           <label htmlFor={id} className="block text-[12px] font-semibold text-slate-500">
             {label}
@@ -145,8 +148,10 @@ function Chip({ active, label, onClick }: { active: boolean; label: string; onCl
   );
 }
 
-function CityIdeas({ onPick }: { onPick: (v: Venue) => void }) {
-  const [city, setCity] = useState<string | null>(null);
+function CityIdeas({ onPick, near }: { onPick: (v: Venue) => void; near: LatLng | null }) {
+  const [chosenCity, setCity] = useState<string | null | undefined>(undefined);
+  const nearby = near ? nearestCity(near, CITIES) : null;
+  const city = chosenCity === undefined ? nearby : chosenCity;
   const [category, setCategory] = useState("");
   const [ideas, setIdeas] = useState<Record<string, Venue[]>>({});
   const key = `${category}|${city ?? ALL_CITIES}`;
@@ -170,7 +175,10 @@ function CityIdeas({ onPick }: { onPick: (v: Venue) => void }) {
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 md:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="font-display text-[26px] font-extrabold text-ink md:text-[32px]">Des idées de sortie</h2>
+        <div>
+          <h2 className="font-display text-[26px] font-extrabold text-ink md:text-[32px]">Des idées de sortie</h2>
+          {nearby && city === nearby && <p className="mt-1 text-[14px] text-slate-500">Autour de toi, à {nearby}</p>}
+        </div>
         <Link
           href={city ? `/evenements#${cityAnchor(city)}` : "/evenements"}
           className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[14px] font-bold text-ink ring-1 ring-inset ring-line hover:bg-mist"
@@ -339,9 +347,9 @@ export function HomeView(props: HomeViewProps) {
             <button
               type="button"
               onClick={onOpenDates}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line"
+              className="search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-visible:bg-ink group-focus-visible:text-white">
                 <IconCalendar size={18} />
               </span>
               <span className="min-w-0">
@@ -383,7 +391,19 @@ export function HomeView(props: HomeViewProps) {
         </div>
       </section>
 
-      <CityIdeas onPick={(v) => onPickVenue(v, "home_ideas")} />
+      <CityIdeas
+        near={departure?.coords ?? null}
+        onPick={(v) => {
+          onPickVenue(v, "home_ideas");
+          const card = document.getElementById("search-card");
+          if (!card) return;
+          const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+          card.classList.remove("search-card-filled");
+          void card.offsetWidth;
+          card.classList.add("search-card-filled");
+        }}
+      />
 
     </div>
   );

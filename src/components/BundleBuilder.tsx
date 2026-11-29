@@ -21,7 +21,8 @@ import type {
   VenuePickSource,
 } from "@/src/types";
 import { STEPS } from "@/src/types";
-import { addDaysIso, dateOnly, formatDay, isSameDayTrip, outboundSearch, returnSearch } from "@/src/utils/date";
+import { addDaysIso, dateOnly, formatDay, isSameDayTrip, localIsoDate, outboundSearch, returnSearch } from "@/src/utils/date";
+import { eventTripDates } from "@/src/utils/places";
 import { pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
 import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
 import { venueProvider } from "@/src/utils/analytics";
@@ -536,6 +537,11 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     venueMetaRef.current = { city: v.city, provider };
     posthog.capture("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
     setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address, startDate: v.startDate, endDate: v.endDate });
+    const eventDates = eventTripDates(v.startDate, v.endDate, localIsoDate(new Date()));
+    if (eventDates) {
+      setRoundTrip(true);
+      handleDates({ ...eventDates, arriveBy: "", leaveAfter: "" }, false);
+    }
     setVenueSearch("");
     setVenueSearching(false);
     setVenueEvents([]);
@@ -581,11 +587,11 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     setBooked({});
   };
 
-  const handleDates = (d: DateSelection) => {
+  function handleDates(d: DateSelection, track = true) {
     const changed = d.checkin !== dateOnly(checkin) || d.checkout !== dateOnly(checkout);
     const timesChanged =
       changed || d.arriveBy !== arriveBy || d.leaveAfter !== leaveAfter;
-    if (changed) {
+    if (changed && track) {
       const oneDay = isSameDayTrip(roundTrip, d.checkin, d.checkout);
       posthog.capture("dates_selected", {
         round_trip: roundTrip,
@@ -618,7 +624,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
       hotelsKeyRef.current = "";
       if (nextSameDay) setHotelOptIn(false);
     }
-  };
+  }
+
 
   const unbook = (keys: BookingKey[]) =>
     setBooked((b) => {
@@ -846,7 +853,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
             geoError={geoError}
             venueSearch={venueSearch}
             setVenueSearch={handleVenueSearchChange}
-            venueResults={mergeVenueSuggestions(venueEvents, venueAddresses)}
+            venueResults={mergeVenueSuggestions(venueEvents, venueAddresses, venueSearch)}
             venueSearching={venueSearching}
             onPickVenue={handlePickVenue}
             onClearVenue={handleClearVenue}
