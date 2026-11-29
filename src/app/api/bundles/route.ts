@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/src/lib/supabase/server";
+import { getCurrentUser } from "@/src/lib/supabase/session";
 import { flushPostHogLogs, logBundleCreated } from "@/src/lib/posthog-logs";
 import { allowRequest, clientIp, underDailyLimit } from "@/src/lib/rate-limit";
 import { bundlesConfig } from "@/src/config";
@@ -21,10 +22,11 @@ export async function POST(request: NextRequest) {
   // Counted after validation: rejected requests do not use up the daily total.
   if (!(await underDailyLimit("bundles-create", bundlesConfig.dailyCreateLimit))) return tooMany();
 
+  const user = await getCurrentUser();
   const supabase = getSupabaseAdmin();
   const { data: row, error } = await supabase
     .from("bundles")
-    .insert({ data: valid.data })
+    .insert({ data: valid.data, user_id: user?.id ?? null })
     .select("uuid")
     .single();
 

@@ -17,7 +17,7 @@ export const AI_CRAWLERS = [
   "MistralAI-User",
 ];
 
-const PRIVATE_PATHS = ["/api/", "/auth/"];
+const PRIVATE_PATHS = ["/api/", "/connexion/"];
 
 export function buildRobots(baseUrl: string = siteConfig.url): MetadataRoute.Robots {
   return {
@@ -51,6 +51,8 @@ export function buildSitemap(
       changeFrequency: "monthly" as const,
       priority: 0.7,
     })),
+    { url: `${baseUrl}/confidentialite`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${baseUrl}/cookies`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 }
 

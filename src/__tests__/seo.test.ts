@@ -7,7 +7,7 @@ describe("robots", () => {
   it("ouvre le site, ferme les routes internes et pointe vers le sitemap", () => {
     const robots = buildRobots(BASE);
     const rules = Array.isArray(robots.rules) ? robots.rules : [robots.rules];
-    expect(rules[0]).toMatchObject({ userAgent: "*", allow: "/", disallow: ["/api/", "/auth/"] });
+    expect(rules[0]).toMatchObject({ userAgent: "*", allow: "/", disallow: ["/api/", "/connexion/"] });
     expect(robots.sitemap).toBe(`${BASE}/sitemap.xml`);
   });
 
@@ -25,7 +25,7 @@ describe("sitemap", () => {
 
   it("liste les pages publiques, jamais un voyage partagé", () => {
     const urls = buildSitemap(BASE, now).map((e) => e.url);
-    expect(urls).toEqual([`${BASE}/`, `${BASE}/evenements`, `${BASE}/actualites`]);
+    expect(urls).toEqual([`${BASE}/`, `${BASE}/evenements`, `${BASE}/actualites`, `${BASE}/confidentialite`, `${BASE}/cookies`]);
   });
 
   it("ajoute chaque article avec sa date de mise à jour", () => {
@@ -35,7 +35,7 @@ describe("sitemap", () => {
     ]);
     expect(entries.find((e) => e.url === `${BASE}/actualites`)?.lastModified).toEqual(new Date("2026-11-20"));
     expect(entries.find((e) => e.url === `${BASE}/actualites/b`)?.lastModified).toEqual(new Date("2026-11-20"));
-    expect(entries).toHaveLength(5);
+    expect(entries).toHaveLength(7);
   });
 });
 

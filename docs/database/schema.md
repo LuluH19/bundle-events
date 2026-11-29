@@ -12,6 +12,7 @@ Persistance via **Supabase** (PostgreSQL). Tables : **`bundles`**, plus **`api_c
 |---|---|---|
 | `uuid` | uuid | identifiant public (dans l'URL `/{uuid}/...`) |
 | `email` | text | email de sauvegarde (nullable) |
+| `user_id` | uuid → `auth.users(id)` | compte créateur (nullable, `on delete set null`) |
 | `data` | jsonb | `BundleSnapshot`, validé avant écriture (`utils/bundle-validation.ts`, corps ≤ 2 Mo) |
 | `created_at` | timestamptz | date de création |
 | `updated_at` | timestamptz | date de mise à jour |
