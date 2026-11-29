@@ -30,6 +30,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 |---|---|---|
 | `preference_selected` | `BundleBuilder.tsx` | `preference` (`fast`, `cheap`, `green`) |
 | `travel_option_selected` | `BundleBuilder.tsx` | `direction` (`outbound`, `return`), `transport_mode` |
+| `transport_filter_changed` | `trip/OptionList.tsx` | `direction` (`outbound`, `return`), `modes` (modes cochés, ou `["all"]`), `results` (trajets affichés) |
 | `hotel_selected` | `BundleBuilder.tsx` | `has_price`, `has_rating` |
 | `hotel_opt_in` | `BundleBuilder.tsx` | `enabled` (ajout ou retrait de l'hôtel sur un aller-retour dans la journée) |
 | `hotel_availability_opened` | `trip/HotelPicker.tsx` | `provider` (`Booking.com`) |
@@ -49,6 +50,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 | `bundle_link_copied` | `SaveBundleModal.tsx` | - |
 | `bundle_shared` | `SaveBundleModal.tsx` | - |
 | `bundle_email_saved` | `SaveBundleModal.tsx` | `email_sent` |
+| `feedback_quiz_opened` | `feedback/quiz.ts` | `source` (`floating_button` : bouton flottant « Ton avis », `end_popup` : fenêtre de fin de parcours sur Réserver) |
 | `bundle_opened` | `BundleBuilder.tsx` | `step`, `round_trip`. Envoyé quand un bundle est chargé depuis Supabase (lien partagé, rechargement sans cache local). |
 
 Côté serveur, `src/lib/posthog-logs.ts` envoie des **logs** OpenTelemetry (pas des événements) pour la création d'un bundle et la demande d'email.

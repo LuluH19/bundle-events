@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { siteConfig, socialConfig } from "@/src/config";
+import type { Venue } from "@/src/types";
 
 export const AI_CRAWLERS = [
   "GPTBot",
@@ -112,6 +113,34 @@ export function buildJsonLd(baseUrl: string = siteConfig.url) {
         publisher: { "@id": `${baseUrl}/#organization` },
       },
     ],
+  };
+}
+
+function isEventDate(value: string | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function buildEventsJsonLd(events: Venue[]) {
+  const items = events.flatMap(({ name, address, dateLabel, startDate, endDate }) => {
+    if (!name.trim() || !address.trim() || !dateLabel?.trim() || !isEventDate(startDate)) return [];
+
+    return [{
+      "@type": "Event",
+      name,
+      startDate,
+      ...(isEventDate(endDate) && endDate > startDate ? { endDate } : {}),
+      location: { "@type": "Place", address },
+    }];
+  });
+
+  if (items.length === 0) return null;
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: items,
   };
 }
 

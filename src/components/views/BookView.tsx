@@ -17,6 +17,7 @@ import { HotelConditionsLine, walkingMinutes } from "@/src/components/trip/Hotel
 import { transportConditions } from "@/src/utils/fare-conditions";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap } from "@/src/components/trip/TripMap";
+import { EndOfTripQuiz } from "@/src/components/feedback/EndOfTripQuiz";
 import { IconBed, IconBus, IconCheck, IconChevron, IconExternal, IconInfo, IconShare, IconStar, IconTrain, MODE_ICON } from "@/src/components/ui";
 
 type LegItem = {
@@ -652,6 +653,7 @@ export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onSh
       >
         <IconShare size={18} /> Partager
       </button>
+      <EndOfTripQuiz />
     </div>
   );
 }

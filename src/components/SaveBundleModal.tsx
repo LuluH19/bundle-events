@@ -62,8 +62,13 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
     setError("");
     try {
       const res = await saveBundleEmail(bundleId, email.trim());
-      setSent(res.sent);
       posthog.capture("bundle_email_saved", { email_sent: res.sent });
+      if (res.failed) {
+        setError("L'e-mail n'est pas parti. Vérifie l'adresse puis réessaie : ton voyage reste disponible avec le lien ci-dessus.");
+        setStatus("error");
+        return;
+      }
+      setSent(res.sent);
       setStatus("sent");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue.");
@@ -161,7 +166,7 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
             <p className="text-[13px] text-ember-ink">
               {sent ? (
                 <>
-                  E-mail envoyé à <strong>{email}</strong>. Pense à vérifier tes spams.
+                  Ton voyage complet est parti à <strong>{email}</strong> : trajets, hôtel, prix et liens pour réserver. Pense à vérifier tes spams.
                 </>
               ) : (
                 <>Ton e-mail est enregistré. En attendant, utilise le lien ci-dessus pour retrouver ton voyage.</>
@@ -182,10 +187,14 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
               />
             </label>
 
-            {status === "error" && <p className="text-[13px] font-medium text-red-500">{error}</p>}
+            {status === "error" && (
+              <p role="alert" className="text-[13px] font-medium text-billet-600">
+                {error}
+              </p>
+            )}
 
             <Button type="submit" kind="primary" disabled={status === "sending"} className="w-full">
-              {status === "sending" ? "Envoi en cours…" : "Recevoir le lien par e-mail"}
+              {status === "sending" ? "Envoi en cours…" : status === "error" ? "Réessayer l'envoi" : "Recevoir mon voyage par e-mail"}
             </Button>
           </form>
         )}
