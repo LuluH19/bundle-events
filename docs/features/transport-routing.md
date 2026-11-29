@@ -59,7 +59,7 @@ La loi vit **uniquement dans le routing** ; aucun garde-fou dans `booking.ts`.
 | avion | Travelpayouts (`/api/flights/search`) | estimation km |
 | train | tarifs SNCF open data min/max (`/api/prices/train`) ; Trainline seulement si `TRAINLINE_LIVE_PRICES=true` | estimation km (liaisons TER absentes des grilles) |
 | bus | FlixBus (`/api/prices/bus`) | estimation (BlaBlaCar Bus non coté) |
-| voiture | `/api/prices/fuel` × conso + péages | `pricesConfig.fallbackFuelPrice` |
+| voiture | `/api/prices/fuel` × conso + péages ; un trajet de moins d'1 € s'affiche « < 1 € » (`legCost`, `utils/format.ts`), pas « ≈ 0 € » | `pricesConfig.fallbackFuelPrice` |
 | marche | 0 | — |
 
 `bookableSpans` aligne le prix sur chaque bouton « Réserver sur … » : **le segment le plus long** par mode (ex. Rennes → Paris Montparnasse, pas toute la chaîne Mont-Saint-Michel → salle). Train : tarifs SNCF open data (min/max), sinon estimation (Trainline live en tête uniquement si `TRAINLINE_LIVE_PRICES=true`, l'API étant bloquée par DataDome depuis les serveurs). `combineQuotes` additionne ces billets + accès voiture. `modeQuotes` alimente le prix affiché sur chaque bouton.

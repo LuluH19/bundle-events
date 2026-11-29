@@ -30,3 +30,7 @@ const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "
 export function escapeHtml(value: unknown): string {
   return String(value ?? "").replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 }
+
+export function legCost(amount: number, mode?: string): string {
+  return mode === "car" && amount < 1 ? "< 1 €" : `${amount} €`;
+}
