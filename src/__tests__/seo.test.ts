@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_CRAWLERS, buildJsonLd, buildLlmsTxt, buildManifest, buildRobots, buildSitemap, serializeJsonLd } from "@/src/utils/seo";
+import { AI_CRAWLERS, buildEventsJsonLd, buildJsonLd, buildLlmsTxt, buildManifest, buildRobots, buildSitemap, serializeJsonLd } from "@/src/utils/seo";
 
 const BASE = "https://bundleevent.me";
 
@@ -72,5 +72,49 @@ describe("llms.txt", () => {
     expect(txt).toContain(`[Événements à venir](${BASE}/evenements)`);
     expect(txt).toContain(`[Actualités](${BASE}/actualites)`);
     expect(txt).toContain("## Questions fréquentes");
+  });
+});
+
+describe("JSON-LD des événements", () => {
+  const event = {
+    id: "oa-1",
+    name: "Festival",
+    address: "Parc des expositions, Nantes",
+    city: "Nantes",
+    coords: { lat: 47.26, lng: -1.53 },
+    dateLabel: "Du 8 au 10 décembre",
+    startDate: "2026-12-08",
+    endDate: "2026-12-10",
+  };
+
+  it("décrit les événements affichés et conserve les dates sans heure", () => {
+    expect(buildEventsJsonLd([event, { ...event, name: "Concert", endDate: event.startDate }])).toEqual({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      itemListElement: [
+        {
+          "@type": "Event",
+          name: "Festival",
+          startDate: "2026-12-08",
+          endDate: "2026-12-10",
+          location: { "@type": "Place", address: event.address },
+        },
+        {
+          "@type": "Event",
+          name: "Concert",
+          startDate: "2026-12-08",
+          location: { "@type": "Place", address: event.address },
+        },
+      ],
+    });
+  });
+
+  it("ignore les cartes sans lieu ou date affichée et les dates impossibles", () => {
+    expect(buildEventsJsonLd([
+      { ...event, address: "" },
+      { ...event, dateLabel: undefined },
+      { ...event, startDate: undefined },
+      { ...event, startDate: "2026-02-30" },
+    ])).toBeNull();
   });
 });

@@ -45,3 +45,5 @@ Sur l'accueil, « Des idées de sortie » a un lien « Voir tous les événement
 ## Référencement
 
 Le sitemap contient `/`, `/evenements`, `/actualites` et chaque article (date de mise à jour comme `lastModified`) ; `llms.txt` présente les deux sections. Voir [seo.md](./seo.md).
+
+Sur `/evenements`, le JSON-LD décrit la liste (`ItemList`) et ses événements (`Event`) à partir des cartes affichées. Chaque événement balisé a une date de début valide, une date visible et un lieu. Une date de fin distincte est ajoutée si elle est connue. L’éligibilité aux résultats enrichis de Google demande une URL dédiée à chaque événement. [Critères de Google](https://developers.google.com/search/docs/appearance/structured-data/event#technical-guidelines)
