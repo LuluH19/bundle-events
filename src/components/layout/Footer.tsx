@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { socialConfig } from "@/src/config";
 import { IconInstagram } from "@/src/components/ui";
+import { ManageCookiesButton } from "@/src/components/CookieBanner";
 
 const BOTTOM_SPACE = {
   none: "pb-24",
@@ -12,6 +13,8 @@ const LINKS = [
   { href: "/", label: "Organiser un voyage" },
   { href: "/evenements", label: "Événements" },
   { href: "/actualites", label: "Actualités" },
+  { href: "/confidentialite", label: "Confidentialité" },
+  { href: "/cookies", label: "Cookies" },
 ];
 
 export function Footer({ bottomSpace = "none" }: { bottomSpace?: keyof typeof BOTTOM_SPACE }) {
@@ -25,6 +28,7 @@ export function Footer({ bottomSpace = "none" }: { bottomSpace?: keyof typeof BO
               {l.label}
             </Link>
           ))}
+          <ManageCookiesButton className="font-semibold text-ink hover:text-billet" />
         </nav>
         <a
           href={socialConfig.instagram.url}

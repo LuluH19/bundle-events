@@ -26,6 +26,14 @@ export function IconArrow({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+export function IconUser({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)} aria-hidden>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+    </svg>
+  );
+}
 export function IconPin({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size, className)}>
