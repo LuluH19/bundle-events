@@ -246,7 +246,8 @@ body {
     inset 0 0 0 2px var(--color-ink),
     0 10px 24px -14px color-mix(in srgb, var(--color-ink) 55%, transparent);
 }
-.search-field input:focus-visible {
+.search-field input:focus-visible,
+.dropdown-list:focus-visible {
   outline: none;
 }
 
