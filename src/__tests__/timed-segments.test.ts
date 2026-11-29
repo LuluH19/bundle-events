@@ -239,3 +239,31 @@ describe("resolveTimedSegments & getLegTiming", () => {
   });
 });
 
+
+describe("plane option without a known flight", () => {
+  const c = { lat: 50.6, lng: 3.1 };
+  const seg = (mode: "car" | "plane", durationMinutes: number) => ({
+    from: { name: "A", coords: c },
+    to: { name: "B", coords: c },
+    mode,
+    coordinates: [],
+    distanceKm: 10,
+    durationMinutes,
+  });
+  const option = {
+    id: "plane-train",
+    mode: "plane",
+    route: { segments: [seg("car", 25), seg("plane", 121), seg("car", 21)], totalDistanceKm: 900, totalDurationMinutes: 277 },
+    durationMin: 277,
+    distanceKm: 900,
+    price: 140,
+  } as unknown as RouteOption;
+
+  it("keeps check-in and exit time in the timeline, so it matches the duration", () => {
+    const t = getLegTiming({ option, date: "2026-12-24" });
+    expect(t.departureTime).toBe("2026-12-24T08:00:00");
+    expect(diffMinutesIso(t.departureTime!, t.arrivalTime!)).toBe(277);
+    expect(t.segments[0].waitTimeMinutes).toBe(90);
+    expect(t.segments[1].waitTimeMinutes).toBe(20);
+  });
+});

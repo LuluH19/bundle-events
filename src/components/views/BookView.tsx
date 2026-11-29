@@ -7,7 +7,7 @@ import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/ut
 import { formatDay } from "@/src/utils/date";
 import { MODE_COLOR } from "@/src/utils/constants/transport";
 import { getHotelDistance } from "@/src/utils/hotel";
-import { formatDistance, formatDuration, timeOf, legCost } from "@/src/utils/format";
+import { formatDistance, formatDuration, timeOf, legCost, spanMinutes } from "@/src/utils/format";
 import { resolveTimedSegments } from "@/src/utils/trip";
 import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
@@ -475,7 +475,7 @@ function RoadmapLeg({
                 {timeOf(depTime)} → {timeOf(arrTime)} ·{" "}
               </span>
             ) : null}
-            {formatDuration(option.durationMin)} · <span className="group-open:hidden">voir les étapes</span>
+            {formatDuration(spanMinutes(depTime, arrTime) ?? option.durationMin)} · <span className="group-open:hidden">voir les étapes</span>
             <span className="hidden group-open:inline">masquer les étapes</span>
           </span>
         </span>

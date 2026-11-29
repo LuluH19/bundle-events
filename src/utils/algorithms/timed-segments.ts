@@ -190,7 +190,8 @@ export function resolveTimedSegments(params: TimedSegmentsParams): RouteSegment[
     const isChange =
       !!next && seg.mode !== "walking" && next.mode !== "walking" && seg.mode !== "car" && next.mode !== "car";
 
-    const waitTime = isChange ? 15 : undefined; // 15 min default transfer wait
+    const waitTime =
+      next?.mode === "plane" ? AIRPORT_CHECKIN_MIN : seg.mode === "plane" && next ? AIRPORT_EXIT_MIN : isChange ? 15 : undefined;
     const dep = current;
     const arr = addMinutesToIso(current, seg.durationMinutes);
     current = waitTime ? addMinutesToIso(arr, waitTime) : arr;

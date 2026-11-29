@@ -2,7 +2,7 @@
 
 import type { FlightInfo, RouteOption, RouteSegment, TrainJourney } from "@/src/types";
 import { MODE_COLOR, MODE_META, MODE_SHORT } from "@/src/utils/constants/transport";
-import { formatDistance, formatDuration, timeOf } from "@/src/utils/format";
+import { formatDistance, formatDuration, timeOf, spanMinutes } from "@/src/utils/format";
 import { formatDay } from "@/src/utils/date";
 import { modeSummary, transferLabel } from "@/src/utils/trip";
 import { diffMinutesIso } from "@/src/utils/algorithms/timed-segments";
@@ -73,7 +73,7 @@ export function LegFacts({
           </span>
         )}
         <span className={dep ? "text-slate-600" : "font-semibold text-ink"}>{modeSummary(option)}</span>
-        {dep && arr && <span>{formatDuration(option.durationMin)}</span>}
+        {dep && arr && <span>{formatDuration(spanMinutes(dep, arr) ?? option.durationMin)}</span>}
         <span>
           {transferLabel(option)}
           {waitMinutes > 0 && ` (${formatDuration(waitMinutes)} d'attente)`}
