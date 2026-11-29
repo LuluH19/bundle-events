@@ -13,6 +13,7 @@ import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
+import { SaveToAccount } from "@/src/components/trip/SaveToAccount";
 import { HotelConditionsLine, walkingMinutes } from "@/src/components/trip/HotelPicker";
 import { transportConditions } from "@/src/utils/fare-conditions";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
@@ -563,7 +564,7 @@ function Progress({ done, count }: { done: number; count: number }) {
   );
 }
 
-export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onShare, onAddHotel, onRemoveHotel }: BookViewProps) {
+export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenPanel, onShare, onAddHotel, onRemoveHotel }: BookViewProps) {
   const links = legLinks(trip);
   const legs: LegItem[] = [];
   if (trip.outbound) {
@@ -629,6 +630,11 @@ export function BookView({ trip, booked, onToggleBooked, onGo, onOpenPanel, onSh
           <div className="order-5 md:order-none md:col-span-2">
             <Progress done={done} count={keys.length} />
           </div>
+          {bundleId && (
+            <div className="order-6 md:order-none md:col-span-2">
+              <SaveToAccount bundleId={bundleId} />
+            </div>
+          )}
         </div>
         <details className="overflow-hidden rounded-2xl bg-white ring-1 ring-line lg:hidden">
           <summary className="px-4 py-3 text-[14px] font-semibold text-ink">Feuille de route et carte</summary>

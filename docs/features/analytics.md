@@ -2,7 +2,7 @@
 
 PostHog est initialisé côté navigateur dans `src/instrumentation-client.ts`, **seulement si le visiteur a accepté la mesure d'audience** dans le bandeau cookies (voir [privacy-and-cookies.md](./privacy-and-cookies.md)) (voir [Vue d'ensemble](../architecture/overview.md#mesure-daudience)). Cette page liste les événements métier envoyés par l'application et décrit les dashboards qui les exploitent.
 
-Sans `POSTHOG_PROJECT_TOKEN` ou `POSTHOG_HOST`, ou sans accord du visiteur, PostHog n'est pas initialisé et les appels `posthog.capture` sont ignorés. `login_link_requested` (`LoginModal.tsx`) est envoyé quand un lien de connexion est demandé.
+Sans `POSTHOG_PROJECT_TOKEN` ou `POSTHOG_HOST`, ou sans accord du visiteur, PostHog n'est pas initialisé et les appels `posthog.capture` sont ignorés. `login_link_requested` (`LoginModal.tsx`) est envoyé quand un lien de connexion est demandé, `bundle_saved_to_account` (`trip/SaveToAccount.tsx`) quand un voyage est ajouté au compte depuis Réserver.
 
 ## Identification des utilisateurs
 
