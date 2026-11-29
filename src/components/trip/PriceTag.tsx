@@ -1,12 +1,13 @@
 "use client";
 
 import type { PriceQuote, RouteOption } from "@/src/types";
+import { legCost } from "@/src/utils/format";
 
-function amountLabel(quote: PriceQuote): string {
+function amountLabel(quote: PriceQuote, mode?: string): string {
   if (quote.source === "tariff" && quote.max != null && quote.max > quote.amount) {
     return `de ${quote.amount} à ${quote.max} €`;
   }
-  if (quote.source === "estimate") return `≈ ${quote.amount} €`;
+  if (quote.source === "estimate") return mode === "car" && quote.amount < 1 ? legCost(quote.amount, mode) : `≈ ${quote.amount} €`;
   return `${quote.amount} €`;
 }
 
@@ -53,7 +54,7 @@ export function PriceTag({ option, loading, size = "sm", className = "", caption
 
   return (
     <span className={`grid justify-items-end gap-0.5 ${className}`}>
-      <span className={amountClass}>{amountLabel(display)}</span>
+      <span className={amountClass}>{amountLabel(display, option.mode)}</span>
       <span className={`text-[12px] text-slate-500 ${captionClassName}`}>{caption(display)}</span>
     </span>
   );

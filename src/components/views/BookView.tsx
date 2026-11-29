@@ -7,7 +7,7 @@ import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/ut
 import { formatDay } from "@/src/utils/date";
 import { MODE_COLOR } from "@/src/utils/constants/transport";
 import { getHotelDistance } from "@/src/utils/hotel";
-import { formatDistance, formatDuration, timeOf } from "@/src/utils/format";
+import { formatDistance, formatDuration, timeOf, legCost, spanMinutes } from "@/src/utils/format";
 import { resolveTimedSegments } from "@/src/utils/trip";
 import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
@@ -378,9 +378,9 @@ function DayTripHotelNote({ onAdd }: { onAdd: () => void }) {
 }
 
 function EventCard({ trip, onEditDates, wide }: { trip: TripSummary; onEditDates: () => void; wide: boolean }) {
-  const parts = [`Aller ${trip.total.outbound} €`];
+  const parts = [`Aller ${legCost(trip.total.outbound, trip.outbound?.mode)}`];
   if (trip.withHotel && trip.hotel) parts.push(`Hôtel ${trip.total.hotel} €`);
-  if (trip.roundTrip) parts.push(`Retour ${trip.total.ret} €`);
+  if (trip.roundTrip) parts.push(`Retour ${legCost(trip.total.ret, trip.ret?.mode)}`);
   return (
     <article className={`relative flex min-h-64 flex-col overflow-hidden rounded-2xl bg-nuit p-5 text-white ${wide ? "md:col-span-2" : ""}`}>
       <Image src="/images/concert-crowd-hd.jpg" alt="" fill sizes="(min-width: 1024px) 640px, 100vw" className="object-cover" priority />
@@ -475,7 +475,7 @@ function RoadmapLeg({
                 {timeOf(depTime)} → {timeOf(arrTime)} ·{" "}
               </span>
             ) : null}
-            {formatDuration(option.durationMin)} · <span className="group-open:hidden">voir les étapes</span>
+            {formatDuration(spanMinutes(depTime, arrTime) ?? option.durationMin)} · <span className="group-open:hidden">voir les étapes</span>
             <span className="hidden group-open:inline">masquer les étapes</span>
           </span>
         </span>

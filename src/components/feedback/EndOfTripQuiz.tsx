@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Sheet } from "@/src/components/Sheet";
 import { feedbackConfig } from "@/src/config/feedback";
 import { IconExternal } from "@/src/components/ui";
 import { markQuizSeen, quizSeen, trackQuizOpened } from "@/src/components/feedback/quiz";
+import { getConsent, subscribeConsent } from "@/src/lib/consent";
 
 export function EndOfTripQuiz() {
   const [open, setOpen] = useState(false);
+  const consentChosen = useSyncExternalStore(subscribeConsent, () => getConsent() !== null, () => false);
 
   useEffect(() => {
-    if (quizSeen()) return;
+    if (!consentChosen || quizSeen()) return;
     const t = setTimeout(() => setOpen(true), feedbackConfig.endPopupDelayMs);
     return () => clearTimeout(t);
-  }, []);
+  }, [consentChosen]);
 
   const close = () => {
     markQuizSeen();

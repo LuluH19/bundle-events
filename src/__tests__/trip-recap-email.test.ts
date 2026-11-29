@@ -19,6 +19,7 @@ import { GET as previewEmail } from "@/src/app/api/dev/recap-email/route";
 import { resetRateLimits } from "@/src/lib/rate-limit";
 import { RECAP_EMAIL_SAMPLE } from "@/src/utils/constants/recap-email-sample";
 import { buildTripRecap, recapEmailHtml, recapEmailSubject, recapEmailText } from "@/src/utils/trip-recap-email";
+import { formatDuration } from "@/src/utils/format";
 import type { BundleSnapshot } from "@/src/types";
 
 const UUID = "11111111-2222-4333-8444-555555555555";
@@ -31,6 +32,15 @@ describe("buildTripRecap", () => {
     expect(recap.eventName).toBe("Concert à la LDLC Arena");
     expect(recap.dateLabel).toMatch(/12 déc\..*→.*13 déc\./);
     expect(recap.tripLink).toBe(`${SITE}/${UUID}/reserver`);
+  });
+
+  it("gives each leg a duration that matches its departure and arrival times", () => {
+    for (const leg of recap.legs) {
+      const [dh, dm] = leg.departure.split(":").map(Number);
+      const [ah, am] = leg.arrival.split(":").map(Number);
+      const minutes = ah * 60 + am - (dh * 60 + dm);
+      expect(leg.duration).toBe(formatDuration(minutes));
+    }
   });
 
   it("lists both legs with times, price and absolute booking links", () => {
