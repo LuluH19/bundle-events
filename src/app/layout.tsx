@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Figtree, JetBrains_Mono } from "next/font/google";
 import { CookieBanner } from "@/src/components/CookieBanner";
 import { VercelAnalytics } from "@/src/components/VercelAnalytics";
 import { siteConfig } from "@/src/config";
+import { FeedbackButton } from "@/src/components/feedback/FeedbackButton";
 import { buildJsonLd, serializeJsonLd } from "@/src/utils/seo";
 import "../styles/globals.css";
 
@@ -72,6 +73,7 @@ export default function RootLayout({
       <body className="min-h-full">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildJsonLd()) }} />
         {children}
+        <FeedbackButton />
         <CookieBanner />
         <VercelAnalytics />
       </body>

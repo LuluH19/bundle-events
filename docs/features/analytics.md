@@ -50,6 +50,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 | `bundle_link_copied` | `SaveBundleModal.tsx` | - |
 | `bundle_shared` | `SaveBundleModal.tsx` | - |
 | `bundle_email_saved` | `SaveBundleModal.tsx` | `email_sent` |
+| `feedback_quiz_opened` | `feedback/quiz.ts` | `source` (`floating_button` : bouton flottant « Ton avis », `end_popup` : fenêtre de fin de parcours sur Réserver) |
 | `bundle_opened` | `BundleBuilder.tsx` | `step`, `round_trip`. Envoyé quand un bundle est chargé depuis Supabase (lien partagé, rechargement sans cache local). |
 
 Côté serveur, `src/lib/posthog-logs.ts` envoie des **logs** OpenTelemetry (pas des événements) pour la création d'un bundle et la demande d'email.

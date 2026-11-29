@@ -43,6 +43,7 @@ Les écrans sont dans `src/components/views/`. Navigation : voir [../architectur
 - Colonne de droite : progression, carte, feuille de route par jour. Chaque trajet y est replié en une ligne « départ → icônes des transports → arrivée » (modes consécutifs identiques fusionnés, marches de 0 min ignorées) avec la durée ; on déplie pour voir toutes les étapes. Bouton flottant **« Partager »** → [save-and-email.md](./save-and-email.md).
 
 ## Layout
-- **`Header.tsx`** — logo (lien vers `/`) et, à droite, le bouton « Projet étudiant » (`StudentProjectNotice`) : une fenêtre explique que c’est un projet étudiant et propose « Donner mon avis », qui ouvre le formulaire Google.
+- **`Header.tsx`** — logo (lien vers `/`).
+- **Quiz** — bouton flottant « Ton avis » (`feedback/FeedbackButton.tsx`) sur toutes les pages, qui ouvre le quiz Google Forms dans un nouvel onglet. Sur Réserver, une fenêtre (`feedback/EndOfTripQuiz.tsx`) propose le quiz après quelques secondes, une seule fois par navigateur. La mention « projet étudiant » est dans cette fenêtre et dans le pied de page.
 - **`Footer.tsx`** — sur toutes les pages : copyright et lien Instagram (@bundleevent). Voir [../design/design-system.md](../design/design-system.md).
 - Les anciens `SideNav` / `MobileTabBar` et les vues `HotelsView`, `RoutesView`, `BundleView` ont été supprimés.
