@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { BundleSummary } from "@/src/types";
-import { fetchMyBundles } from "@/src/services/account";
+import { fetchMyBundles, saveBundleToAccount } from "@/src/services/account";
+import { takePendingSave } from "@/src/utils/pending-save";
 
 interface MyBundlesState {
   bundles: BundleSummary[];
@@ -15,7 +16,9 @@ export function useMyBundles(): MyBundlesState {
 
   useEffect(() => {
     let cancelled = false;
-    fetchMyBundles()
+    const pending = takePendingSave();
+    (pending ? saveBundleToAccount(pending).catch(() => null) : Promise.resolve(null))
+      .then(() => fetchMyBundles())
       .then((bundles) => !cancelled && setState({ bundles: bundles ?? [], loading: false, error: false }))
       .catch(() => !cancelled && setState({ bundles: [], loading: false, error: true }));
     return () => {

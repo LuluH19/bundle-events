@@ -19,6 +19,7 @@ Route Handlers Next.js sous `src/app/api/**` (exportent `GET`/`POST`/`PATCH`).
 - **`api/auth/confirm/route.ts`** — `POST` (formulaire de `/connexion/confirmer`, champ `jeton`). Origine vérifiée (403 sinon). Ouvre la session (cookie `be-session`) et redirige (303) vers `/#mes-voyages`, ou vers `/connexion/confirmer?erreur=lien`.
 - **`api/auth/session/route.ts`** — `GET`. `{ available, user: { email } | null }`, `no-store`.
 - **`api/auth/logout/route.ts`** — `POST` (formulaire du menu compte). Origine vérifiée (403 sinon). Ferme la session puis redirige (303) vers `/`.
+- **`api/me/bundles/[uuid]/route.ts`** — `GET` : `{ saved, claimable }` pour le compte connecté (401 sans session, 404 voyage inconnu). `POST` : ajoute un voyage **sans compte** au compte connecté (origine vérifiée 403, 30 / 10 min par compte 429, 409 `owned` s'il appartient déjà à un autre compte, 200 s'il est déjà au sien).
 - **`api/me/bundles/route.ts`** — `GET`. 401 sans session. Voyages du compte (par `user_id` puis par e-mail, fusionnés, 100 max) → `{ bundles }`. `{ error: "Database error" }` (500) en cas d'erreur.
 
 Détails : [../features/account.md](../features/account.md).

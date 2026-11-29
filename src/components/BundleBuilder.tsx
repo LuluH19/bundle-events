@@ -887,6 +887,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
 
         {step === "book" && !missingSearch && (
           <BookView
+            bundleId={uuid ?? null}
             trip={trip}
             booked={booked}
             onToggleBooked={handleToggleBooked}

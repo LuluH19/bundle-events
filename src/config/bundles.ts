@@ -22,4 +22,6 @@ export const bundlesConfig = {
   createPerIp: { max: 20, windowMs: 10 * MIN },
   /** Creations per UTC day for the whole site, counted in Supabase `api_usage` (shared by every instance). */
   dailyCreateLimit: positiveInt(process.env.BUNDLES_DAILY_CREATE_LIMIT, 5000),
+  /** "Ajouter à mes voyages" per account and per server instance. */
+  claimPerUser: { max: 30, windowMs: 10 * MIN },
 } as const;
