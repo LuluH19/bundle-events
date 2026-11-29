@@ -31,10 +31,11 @@ export default function PrivacyPage() {
       <UL
         items={[
           <>
-            <strong>Ton compte</strong> (facultatif) : ton adresse e-mail et tes dates de connexion, pour te connecter par lien e-mail et
-            retrouver tes voyages sur tous tes appareils, et ton adresse de domicile si tu l&apos;enregistres, pour remplir ton point de
-            départ. Tu peux la modifier ou la supprimer à tout moment depuis le menu de ton compte. Base : l&apos;exécution du service que tu
-            demandes.
+            <strong>Ton compte</strong> (facultatif) : ton adresse e-mail, ton pseudo, ton mot de passe (haché par notre prestataire
+            d&apos;authentification : personne ne peut le lire) et tes dates de connexion, pour te connecter et retrouver tes voyages sur tous
+            tes appareils. Ton adresse de domicile aussi, seulement si tu l&apos;enregistres, pour remplir ton point de départ. Tu peux modifier
+            ton pseudo, ton mot de passe et ton adresse, ou supprimer cette dernière, depuis « Mon compte ». Base : l&apos;exécution du service que
+            tu demandes.
           </>,
           <>
             <strong>Tes voyages</strong> : le lieu de départ, l&apos;événement, les dates, le trajet et l&apos;hôtel choisis, et l&apos;e-mail

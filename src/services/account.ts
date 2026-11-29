@@ -3,7 +3,7 @@ import type { AccountBundleStatus } from "@/src/utils/account-bundle";
 
 export interface SessionInfo {
   available: boolean;
-  user: { email: string | null; home?: HomeAddress | null } | null;
+  user: { email: string | null; pseudo?: string | null; home?: HomeAddress | null; hasPassword?: boolean } | null;
 }
 
 const HOME_ERRORS: Record<string, string> = {
@@ -33,12 +33,6 @@ export function deleteHomeAddress(): Promise<HomeAddress | null> {
   return writeHome("DELETE");
 }
 
-const LOGIN_ERRORS: Record<string, string> = {
-  invalid_email: "Cette adresse e-mail ne semble pas valide.",
-  too_many: "Trop de demandes. Réessaie dans quelques minutes.",
-  unavailable: "La connexion n'est pas disponible pour le moment.",
-};
-
 export async function fetchSession(): Promise<SessionInfo> {
   const res = await fetch("/api/auth/session", { cache: "no-store" });
   if (!res.ok) return { available: false, user: null };
@@ -53,15 +47,55 @@ export async function fetchMyBundles(): Promise<BundleSummary[] | null> {
   return json.bundles;
 }
 
-export async function requestLoginLink(email: string): Promise<void> {
-  const res = await fetch("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  if (res.ok) return;
-  const code = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "";
-  throw new Error(LOGIN_ERRORS[code] ?? "On n'a pas pu t'envoyer le lien. Réessaie dans un instant.");
+const AUTH_ERRORS: Record<string, string> = {
+  invalid_email: "Cette adresse e-mail ne semble pas valide.",
+  invalid_credentials: "E-mail ou mot de passe incorrect.",
+  invalid_pseudo: "Ton pseudo doit faire de 3 à 24 caractères : lettres, chiffres, espace, point, tiret ou tiret bas.",
+  weak_password: "Ton mot de passe ne respecte pas tous les critères.",
+  wrong_password: "Ton mot de passe actuel est incorrect.",
+  link: "Ce lien ne marche plus : il a déjà servi ou il a expiré. Demande-en un nouveau.",
+  too_many: "Trop de tentatives. Réessaie dans quelques minutes.",
+  unavailable: "Les comptes ne sont pas disponibles pour le moment.",
+  unauthorized: "Ta session a expiré. Reconnecte-toi.",
+};
+
+async function postAuth(url: string, body: Record<string, unknown>, method = "POST"): Promise<Record<string, unknown>> {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const json = ((await res.json().catch(() => null)) as Record<string, unknown> | null) ?? {};
+  if (!res.ok) {
+    const code = typeof json.error === "string" ? json.error : "";
+    throw new Error(AUTH_ERRORS[code] ?? "Une erreur est survenue. Réessaie dans un instant.");
+  }
+  return json;
+}
+
+export async function requestSignupLink(email: string): Promise<void> {
+  await postAuth("/api/auth/signup", { email });
+}
+
+export async function completeSignup(input: { jeton: string; email: string; pseudo: string; password: string; remember: boolean }): Promise<void> {
+  await postAuth("/api/auth/signup/complete", input);
+}
+
+export async function logIn(input: { email: string; password: string; remember: boolean }): Promise<void> {
+  await postAuth("/api/auth/login", input);
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await postAuth("/api/auth/password/forgot", { email });
+}
+
+export async function resetPassword(input: { jeton: string; password: string; remember: boolean }): Promise<void> {
+  await postAuth("/api/auth/password/reset", input);
+}
+
+export async function updatePseudo(pseudo: string): Promise<string> {
+  const json = await postAuth("/api/me/profile", { pseudo }, "PATCH");
+  return String(json.pseudo ?? pseudo);
+}
+
+export async function changePassword(input: { current: string; password: string }): Promise<void> {
+  await postAuth("/api/me/password", input);
 }
 
 const SAVE_ERRORS: Record<string, string> = {

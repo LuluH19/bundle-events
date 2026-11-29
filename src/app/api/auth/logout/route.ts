@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseSession } from "@/src/lib/supabase/session";
+import { clearRememberCookie, getSupabaseSession } from "@/src/lib/supabase/session";
 import { sameOrigin } from "@/src/utils/auth";
 
 export async function POST(request: NextRequest) {
@@ -8,5 +8,6 @@ export async function POST(request: NextRequest) {
   }
   const supabase = await getSupabaseSession();
   if (supabase) await supabase.auth.signOut();
+  await clearRememberCookie();
   return NextResponse.redirect(new URL("/", request.nextUrl.origin), { status: 303 });
 }

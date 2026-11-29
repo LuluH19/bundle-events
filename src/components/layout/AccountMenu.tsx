@@ -4,18 +4,18 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useSession } from "@/src/hooks/useCurrentUser";
-import { LoginModal } from "@/src/components/LoginModal";
-import { HomeAddressModal } from "@/src/components/HomeAddressModal";
+import { AuthModal } from "@/src/components/auth/AuthModal";
 import { IconUser } from "@/src/components/ui";
 
 const noopSubscribe = () => () => {};
 
+const ITEM = "block w-full rounded-xl px-3 py-2 text-left text-[14px] font-semibold text-ink hover:bg-mist";
+
 export function AccountMenu() {
   const session = useSession();
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
-  const [loginOpen, setLoginOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [homeOpen, setHomeOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,16 +41,18 @@ export function AccountMenu() {
       <>
         <button
           type="button"
-          onClick={() => setLoginOpen(true)}
+          onClick={() => setAuthOpen(true)}
           className="flex shrink-0 items-center gap-2 rounded-full bg-white px-3 py-2 text-[13px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-page md:px-4"
         >
           <IconUser /> <span className="hidden sm:inline">Se connecter</span>
           <span className="sr-only sm:hidden">Se connecter</span>
         </button>
-        {mounted && createPortal(<LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />, document.body)}
+        {mounted && createPortal(<AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />, document.body)}
       </>
     );
   }
+
+  const name = user.pseudo || user.email || "Mon compte";
 
   return (
     <div ref={containerRef} className="relative shrink-0">
@@ -58,52 +60,36 @@ export function AccountMenu() {
         type="button"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        aria-label={`Mon compte : ${user.email ?? "connecté"}`}
+        aria-label={`Mon compte : ${name}`}
         onClick={() => setMenuOpen((o) => !o)}
         className="flex items-center gap-2 rounded-full bg-white p-1 ring-1 ring-line transition-colors hover:bg-page md:pr-4"
       >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-nuit text-[14px] font-bold uppercase text-white">
-          {user.email?.[0] ?? <IconUser />}
+          {name[0] ?? <IconUser />}
         </span>
-        {user.email && <span className="hidden max-w-[14rem] truncate text-[14px] font-semibold text-ink md:block">{user.email}</span>}
+        <span className="hidden max-w-[14rem] truncate text-[14px] font-semibold text-ink md:block">{name}</span>
       </button>
 
       {menuOpen && (
         <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-50 w-64 rounded-2xl bg-white p-1.5 shadow-lg ring-1 ring-line">
-          {user.email && (
-            <p className="px-3 py-2 text-[12px] text-slate-500">
-              Connecté en tant que
-              <span className="block truncate font-semibold text-ink">{user.email}</span>
-            </p>
-          )}
-          <Link
-            href="/#mes-voyages"
-            role="menuitem"
-            onClick={() => setMenuOpen(false)}
-            className="block rounded-xl px-3 py-2 text-[14px] font-semibold text-ink hover:bg-mist"
-          >
+          <p className="px-3 py-2 text-[12px] text-slate-500">
+            Connecté en tant que
+            <span className="block truncate font-semibold text-ink">{name}</span>
+            {user.pseudo && user.email && <span className="block truncate">{user.email}</span>}
+          </p>
+          <Link href="/compte" role="menuitem" onClick={() => setMenuOpen(false)} className={ITEM}>
+            Mon compte
+          </Link>
+          <Link href="/#mes-voyages" role="menuitem" onClick={() => setMenuOpen(false)} className={ITEM}>
             Mes voyages
           </Link>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setMenuOpen(false);
-              setHomeOpen(true);
-            }}
-            className="block w-full rounded-xl px-3 py-2 text-left text-[14px] font-semibold text-ink hover:bg-mist"
-          >
-            Mon adresse de domicile
-            <span className="block truncate text-[12px] font-normal text-slate-500">{user.home ? user.home.label : "Pas encore renseignée"}</span>
-          </button>
           <form action="/api/auth/logout" method="post">
-            <button type="submit" role="menuitem" className="block w-full rounded-xl px-3 py-2 text-left text-[14px] font-semibold text-ink hover:bg-mist">
+            <button type="submit" role="menuitem" className={ITEM}>
               Me déconnecter
             </button>
           </form>
         </div>
       )}
-      {mounted && createPortal(<HomeAddressModal open={homeOpen} current={user.home ?? null} onClose={() => setHomeOpen(false)} />, document.body)}
     </div>
   );
 }

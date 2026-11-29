@@ -2,8 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { mergeBundleSummaries } from "@/src/utils/account";
-import { confirmLink, isLoginToken, normalizeEmail, sameOrigin } from "@/src/utils/auth";
-import { loginEmailHtml, loginEmailSubject, loginEmailText } from "@/src/utils/login-email";
+import { isLoginToken, loginLink, normalizeEmail, normalizePseudo, resetLink, sameOrigin, signupLink } from "@/src/utils/auth";
+import { authEmailHtml, authEmailSubject, authEmailText, type AuthEmailKind } from "@/src/utils/auth-email";
 import type { BundleSummary } from "@/src/types";
 
 const TOKEN = "a".repeat(56);
@@ -28,8 +28,10 @@ describe("login token and link", () => {
     expect(isLoginToken(null)).toBe(false);
   });
 
-  it("points to our own confirm page", () => {
-    expect(confirmLink("https://bundleevent.me/", TOKEN)).toBe(`https://bundleevent.me/connexion/confirmer?jeton=${TOKEN}`);
+  it("points to our own pages", () => {
+    expect(signupLink("https://bundleevent.me/", TOKEN, "a@b.fr")).toBe(`https://bundleevent.me/inscription/finaliser?jeton=${TOKEN}&email=a%40b.fr`);
+    expect(resetLink("https://bundleevent.me", TOKEN)).toBe(`https://bundleevent.me/connexion/nouveau-mot-de-passe?jeton=${TOKEN}`);
+    expect(loginLink("https://bundleevent.me")).toBe("https://bundleevent.me/connexion");
   });
 
   it("checks the origin of form posts", () => {
@@ -39,35 +41,54 @@ describe("login token and link", () => {
     expect(sameOrigin("not a url", "bundleevent.me")).toBe(false);
   });
 
-  it("lets the confirm page send its origin with the form", () => {
-    const page = readFileSync(join(process.cwd(), "src", "app", "connexion", "confirmer", "page.tsx"), "utf8");
-    expect(page).not.toContain('"no-referrer"');
-    expect(page).toContain('referrer: "same-origin"');
+  it("keeps tokens on our site while forms still send their origin", () => {
+    for (const path of [["inscription", "finaliser"], ["connexion", "nouveau-mot-de-passe"]]) {
+      const page = readFileSync(join(process.cwd(), "src", "app", ...path, "page.tsx"), "utf8");
+      expect(page).not.toContain('"no-referrer"');
+      expect(page).toContain('referrer: "same-origin"');
+    }
   });
 });
 
-describe("login email", () => {
-  const link = confirmLink("https://bundleevent.me", TOKEN);
+describe("normalizePseudo", () => {
+  it("keeps a tidy pseudo", () => {
+    expect(normalizePseudo("  Léa   M. ")).toBe("Léa M.");
+    expect(normalizePseudo("roland_h-29")).toBe("roland_h-29");
+  });
 
-  it("is branded, links to our domain and never mentions the backend", () => {
-    for (const isNew of [true, false]) {
-      const html = loginEmailHtml("https://bundleevent.me", link, isNew);
-      const text = loginEmailText(link, isNew);
+  it("rejects too short, too long or odd pseudos", () => {
+    for (const bad of [undefined, 3, "ab", "a".repeat(25), "<script>", "-dash", "emoji🎸"]) expect(normalizePseudo(bad)).toBeNull();
+  });
+});
+
+describe("auth emails", () => {
+  const kinds: AuthEmailKind[] = ["signup", "exists", "reset"];
+  const link = signupLink("https://bundleevent.me", TOKEN, "a@b.fr");
+
+  it("are branded, link to our domain and never mention the backend", () => {
+    for (const kind of kinds) {
+      const html = authEmailHtml(kind, "https://bundleevent.me", link);
+      const text = authEmailText(kind, link);
       expect(html).toContain("Bundle Events");
-      expect(html).toContain(`href="${link}"`);
+      expect(html).toContain(`href="${link.replace(/&/g, "&amp;")}"`);
       expect(text).toContain(link);
-      expect(`${html}${text}${loginEmailSubject(isNew)}`.toLowerCase()).not.toContain("supabase");
+      expect(`${html}${text}${authEmailSubject(kind)}`.toLowerCase()).not.toContain("supabase");
     }
   });
 
-  it("loads the logo from the public site, even when sent from a local server", () => {
-    const html = loginEmailHtml("http://localhost:3000", link, true);
+  it("only mention an expiry for one-time links", () => {
+    expect(authEmailText("signup", link)).toContain("ne sert qu'une fois");
+    expect(authEmailText("exists", link)).not.toContain("ne sert qu'une fois");
+  });
+
+  it("load the logo from the public site, even when sent from a local server", () => {
+    const html = authEmailHtml("signup", "http://localhost:3000", link);
     expect(html).toContain('src="https://bundleevent.me/favicon/web-app-manifest-192x192.png"');
     expect(html).not.toContain("localhost:3000/favicon");
   });
 
-  it("escapes the link", () => {
-    expect(loginEmailHtml("https://bundleevent.me", 'https://x.fr/"><script>', false)).not.toContain("<script>");
+  it("escape the link", () => {
+    expect(authEmailHtml("reset", "https://bundleevent.me", 'https://x.fr/"><script>')).not.toContain("<script>");
   });
 });
 
@@ -120,6 +141,7 @@ describe("redactLoginToken", () => {
     expect(redactLoginToken(`https://bundleevent.me/connexion/confirmer?jeton=${TOKEN}`)).toBe("https://bundleevent.me/connexion/confirmer?jeton=masque");
     expect(redactLoginToken(`/connexion/confirmer?a=1&jeton=${TOKEN}#x`)).toBe("/connexion/confirmer?a=1&jeton=masque#x");
     expect(redactLoginToken("https://bundleevent.me/cookies")).toBe("https://bundleevent.me/cookies");
+    expect(redactLoginToken(`/inscription/finaliser?jeton=${TOKEN}&email=a%40b.fr`)).toBe("/inscription/finaliser?jeton=masque&email=masque");
     expect(redactLoginToken(null)).toBeNull();
   });
 });
