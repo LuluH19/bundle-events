@@ -128,6 +128,8 @@ describe("POST /api/auth/signup/complete", () => {
     expect(res.status).toBe(200);
     expect(verifyOtp).toHaveBeenCalledWith({ type: "email", token_hash: TOKEN });
     expect(updateUserById).toHaveBeenCalledWith("u1", { password: STRONG, user_metadata: { pseudo: "Léa" }, app_metadata: { password_set: true } });
+    expect(signInWithPassword).toHaveBeenCalledWith({ email: "lea@exemple.fr", password: STRONG });
+    expect(updateUserById.mock.invocationCallOrder[0]).toBeLessThan(signInWithPassword.mock.invocationCallOrder[0]);
     expect(cookieSets.at(-1)?.value).toBe("1");
   });
 
@@ -191,6 +193,7 @@ describe("password reset", () => {
     expect(res.status).toBe(200);
     expect(verifyOtp).toHaveBeenCalledWith({ type: "recovery", token_hash: TOKEN });
     expect(updateUserById).toHaveBeenCalledWith("u1", { password: STRONG, app_metadata: { password_set: true } });
+    expect(signInWithPassword).toHaveBeenCalledWith({ email: "lea@exemple.fr", password: STRONG });
   });
 
   it("rejects a weak password without spending the link", async () => {
