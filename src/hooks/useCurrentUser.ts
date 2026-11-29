@@ -6,7 +6,9 @@ import { fetchSession, type SessionInfo } from "@/src/services/account";
 
 export interface SessionUser {
   email: string | null;
+  pseudo?: string | null;
   home?: HomeAddress | null;
+  hasPassword?: boolean;
 }
 
 let state: SessionInfo | undefined;
@@ -29,10 +31,28 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+function notify() {
+  listeners.forEach((l) => l());
+}
+
 export function setSessionHome(home: HomeAddress | null) {
   if (!state?.user) return;
   state = { ...state, user: { ...state.user, home } };
-  listeners.forEach((l) => l());
+  notify();
+}
+
+export function setSessionPseudo(pseudo: string) {
+  if (!state?.user) return;
+  state = { ...state, user: { ...state.user, pseudo } };
+  notify();
+}
+
+export async function refreshSession(): Promise<SessionInfo> {
+  const next = await fetchSession().catch((): SessionInfo => ({ available: false, user: null }));
+  state = next;
+  pending = Promise.resolve();
+  notify();
+  return next;
 }
 
 export function useSession(): SessionInfo | undefined {

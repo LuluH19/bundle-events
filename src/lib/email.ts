@@ -1,7 +1,7 @@
 import { supabaseConfig } from "@/src/config/supabase";
 import type { BundleSnapshot } from "@/src/types";
 import { buildTripRecap, recapEmailHtml, recapEmailSubject, recapEmailText } from "@/src/utils/trip-recap-email";
-import { loginEmailHtml, loginEmailSubject, loginEmailText } from "@/src/utils/login-email";
+import { authEmailHtml, authEmailSubject, authEmailText, type AuthEmailKind } from "@/src/utils/auth-email";
 
 export interface BundleLinkEmail {
   to: string;
@@ -27,22 +27,16 @@ export async function sendBundleLinkEmail(to: string, bundleId: string, snapshot
   return { to, bundleId, link, sent, failed: !sent };
 }
 
-export async function sendLoginEmail(to: string, link: string, isNew: boolean): Promise<boolean> {
+export async function sendAuthEmail(to: string, kind: AuthEmailKind, link: string): Promise<boolean> {
   if (!process.env.BREVO_API_KEY) {
     if (process.env.NODE_ENV === "production") {
-      console.error("[email] BREVO_API_KEY missing: login email not sent");
+      console.error("[email] BREVO_API_KEY missing: auth email not sent");
       return false;
     }
-    console.log(`[email:stub] Login link for ${to} → ${link}`);
+    console.log(`[email:stub] ${kind} email for ${to} → ${link}`);
     return true;
   }
-  return sendViaBrevo(
-    to,
-    loginEmailSubject(isNew),
-    loginEmailHtml(supabaseConfig.siteUrl, link, isNew),
-    parseFrom(),
-    loginEmailText(link, isNew),
-  );
+  return sendViaBrevo(to, authEmailSubject(kind), authEmailHtml(kind, supabaseConfig.siteUrl, link), parseFrom(), authEmailText(kind, link));
 }
 
 interface Sender {

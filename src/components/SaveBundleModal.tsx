@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import posthog from "posthog-js";
 import { saveBundleEmail } from "@/src/services/bundles";
+import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 import { Button, IconCheck, IconClose, IconCopy, IconShare } from "@/src/components/ui";
 
 interface SaveBundleModalProps {
@@ -15,7 +16,9 @@ type Status = "idle" | "sending" | "sent" | "error";
 const emptySubscribe = () => () => { };
 
 export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
-  const [email, setEmail] = useState("");
+  const user = useCurrentUser();
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? user?.email ?? "";
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);

@@ -1,13 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { authConfig } from "@/src/config/auth";
 import { supabaseConfig } from "@/src/config/supabase";
-import { authAvailable, hasSessionCookie, sessionCookieOptions } from "@/src/lib/supabase/session";
+import { authAvailable, hasSessionCookie, rememberFromCookie, sessionCookieOptions, sessionCookieWrite } from "@/src/lib/supabase/session";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   if (!authAvailable() || !hasSessionCookie(request.cookies.getAll().map((c) => c.name))) return response;
 
+  const remember = rememberFromCookie(request.cookies.get(authConfig.rememberCookie)?.value);
   const supabase = createServerClient(supabaseConfig.url, supabaseConfig.anonKey, {
     cookieOptions: sessionCookieOptions,
     cookies: {
@@ -15,7 +17,7 @@ export async function proxy(request: NextRequest) {
       setAll: (toSet) => {
         toSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, sessionCookieWrite(options, remember)));
       },
     },
   });

@@ -5,11 +5,11 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import posthog from "posthog-js";
 import { useSession } from "@/src/hooks/useCurrentUser";
-import { LoginModal } from "@/src/components/LoginModal";
+import { AuthModal } from "@/src/components/auth/AuthModal";
 import { Button, IconBookmark, IconCheck } from "@/src/components/ui";
 import { fetchAccountBundleStatus, saveBundleToAccount } from "@/src/services/account";
 import type { AccountBundleStatus } from "@/src/utils/account-bundle";
-import { rememberPendingSave } from "@/src/utils/pending-save";
+import { rememberPendingSave, takePendingSave } from "@/src/utils/pending-save";
 
 const noopSubscribe = () => () => {};
 
@@ -36,7 +36,9 @@ export function SaveToAccount({ bundleId }: { bundleId: string }) {
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
-    fetchAccountBundleStatus(bundleId)
+    const pending = takePendingSave();
+    (pending === bundleId ? saveBundleToAccount(bundleId).catch(() => null) : Promise.resolve(null))
+      .then(() => fetchAccountBundleStatus(bundleId))
       .then((s) => live && setStatus(s))
       .catch(() => live && setStatus(null));
     return () => {
@@ -51,7 +53,7 @@ export function SaveToAccount({ bundleId }: { bundleId: string }) {
       <Shell>
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-bold text-ink">Garde ce voyage dans ton compte</p>
-          <p className="text-[13px] text-slate-500">Connecte-toi : il t&apos;attendra dans « Mes voyages », sur tous tes appareils.</p>
+          <p className="text-[13px] text-slate-500">Connecte-toi ou crée ton compte : il t&apos;attendra dans « Mes voyages », sur tous tes appareils.</p>
         </div>
         <Button
           kind="dark"
@@ -63,7 +65,7 @@ export function SaveToAccount({ bundleId }: { bundleId: string }) {
         >
           Me connecter
         </Button>
-        {mounted && createPortal(<LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />, document.body)}
+        {mounted && createPortal(<AuthModal open={loginOpen} onClose={() => setLoginOpen(false)} />, document.body)}
       </Shell>
     );
   }
