@@ -38,6 +38,20 @@ describe("mergeVenueSuggestions", () => {
 
   it("limite le nombre de suggestions", () => {
     const events = Array.from({ length: 10 }, (_, i) => event(`oa-${i}`, `Événement ${i}`, 48 + i, 2));
-    expect(mergeVenueSuggestions(events, [rivoli], 8)).toHaveLength(8);
+    expect(mergeVenueSuggestions(events, [rivoli], "", 8)).toHaveLength(8);
+  });
+
+  it("garde de la place pour les adresses quand les événements remplissent la liste", () => {
+    const events = Array.from({ length: 10 }, (_, i) => event(`oa-${i}`, `Événement ${i}`, 48 + i, 2));
+    const addresses = Array.from({ length: 4 }, (_, i) => event(`addr-${i}`, `Rue ${i}`, 40 + i, 5));
+    const merged = mergeVenueSuggestions(events, addresses, "zenith");
+    expect(merged).toHaveLength(8);
+    expect(merged.map((v) => v.id).slice(5)).toEqual(["addr-0", "addr-1", "addr-2"]);
+  });
+
+  it("place les adresses en premier quand la saisie ressemble à une adresse", () => {
+    const merged = mergeVenueSuggestions([event("oa-1", "Concert à la Cigale")], [rivoli], "12 rue de Rivoli");
+    expect(merged.map((v) => v.id)).toEqual([rivoli.id, "oa-1"]);
+    expect(mergeVenueSuggestions([event("oa-1", "Concert")], [rivoli], "75004").map((v) => v.id)[0]).toBe(rivoli.id);
   });
 });

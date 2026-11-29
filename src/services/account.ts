@@ -1,4 +1,5 @@
 import type { BundleSummary, HomeAddress } from "@/src/types";
+import type { AccountBundleStatus } from "@/src/utils/account-bundle";
 
 export interface SessionInfo {
   available: boolean;
@@ -61,4 +62,26 @@ export async function requestLoginLink(email: string): Promise<void> {
   if (res.ok) return;
   const code = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "";
   throw new Error(LOGIN_ERRORS[code] ?? "On n'a pas pu t'envoyer le lien. Réessaie dans un instant.");
+}
+
+const SAVE_ERRORS: Record<string, string> = {
+  owned: "Ce voyage est déjà rangé dans un autre compte. Tu peux toujours l'ouvrir avec son lien.",
+  too_many: "Trop de demandes. Réessaie dans quelques minutes.",
+  unauthorized: "Ta session a expiré. Reconnecte-toi.",
+};
+
+export async function fetchAccountBundleStatus(uuid: string): Promise<AccountBundleStatus | null> {
+  const res = await fetch(`/api/me/bundles/${uuid}`, { cache: "no-store" });
+  if (res.status === 401 || res.status === 404) return null;
+  if (!res.ok) throw new Error(`fetchAccountBundleStatus failed: ${res.status}`);
+  return (await res.json()) as AccountBundleStatus;
+}
+
+export async function saveBundleToAccount(uuid: string): Promise<AccountBundleStatus> {
+  const res = await fetch(`/api/me/bundles/${uuid}`, { method: "POST" });
+  if (!res.ok) {
+    const code = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "";
+    throw new Error(SAVE_ERRORS[code] ?? "On n'a pas pu ajouter ce voyage. Réessaie dans un instant.");
+  }
+  return (await res.json()) as AccountBundleStatus;
 }

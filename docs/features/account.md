@@ -40,6 +40,19 @@ Un voyage apparaît dans le compte s'il a été créé en étant connecté (`POS
 - `getCurrentUser()` renvoie aussi `home`, et `GET /api/auth/session` l'expose à son propriétaire : `{ user: { email, home } }`. Après un enregistrement, `setSessionHome` met à jour la session en mémoire sans recharger la page.
 - Accueil : si l'utilisateur n'a pas encore touché au champ départ, l'adresse remplit le départ dès que la session est chargée, y compris à la place d'une position remplie automatiquement par la géolocalisation. Une option **« Domicile »** apparaît aussi sous « Utiliser ma position » dans les suggestions du départ.
 
+## Ajouter un voyage à son compte (#54)
+
+Un voyage créé sans être connecté, ou ouvert depuis un lien, n'est lié à aucun compte. Sur **Réserver**, sous la progression, un encart `components/trip/SaveToAccount.tsx` propose de le garder :
+
+- **Déconnecté** : « Garde ce voyage dans ton compte » + **« Me connecter »**. Le voyage est mémorisé dans le navigateur (`localStorage` `be-pending-save`, `utils/pending-save.ts`), puis `LoginModal` s'ouvre. Au retour sur l'accueil connecté, `useMyBundles` l'ajoute au compte avant de charger la liste : il apparaît directement dans « Mes voyages ».
+- **Connecté, voyage sans compte** : **« Ajouter à mes voyages »** → `POST /api/me/bundles/{uuid}`.
+- **Déjà dans le compte** (par `user_id` ou par l'e-mail du compte) : « Dans tes voyages » + lien « Voir mes voyages ».
+- **Voyage d'un autre compte** : rien n'est affiché. Le lien reste lisible par tous, comme avant.
+
+`GET /api/me/bundles/{uuid}` renvoie `{ saved, claimable }` (`accountBundleStatus`, `utils/account-bundle.ts`). `POST` (origine vérifiée, 30 ajouts / 10 min par compte, `bundlesConfig.claimPerUser`) écrit `user_id` **seulement si le voyage n'a pas encore de compte** (`update … is user_id null`) : un compte ne peut jamais prendre le voyage d'un autre (409 `owned`). Rejouer la demande sur son propre voyage renvoie 200.
+
+Contrôle d'accès : `GET /api/me/bundles` ne lit que les voyages dont `user_id` est l'utilisateur de la session (ou dont l'e-mail est le sien) ; un autre compte ne les voit jamais dans sa liste. Le voyage reste ouvert à toute personne qui a son lien, c'est le principe du partage.
+
 ## Liste « Mes voyages »
 
 `components/MyBundles.tsx` (hook `useMyBundles`), rendue dans `HomeView` après le hero, seulement si connecté (ancre `#mes-voyages`). Chaque carte mène à `/{uuid}/reserver`.

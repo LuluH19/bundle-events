@@ -5,6 +5,7 @@ import { IconArrow, IconTicket } from "@/src/components/ui";
 import { eventsConfig } from "@/src/config";
 import { listCityEvents } from "@/src/services/event-search";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
+import { buildEventsJsonLd, serializeJsonLd } from "@/src/utils/seo";
 import { venueLink } from "@/src/utils/venue-link";
 
 export const revalidate = 21600;
@@ -23,8 +24,13 @@ export const metadata: Metadata = {
 export default async function EventsPage() {
   const groups = (await listCityEvents(EVENT_CITIES, eventsConfig.eventsPageLimit).catch(() => [])).filter((g) => g.events.length > 0);
 
+  const jsonLd = buildEventsJsonLd(groups.flatMap((group) => group.events));
+
   return (
     <PageShell crumbs={[{ href: "/", label: "Accueil" }, { label: "Événements" }]}>
+      {jsonLd && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+      )}
       <section className="mx-auto max-w-6xl px-4 pb-16 pt-6 md:px-8">
         <span className="eyebrow text-billet">Concerts · matchs · festivals</span>
         <h1 className="mt-2 font-display text-[34px] font-extrabold leading-tight text-ink md:text-[48px]">Les événements à venir</h1>

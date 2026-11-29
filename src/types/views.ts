@@ -51,6 +51,7 @@ export interface TripViewProps {
 }
 
 export interface BookViewProps {
+  bundleId: string | null;
   trip: TripSummary;
   booked: BookedState;
   onToggleBooked: (key: BookingKey) => void;
