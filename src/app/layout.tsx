@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { siteConfig } from "@/src/config";
+import { FeedbackButton } from "@/src/components/feedback/FeedbackButton";
 import { buildJsonLd, serializeJsonLd } from "@/src/utils/seo";
 import "../styles/globals.css";
 
@@ -71,6 +72,7 @@ export default function RootLayout({
       <body className="min-h-full">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildJsonLd()) }} />
         {children}
+        <FeedbackButton />
         <Analytics />
       </body>
     </html>

@@ -3,8 +3,8 @@ import { socialConfig } from "@/src/config";
 import { IconInstagram } from "@/src/components/ui";
 
 const BOTTOM_SPACE = {
-  none: "pb-8",
-  mobile: "pb-28 lg:pb-8",
+  none: "pb-24",
+  mobile: "pb-40 lg:pb-24",
   always: "pb-28",
 } as const;
 
@@ -18,7 +18,7 @@ export function Footer({ bottomSpace = "none" }: { bottomSpace?: keyof typeof BO
   return (
     <footer className={`border-t border-line pt-8 ${BOTTOM_SPACE[bottomSpace]}`}>
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-[13px] text-slate-500 sm:flex-row md:px-8">
-        <span>© 2026 Bundle Events</span>
+        <span>© 2026 Bundle Events · projet étudiant</span>
         <nav aria-label="Pied de page" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           {LINKS.map((l) => (
             <Link key={l.href} href={l.href} className="font-semibold text-ink hover:text-billet">

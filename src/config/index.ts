@@ -17,3 +17,4 @@ export * from "./fare-conditions";
 export * from "./social";
 export * from "./site";
 export * from "./bundles";
+export * from "./feedback";
