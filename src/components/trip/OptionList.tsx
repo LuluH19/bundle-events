@@ -1,12 +1,16 @@
 "use client";
 
-import type { RouteOption, TripPreference } from "@/src/types";
+import { useState } from "react";
+import posthog from "posthog-js";
+import type { RouteOption, TransportMode, TripPreference } from "@/src/types";
 import { optionBadges } from "@/src/utils/algorithms/recommend";
 import { formatDuration } from "@/src/utils/format";
 import { MODE_META } from "@/src/utils/constants/transport";
 import { modeSummary, transferLabel } from "@/src/utils/trip";
 import { ModeBar } from "@/src/components/trip/Leg";
 import { PriceTag } from "@/src/components/trip/PriceTag";
+import { ModeFilter } from "@/src/components/trip/ModeFilter";
+import { filterByModes, modeCounts, toggleMode } from "@/src/utils/transport-filter";
 
 export const PREFERENCE_LABEL: Record<TripPreference, string> = {
   fast: "Le plus rapide",
@@ -15,6 +19,7 @@ export const PREFERENCE_LABEL: Record<TripPreference, string> = {
 };
 
 interface OptionListProps {
+  direction: "outbound" | "return";
   options: RouteOption[];
   selectedId: string | null;
   loading: boolean;
@@ -22,8 +27,21 @@ interface OptionListProps {
   onSelect: (id: string) => void;
 }
 
-export function OptionList({ options, selectedId, loading, pricesLoading, onSelect }: OptionListProps) {
+export function OptionList({ direction, options, selectedId, loading, pricesLoading, onSelect }: OptionListProps) {
   const badges = optionBadges(options);
+  const [modes, setModes] = useState<TransportMode[]>([]);
+  const counts = modeCounts(options);
+  const active = modes.filter((m) => counts.some((c) => c.mode === m));
+  const visible = filterByModes(options, active);
+
+  const applyModes = (next: TransportMode[]) => {
+    posthog.capture("transport_filter_changed", {
+      direction,
+      modes: next.length ? next : ["all"],
+      results: filterByModes(options, next).length,
+    });
+    setModes(next);
+  };
 
   if (loading) {
     return (
@@ -45,7 +63,19 @@ export function OptionList({ options, selectedId, loading, pricesLoading, onSele
 
   return (
     <div className="grid gap-3">
-      {options.map((o) => {
+      {counts.length > 1 && (
+        <ModeFilter
+          counts={counts}
+          total={options.length}
+          active={active}
+          onToggle={(m) => applyModes(toggleMode(active, m, counts.map((c) => c.mode)))}
+          onReset={() => applyModes([])}
+        />
+      )}
+      <p aria-live="polite" className="sr-only">
+        {`${visible.length} trajet${visible.length > 1 ? "s" : ""} affiché${visible.length > 1 ? "s" : ""}`}
+      </p>
+      {visible.map((o) => {
         const selected = o.id === selectedId;
         return (
           <button

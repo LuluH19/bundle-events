@@ -50,6 +50,7 @@ export function TripPanels(p: TripPanelsProps) {
       />
       <Sheet open={p.panel === "outbound"} title="Changer l'aller" onClose={p.onClose}>
         <OptionList
+          direction="outbound"
           options={p.outboundOptions}
           selectedId={p.selectedOutboundId}
           loading={p.optionsLoading}
@@ -62,6 +63,7 @@ export function TripPanels(p: TripPanelsProps) {
       </Sheet>
       <Sheet open={p.panel === "return"} title="Changer le retour" onClose={p.onClose}>
         <OptionList
+          direction="return"
           options={p.returnOptions}
           selectedId={p.selectedReturnId}
           loading={p.optionsLoading}
