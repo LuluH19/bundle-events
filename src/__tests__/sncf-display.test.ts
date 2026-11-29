@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sncfFare, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
+import { isUrbanLine, railProfiles, sncfFare, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
 
 const pm = (mode: string) => [{ type: "physical_mode", id: `physical_mode:${mode}` }];
 
@@ -42,5 +42,18 @@ describe("SNCF section display (format of 24 November 2026)", () => {
     expect(sncfFare({ found: false, total: { value: "0.0" } })).toBeUndefined();
     expect(sncfFare({ found: true, total: { value: "4500" } })).toBe(45);
     expect(sncfFare(undefined)).toBeUndefined();
+  });
+});
+
+describe("rail routing profiles", () => {
+  it("tries the high-speed profile first for a TGV", () => {
+    expect(railProfiles("TGV")[0]).toBe("tgv_all");
+    expect(railProfiles("TER")).toEqual(["all_tracks", "non_tgv", "tgv_all"]);
+  });
+
+  it("treats urban lines apart", () => {
+    expect(isUrbanLine("RER")).toBe(true);
+    expect(isUrbanLine("Métro")).toBe(true);
+    expect(isUrbanLine("TGV")).toBe(false);
   });
 });

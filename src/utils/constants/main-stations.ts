@@ -10,7 +10,6 @@ export const MAIN_STATION_UICS = new Set([
   "87313874", "87444000", "87393702", "87111849", "87271494",
 ]);
 
-/** Names as SNCF lists them: since late 2026 the stop area ids no longer carry the UIC code. */
 export const MAIN_STATION_NAMES = [
   "Paris Gare du Nord",
   "Paris Est",

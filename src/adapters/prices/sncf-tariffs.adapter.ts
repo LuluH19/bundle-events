@@ -77,11 +77,6 @@ export function parseUicStations(rows: StationRow[]): UicStation[] {
   });
 }
 
-/**
- * SNCF passenger stations with their UIC codes. Navitia stop area ids stopped carrying
- * the UIC code in late 2026 (`stop_area:SNC:FR::LMU:<uuid>:`), so the fare grids are
- * matched through this open data list, by distance.
- */
 async function fetchUicStations(): Promise<UicStation[]> {
   const params = new URLSearchParams({ select: "codes_uic,position_geographique" });
   const res = await fetch(`${pricesConfig.sncfOpenDataUrl}/gares-de-voyageurs/exports/json?${params}`, {

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { StopCoord, RouteSection } from "@/src/types";
 import { apiCacheConfig, sncfConfig, openRailwayRoutingConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
-import { sncfTrainName, sncfTrainNumber } from "@/src/utils/sncf-display";
+import { isUrbanLine, railProfiles, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
 import { fetchRoadRoute } from "@/src/services/road-routing";
 import { normalizeStationName } from "@/src/utils/algorithms/segments";
 import { geometrySearchDatetime, representativeJourneyIndex } from "@/src/utils/algorithms/representative-journey";
@@ -159,23 +159,26 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
     // 2. Fetch routing
     if (sectionStops.length >= 2) {
       if (mode === "train") {
-        try {
-          const startNode = sectionStops[0];
-          const endNode = sectionStops[sectionStops.length - 1];
-          const url = `${openRailwayRoutingConfig.routingBaseUrl}/route?point=${startNode.lat},${startNode.lng}&point=${endNode.lat},${endNode.lng}&profile=all_tracks&points_encoded=false`;
-          const ormRes = await fetch(url, { headers: { "User-Agent": openRailwayRoutingConfig.userAgent } });
-          if (ormRes.ok) {
+        const startNode = sectionStops[0];
+        const endNode = sectionStops[sectionStops.length - 1];
+        const type = sncfTrainType(di, section.links);
+        for (const profile of railProfiles(type)) {
+          try {
+            const url = `${openRailwayRoutingConfig.routingBaseUrl}/route?point=${startNode.lat},${startNode.lng}&point=${endNode.lat},${endNode.lng}&profile=${profile}&points_encoded=false`;
+            const ormRes = await fetch(url, { headers: { "User-Agent": openRailwayRoutingConfig.userAgent } });
+            if (!ormRes.ok) continue;
             const ormData = await ormRes.json();
             if (ormData.paths?.length > 0 && ormData.paths[0].points?.coordinates) {
               sectionCoords = ormData.paths[0].points.coordinates.map(
                 ([lng, lat]: [number, number]) => [lat, lng]
               );
+              break;
             }
+          } catch (err) {
+            console.error("OpenRailRouting fetch error", err);
           }
-        } catch (err) {
-          console.error("OpenRailRouting fetch error", err);
         }
-        if (sectionCoords.length === 0) precise = false;
+        if (sectionCoords.length === 0 && !isUrbanLine(type)) precise = false;
       }
       
       if (sectionCoords.length === 0 && mode !== "train") {
