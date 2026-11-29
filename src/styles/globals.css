@@ -252,7 +252,8 @@ body {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ink) 14%, transparent);
 }
 
-.search-field input:focus-visible {
+.search-field input:focus-visible,
+.dropdown-list:focus-visible {
   outline: none;
 }
 
