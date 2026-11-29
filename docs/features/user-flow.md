@@ -46,6 +46,6 @@ Les écrans sont dans `src/components/views/`. Navigation : voir [../architectur
 
 ## Layout
 - **`Header.tsx`** — logo (lien vers `/`).
-- **Quiz** — bouton flottant « Ton avis » (`feedback/FeedbackButton.tsx`) sur toutes les pages, qui ouvre le quiz Google Forms dans un nouvel onglet. Sur Réserver, une fenêtre (`feedback/EndOfTripQuiz.tsx`) propose le quiz après quelques secondes, une seule fois par navigateur. La mention « projet étudiant » est dans cette fenêtre et dans le pied de page.
+- **Quiz** — bouton flottant « Ton avis » (`feedback/FeedbackButton.tsx`) sur toutes les pages, qui ouvre le quiz Google Forms dans un nouvel onglet. Sur Réserver, une fenêtre (`feedback/EndOfTripQuiz.tsx`) propose le quiz quelques secondes après le choix sur les cookies (jamais par-dessus le bandeau), une seule fois par navigateur. La mention « projet étudiant » est dans cette fenêtre et dans le pied de page.
 - **`Footer.tsx`** — sur toutes les pages : copyright et lien Instagram (@bundleevent). Voir [../design/design-system.md](../design/design-system.md).
 - Les anciens `SideNav` / `MobileTabBar` et les vues `HotelsView`, `RoutesView`, `BundleView` ont été supprimés.
