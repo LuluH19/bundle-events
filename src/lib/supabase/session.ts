@@ -17,16 +17,18 @@ export interface CurrentUser {
   hasPassword: boolean;
 }
 
-export const sessionCookieOptions: CookieOptionsWithName = {
-  name: authConfig.sessionCookie,
+const baseCookieOptions: CookieOptions = {
   path: "/",
   sameSite: "lax",
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
 };
 
+export const sessionCookieOptions: CookieOptionsWithName = { ...baseCookieOptions, name: authConfig.sessionCookie };
+
 export function sessionCookieWrite(options: CookieOptions | undefined, remember: boolean): CookieOptions {
-  const next: CookieOptions = { ...sessionCookieOptions, ...options };
+  const next: CookieOptions & { name?: string } = { ...baseCookieOptions, ...options };
+  delete next.name;
   if (next.maxAge === 0) return next;
   delete next.expires;
   if (remember) next.maxAge = authConfig.sessionMaxAgeSeconds;
@@ -71,7 +73,7 @@ export async function getSupabaseSession(remember?: boolean): Promise<SupabaseCl
 export async function clearRememberCookie() {
   const cookieStore = await cookies();
   try {
-    cookieStore.set(authConfig.rememberCookie, "", { ...sessionCookieOptions, maxAge: 0 });
+    cookieStore.set(authConfig.rememberCookie, "", { ...baseCookieOptions, maxAge: 0 });
   } catch {}
 }
 
