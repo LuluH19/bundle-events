@@ -11,7 +11,7 @@ Toute l'authentification passe par nos propres routes. Le navigateur n'appelle j
 - `src/config/supabase.ts` importe `server-only` et ne fait plus partie du barrel `@/src/config` : un composant client qui l'importe casse le build. `src/__tests__/auth.test.ts` vérifie aussi qu'aucun fichier `"use client"` n'importe `@supabase/*`, `config/supabase` ou `lib/supabase`, et qu'aucun code ne lit `NEXT_PUBLIC_SUPABASE_*` hors de cette config.
 - Variables serveur : `SUPABASE_URL`, `SUPABASE_ANON_KEY` (repli sur les anciennes `NEXT_PUBLIC_SUPABASE_*`, lues seulement côté serveur), `SUPABASE_SERVICE_ROLE_KEY`.
 - Session : cookie `be-session` (`authConfig.sessionCookie`, découpé en `be-session.0`, `.1`… si besoin), `httpOnly`, `SameSite=Lax`, `Secure` en production, 30 jours (`sessionCookieOptions`, `lib/supabase/session.ts`).
-- E-mails : envoyés par Brevo depuis `EMAIL_FROM` (`BundleEvent <noreply@bundleevent.me>`), gabarit maison (`utils/login-email.ts`), lien vers notre domaine.
+- E-mails : envoyés par Brevo depuis `EMAIL_FROM` (`BundleEvent <noreply@bundleevent.me>`), gabarit maison (`utils/login-email.ts`, logo chargé depuis `siteConfig.emailLogoUrl`, l'adresse publique du site), lien vers notre domaine.
 - Erreurs : les routes renvoient des codes neutres (`invalid_email`, `too_many`, `failed`…) ; le détail ne part que dans les logs serveur.
 
 ## Connexion par lien e-mail

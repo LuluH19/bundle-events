@@ -78,6 +78,12 @@ describe("buildTripRecap", () => {
 describe("recap email", () => {
   const recap = buildTripRecap(RECAP_EMAIL_SAMPLE, SITE, UUID);
 
+  it("loads the logo from the public site, even when sent from a local server", () => {
+    const html = recapEmailHtml(buildTripRecap(RECAP_EMAIL_SAMPLE, "http://localhost:3000", UUID));
+    expect(html).toContain('src="https://bundleevent.me/favicon/web-app-manifest-192x192.png"');
+    expect(html).not.toContain("localhost:3000/favicon");
+  });
+
   it("shows the whole trip in HTML and text, branded and without the backend name", () => {
     const html = recapEmailHtml(recap);
     const text = recapEmailText(recap);
