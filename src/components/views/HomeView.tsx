@@ -4,10 +4,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import posthog from "posthog-js";
-import type { HomeViewProps, Venue } from "@/src/types";
+import type { HomeViewProps, LatLng, Venue } from "@/src/types";
 import { searchEventIdeas } from "@/src/services/events";
 import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
+import { nearestCity, REMOTE_SEARCH_MIN_CHARS } from "@/src/utils/places";
 import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 
 interface Suggestion {
@@ -29,15 +30,17 @@ interface SearchFieldProps {
   onPick: (key: string) => void;
   onClear: () => void;
   loading?: boolean;
+  emptyText?: string;
 }
 
-function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false }: SearchFieldProps) {
+function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
-  const open = focus && !selected && (suggestions.length > 0 || loading);
+  const empty = !!emptyText && !loading && suggestions.length === 0 && query.trim().length >= REMOTE_SEARCH_MIN_CHARS;
+  const open = focus && !selected && (suggestions.length > 0 || loading || empty);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open) return;
+    if (!open || empty) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, suggestions.length - 1));
@@ -101,6 +104,11 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
               Recherche…
             </li>
           )}
+          {empty && (
+            <li role="presentation" className="px-3 py-2.5 text-[13px] text-slate-500">
+              {emptyText}
+            </li>
+          )}
           {suggestions.map((s, i) => (
             <li key={s.key} role="option" aria-selected={i === active}>
               <button
@@ -143,8 +151,10 @@ function Chip({ active, label, onClick }: { active: boolean; label: string; onCl
   );
 }
 
-function CityIdeas({ onPick }: { onPick: (v: Venue) => void }) {
-  const [city, setCity] = useState<string | null>(null);
+function CityIdeas({ onPick, near }: { onPick: (v: Venue) => void; near: LatLng | null }) {
+  const [chosenCity, setCity] = useState<string | null | undefined>(undefined);
+  const nearby = near ? nearestCity(near, CITIES) : null;
+  const city = chosenCity === undefined ? nearby : chosenCity;
   const [category, setCategory] = useState("");
   const [ideas, setIdeas] = useState<Record<string, Venue[]>>({});
   const key = `${category}|${city ?? ALL_CITIES}`;
@@ -168,7 +178,10 @@ function CityIdeas({ onPick }: { onPick: (v: Venue) => void }) {
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 md:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="font-display text-[26px] font-extrabold text-ink md:text-[32px]">Des idées de sortie</h2>
+        <div>
+          <h2 className="font-display text-[26px] font-extrabold text-ink md:text-[32px]">Des idées de sortie</h2>
+          {nearby && city === nearby && <p className="mt-1 text-[14px] text-slate-500">Autour de toi, à {nearby}</p>}
+        </div>
         <Link
           href={city ? `/evenements#${cityAnchor(city)}` : "/evenements"}
           className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[14px] font-bold text-ink ring-1 ring-inset ring-line hover:bg-mist"
@@ -332,6 +345,7 @@ export function HomeView(props: HomeViewProps) {
               }}
               onClear={onClearVenue}
               loading={venueSearching}
+              emptyText="Aucun résultat. Essaie le nom de la salle, une ville ou une adresse."
             />
             <button
               type="button"
@@ -378,7 +392,14 @@ export function HomeView(props: HomeViewProps) {
         </div>
       </section>
 
-      <CityIdeas onPick={(v) => onPickVenue(v, "home_ideas")} />
+      <CityIdeas
+        near={departure?.coords ?? null}
+        onPick={(v) => {
+          onPickVenue(v, "home_ideas");
+          const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          document.getElementById("search-card")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+        }}
+      />
 
     </div>
   );
