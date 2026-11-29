@@ -34,6 +34,14 @@ export function IconUser({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+export function IconHome({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-9.5Z" />
+    </svg>
+  );
+}
+
 export function IconPin({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size, className)}>

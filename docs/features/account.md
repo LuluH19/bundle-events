@@ -33,6 +33,13 @@ Un voyage apparaît dans le compte s'il a été créé en étant connecté (`POS
 
 > L'e-mail de la modale de partage n'est pas vérifié : un tiers peut faire apparaître un voyage dans le compte d'une autre adresse. Aucune donnée de la victime n'est exposée.
 
+## Adresse de domicile (#56)
+
+- Menu du compte → **« Mon adresse de domicile »** (sous « Mes voyages », avec l'adresse enregistrée ou « Pas encore renseignée ») ouvre `HomeAddressModal` : recherche d'adresse (`searchLocation`, dès 3 caractères), choix dans la liste, **« Enregistrer cette adresse »**, et **« Supprimer mon adresse »** si une adresse existe.
+- `PUT /api/me/home` (`{ label, address, coords }`, 1 Ko max, validé par `parseHomeAddress`, `utils/home-address.ts`) et `DELETE /api/me/home` : origine vérifiée, session requise, 10 modifications / 10 min par compte (`authConfig.homeUpdatesPerUser`). L'adresse est rangée dans les métadonnées du compte (`user_metadata.home`) par `auth.admin.updateUserById` avec la clé service-role : **pas de nouvelle table ni de migration**.
+- `getCurrentUser()` renvoie aussi `home`, et `GET /api/auth/session` l'expose à son propriétaire : `{ user: { email, home } }`. Après un enregistrement, `setSessionHome` met à jour la session en mémoire sans recharger la page.
+- Accueil : si l'utilisateur n'a pas encore touché au champ départ, l'adresse remplit le départ dès que la session est chargée, y compris à la place d'une position remplie automatiquement par la géolocalisation. Une option **« Domicile »** apparaît aussi sous « Utiliser ma position » dans les suggestions du départ.
+
 ## Liste « Mes voyages »
 
 `components/MyBundles.tsx` (hook `useMyBundles`), rendue dans `HomeView` après le hero, seulement si connecté (ancre `#mes-voyages`). Chaque carte mène à `/{uuid}/reserver`.
