@@ -1,9 +1,36 @@
-import type { BundleSummary } from "@/src/types";
+import type { BundleSummary, HomeAddress } from "@/src/types";
 import type { AccountBundleStatus } from "@/src/utils/account-bundle";
 
 export interface SessionInfo {
   available: boolean;
-  user: { email: string | null } | null;
+  user: { email: string | null; home?: HomeAddress | null } | null;
+}
+
+const HOME_ERRORS: Record<string, string> = {
+  invalid_home: "Cette adresse n'est pas valide. Choisis-la dans la liste.",
+  too_many: "Trop de modifications. Réessaie dans quelques minutes.",
+  unauthorized: "Ta session a expiré. Reconnecte-toi.",
+};
+
+async function writeHome(method: "PUT" | "DELETE", home?: HomeAddress): Promise<HomeAddress | null> {
+  const res = await fetch("/api/me/home", {
+    method,
+    headers: { "Content-Type": "application/json" },
+    ...(home ? { body: JSON.stringify(home) } : {}),
+  });
+  if (!res.ok) {
+    const code = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "";
+    throw new Error(HOME_ERRORS[code] ?? "On n'a pas pu enregistrer ton adresse. Réessaie dans un instant.");
+  }
+  return ((await res.json()) as { home: HomeAddress | null }).home;
+}
+
+export function saveHomeAddress(home: HomeAddress): Promise<HomeAddress | null> {
+  return writeHome("PUT", home);
+}
+
+export function deleteHomeAddress(): Promise<HomeAddress | null> {
+  return writeHome("DELETE");
 }
 
 const LOGIN_ERRORS: Record<string, string> = {

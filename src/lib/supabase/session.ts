@@ -5,10 +5,13 @@ import { createServerClient, type CookieOptionsWithName } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { authConfig } from "@/src/config";
 import { supabaseConfig } from "@/src/config/supabase";
+import type { HomeAddress } from "@/src/types";
+import { parseHomeAddress } from "@/src/utils/home-address";
 
 export interface CurrentUser {
   id: string;
   email: string | null;
+  home: HomeAddress | null;
 }
 
 export const sessionCookieOptions: CookieOptionsWithName = {
@@ -52,5 +55,5 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
-  return { id: data.user.id, email: data.user.email?.toLowerCase() ?? null };
+  return { id: data.user.id, email: data.user.email?.toLowerCase() ?? null, home: parseHomeAddress(data.user.user_metadata?.home) };
 }

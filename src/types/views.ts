@@ -1,4 +1,4 @@
-import type { FlightInfo, HotelMapItem, LatLng, Location, RouteOption, TrainJourney, Venue } from "./index";
+import type { FlightInfo, HomeAddress, HotelMapItem, LatLng, Location, RouteOption, TrainJourney, Venue } from "./index";
 import type { BookedState, BookingKey, TripPreference, TripTotal } from "./trip";
 import type { Step } from "./step";
 
@@ -71,6 +71,8 @@ export interface HomeViewProps {
   onPickDeparture: (r: DepartureSuggestion) => void;
   onClearDeparture: () => void;
   onUseMyPosition: () => void;
+  homeAddress: HomeAddress | null;
+  onUseHome: () => void;
   locating: boolean;
   geoError: string;
   venueSearch: string;

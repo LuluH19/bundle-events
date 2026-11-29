@@ -32,7 +32,9 @@ export default function PrivacyPage() {
         items={[
           <>
             <strong>Ton compte</strong> (facultatif) : ton adresse e-mail et tes dates de connexion, pour te connecter par lien e-mail et
-            retrouver tes voyages sur tous tes appareils. Base : l&apos;exécution du service que tu demandes.
+            retrouver tes voyages sur tous tes appareils, et ton adresse de domicile si tu l&apos;enregistres, pour remplir ton point de
+            départ. Tu peux la modifier ou la supprimer à tout moment depuis le menu de ton compte. Base : l&apos;exécution du service que tu
+            demandes.
           </>,
           <>
             <strong>Tes voyages</strong> : le lieu de départ, l&apos;événement, les dates, le trajet et l&apos;hôtel choisis, et l&apos;e-mail

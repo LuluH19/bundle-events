@@ -2,7 +2,7 @@
 
 PostHog est initialisé côté navigateur dans `src/instrumentation-client.ts`, **seulement si le visiteur a accepté la mesure d'audience** dans le bandeau cookies (voir [privacy-and-cookies.md](./privacy-and-cookies.md)) (voir [Vue d'ensemble](../architecture/overview.md#mesure-daudience)). Cette page liste les événements métier envoyés par l'application et décrit les dashboards qui les exploitent.
 
-Sans `POSTHOG_PROJECT_TOKEN` ou `POSTHOG_HOST`, ou sans accord du visiteur, PostHog n'est pas initialisé et les appels `posthog.capture` sont ignorés. `login_link_requested` (`LoginModal.tsx`) est envoyé quand un lien de connexion est demandé, `bundle_saved_to_account` (`trip/SaveToAccount.tsx`) quand un voyage est ajouté au compte depuis Réserver.
+Sans `POSTHOG_PROJECT_TOKEN` ou `POSTHOG_HOST`, ou sans accord du visiteur, PostHog n'est pas initialisé et les appels `posthog.capture` sont ignorés. `login_link_requested` (`LoginModal.tsx`) est envoyé quand un lien de connexion est demandé, `bundle_saved_to_account` (`trip/SaveToAccount.tsx`) quand un voyage est ajouté au compte depuis Réserver, `home_address_saved` et `home_address_deleted` (`HomeAddressModal.tsx`) quand l'adresse de domicile est enregistrée ou supprimée (sans l'adresse).
 
 ## Identification des utilisateurs
 
@@ -16,7 +16,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 
 | Événement | Fichier | Propriétés |
 |---|---|---|
-| `departure_selected` | `BundleBuilder.tsx` | `source` (`search`) |
+| `departure_selected` | `BundleBuilder.tsx` | `source` (`search`, `geolocation`, `geolocation_auto`, `home_address` : option « Domicile », `home_address_auto` : départ rempli avec l'adresse du compte) |
 | `venue_selected` | `BundleBuilder.tsx` | `source` (`search` : champ de recherche, `home_ideas` : carte « Des idées de sortie », `events_page` : carte de la page `/evenements`), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `address` : adresse choisie dans le champ événement, `opendata`), `city`, `has_date` |
 | `event_ideas_filtered` | `views/HomeView.tsx` | `city` (ville choisie, ou `Toutes`), `category` (id de la catégorie, ou `Tout`) |
 | `dates_selected` | `BundleBuilder.tsx` | `round_trip`, `same_day`, `nights` (nuits entre l'aller et le retour, 0 en aller simple ou dans la journée), `has_arrive_by`, `has_leave_after`. Envoyé seulement si les dates changent. |

@@ -8,6 +8,7 @@ export const authConfig = {
   loginPerIp: { max: 5, windowMs: 10 * MIN },
   loginPerEmail: { max: 3, windowMs: 60 * MIN },
   dailyLoginLimit: 1000,
+  homeUpdatesPerUser: { max: 10, windowMs: 10 * MIN },
   linkValidityLabel: "1 heure",
   confirmPath: "/connexion/confirmer",
 } as const;

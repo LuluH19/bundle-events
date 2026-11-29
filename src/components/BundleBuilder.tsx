@@ -28,6 +28,8 @@ import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
 import { venueProvider } from "@/src/utils/analytics";
 import { reverseGeocode, searchLocation } from "@/src/services/geocoding";
 import { getCurrentCoords, isGeolocationGranted } from "@/src/utils/geolocation";
+import { useSession } from "@/src/hooks/useCurrentUser";
+import type { HomeAddress } from "@/src/types";
 import { cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents } from "@/src/services/events";
 import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
 import { computeOptions, fetchFlightInfo, fetchTrainInfo } from "@/src/services/travel";
@@ -67,6 +69,9 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState("");
   const departureTouchedRef = useRef(false);
+  const departureFromGeoRef = useRef(false);
+  const session = useSession();
+  const homeAddress = session?.user?.home ?? null;
   const [venue, setVenue] = useState<Location | null>(snap?.venue ?? null);
   const [checkin, setCheckin] = useState(snap?.checkin ?? "");
   const [checkout, setCheckout] = useState(snap?.checkout ?? "");
@@ -472,6 +477,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
       const coords = await getCurrentCoords();
       const label = await reverseGeocode(coords);
       if (source === "auto" && departureTouchedRef.current) return;
+      departureFromGeoRef.current = source === "auto";
       posthog.capture("departure_selected", { source: source === "auto" ? "geolocation_auto" : "geolocation" });
       setDeparture({ id: `dep-${Date.now()}`, name: label.split(",")[0], coords, type: "departure", address: label });
       setDepSearch(label);
@@ -499,15 +505,33 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     });
   }, [step, departure]);
 
-  const handlePickDeparture = (r: DepartureSuggestion) => {
+  const handlePickDeparture = (r: DepartureSuggestion, source: "search" | "home_address" | "home_address_auto" = "search") => {
     departureTouchedRef.current = true;
-    posthog.capture("departure_selected", { source: "search" });
+    departureFromGeoRef.current = false;
+    posthog.capture("departure_selected", { source });
     setDeparture({ id: `dep-${Date.now()}`, name: r.displayName.split(",")[0], coords: r.coords, type: "departure", address: r.address });
     setDepSearch(r.displayName);
     setDepResults([]);
     resetRoutes();
     if (venue) setOptionsLoading(true);
   };
+
+  const homeSuggestion = (home: HomeAddress): DepartureSuggestion => ({ displayName: home.label, address: home.address, coords: home.coords });
+
+  const handleUseHome = () => {
+    if (homeAddress) handlePickDeparture(homeSuggestion(homeAddress), "home_address");
+  };
+
+  const pickHomeRef = useRef(handlePickDeparture);
+  useEffect(() => {
+    pickHomeRef.current = handlePickDeparture;
+  });
+
+  useEffect(() => {
+    if (step !== "home" || !homeAddress || departureTouchedRef.current) return;
+    if (departure && !departureFromGeoRef.current) return;
+    pickHomeRef.current(homeSuggestion(homeAddress), "home_address_auto");
+  }, [step, homeAddress, departure]);
 
   const handleClearDeparture = () => {
     departureTouchedRef.current = true;
@@ -849,6 +873,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
             onPickDeparture={handlePickDeparture}
             onClearDeparture={handleClearDeparture}
             onUseMyPosition={() => void handleUseMyPosition("button")}
+            homeAddress={homeAddress}
+            onUseHome={handleUseHome}
             locating={locating}
             geoError={geoError}
             venueSearch={venueSearch}

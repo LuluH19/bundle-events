@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useSession } from "@/src/hooks/useCurrentUser";
 import { LoginModal } from "@/src/components/LoginModal";
+import { HomeAddressModal } from "@/src/components/HomeAddressModal";
 import { IconUser } from "@/src/components/ui";
 
 const noopSubscribe = () => () => {};
@@ -14,6 +15,7 @@ export function AccountMenu() {
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [homeOpen, setHomeOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,6 +84,18 @@ export function AccountMenu() {
           >
             Mes voyages
           </Link>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              setHomeOpen(true);
+            }}
+            className="block w-full rounded-xl px-3 py-2 text-left text-[14px] font-semibold text-ink hover:bg-mist"
+          >
+            Mon adresse de domicile
+            <span className="block truncate text-[12px] font-normal text-slate-500">{user.home ? user.home.label : "Pas encore renseignée"}</span>
+          </button>
           <form action="/api/auth/logout" method="post">
             <button type="submit" role="menuitem" className="block w-full rounded-xl px-3 py-2 text-left text-[14px] font-semibold text-ink hover:bg-mist">
               Me déconnecter
@@ -89,6 +103,7 @@ export function AccountMenu() {
           </form>
         </div>
       )}
+      {mounted && createPortal(<HomeAddressModal open={homeOpen} current={user.home ?? null} onClose={() => setHomeOpen(false)} />, document.body)}
     </div>
   );
 }

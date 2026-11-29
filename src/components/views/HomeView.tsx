@@ -128,6 +128,7 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
 }
 
 const MY_POSITION = "my-position";
+const HOME = "home";
 
 const CITIES = EVENT_CITIES;
 const ALL_CITIES = "Toutes";
@@ -260,6 +261,8 @@ export function HomeView(props: HomeViewProps) {
     onPickDeparture,
     onClearDeparture,
     onUseMyPosition,
+    homeAddress,
+    onUseHome,
     locating,
     geoError,
     venueSearch,
@@ -311,11 +314,16 @@ export function HomeView(props: HomeViewProps) {
                   title: locating ? "Localisation en cours…" : "Utiliser ma position",
                   subtitle: "Position actuelle de ton appareil",
                 },
+                ...(homeAddress ? [{ key: HOME, title: "Domicile", subtitle: `${homeAddress.label}, ${homeAddress.address}` }] : []),
                 ...depResults.map((r, i) => ({ key: String(i), title: r.displayName.split(",")[0], subtitle: r.address || r.displayName })),
               ]}
               onPick={(k) => {
                 if (k === MY_POSITION) {
                   if (!locating) onUseMyPosition();
+                  return;
+                }
+                if (k === HOME) {
+                  onUseHome();
                   return;
                 }
                 const r = depResults[Number(k)];
