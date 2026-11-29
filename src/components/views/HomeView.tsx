@@ -11,6 +11,7 @@ import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
 import { nearestCity } from "@/src/utils/places";
 import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 import { MyBundles } from "@/src/components/MyBundles";
+import { Dropdown } from "@/src/components/Dropdown";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 
 interface Suggestion {
@@ -134,21 +135,6 @@ const CITIES = EVENT_CITIES;
 const ALL_CITIES = "Toutes";
 const ALL_CATEGORIES = { id: "", label: "Tout" };
 
-function Chip({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold ring-1 ring-inset ${
-        active ? "bg-nuit text-white ring-nuit" : "bg-white text-ink ring-line hover:bg-mist"
-      }`}
-    >
-      {label}
-    </button>
-  );
-}
-
 function CityIdeas({ onPick, near }: { onPick: (v: Venue) => void; near: LatLng | null }) {
   const [chosenCity, setCity] = useState<string | null | undefined>(undefined);
   const nearby = near ? nearestCity(near, CITIES) : null;
@@ -187,33 +173,26 @@ function CityIdeas({ onPick, near }: { onPick: (v: Venue) => void; near: LatLng 
           Voir tous les événements <IconArrow size={14} />
         </Link>
       </div>
-      <div role="group" aria-label="Type d'événement" className="no-scrollbar mt-4 flex gap-2 overflow-x-auto">
-        {[ALL_CATEGORIES, ...EVENT_CATEGORIES].map((c) => (
-          <Chip
-            key={c.id || "all"}
-            active={c.id === category}
-            label={c.label}
-            onClick={() => {
-              const next = c.id === category ? "" : c.id;
-              posthog.capture("event_ideas_filtered", { city: city ?? ALL_CITIES, category: next || ALL_CATEGORIES.label });
-              setCategory(next);
-            }}
-          />
-        ))}
-      </div>
-      <div role="group" aria-label="Ville" className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
-        {[ALL_CITIES, ...CITIES].map((c) => (
-          <Chip
-            key={c}
-            active={c === (city ?? ALL_CITIES)}
-            label={c}
-            onClick={() => {
-              const next = c === ALL_CITIES || c === city ? null : c;
-              posthog.capture("event_ideas_filtered", { city: next ?? ALL_CITIES, category: category || ALL_CATEGORIES.label });
-              setCity(next);
-            }}
-          />
-        ))}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Dropdown
+          label="Type"
+          value={category}
+          options={[ALL_CATEGORIES, ...EVENT_CATEGORIES].map((c) => ({ value: c.id, label: c.label }))}
+          onChange={(next) => {
+            posthog.capture("event_ideas_filtered", { city: city ?? ALL_CITIES, category: next || ALL_CATEGORIES.label });
+            setCategory(next);
+          }}
+        />
+        <Dropdown
+          label="Ville"
+          value={city ?? ALL_CITIES}
+          options={[ALL_CITIES, ...CITIES].map((c) => ({ value: c, label: c }))}
+          onChange={(value) => {
+            const next = value === ALL_CITIES ? null : value;
+            posthog.capture("event_ideas_filtered", { city: next ?? ALL_CITIES, category: category || ALL_CATEGORIES.label });
+            setCity(next);
+          }}
+        />
       </div>
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {loading && [0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-mist" />)}
