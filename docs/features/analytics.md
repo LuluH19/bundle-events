@@ -1,12 +1,12 @@
 # Analytics (PostHog)
 
-PostHog est initialisé côté navigateur dans `src/instrumentation-client.ts` (voir [Vue d'ensemble](../architecture/overview.md#mesure-daudience)). Cette page liste les événements métier envoyés par l'application et décrit les dashboards qui les exploitent.
+PostHog est initialisé côté navigateur dans `src/instrumentation-client.ts`, **seulement si le visiteur a accepté la mesure d'audience** dans le bandeau cookies (voir [privacy-and-cookies.md](./privacy-and-cookies.md)) (voir [Vue d'ensemble](../architecture/overview.md#mesure-daudience)). Cette page liste les événements métier envoyés par l'application et décrit les dashboards qui les exploitent.
 
-Sans `POSTHOG_PROJECT_TOKEN` ou `POSTHOG_HOST`, PostHog n'est pas initialisé et les appels `posthog.capture` sont ignorés.
+Sans `POSTHOG_PROJECT_TOKEN` ou `POSTHOG_HOST`, ou sans accord du visiteur, PostHog n'est pas initialisé et les appels `posthog.capture` sont ignorés. `login_link_requested` (`LoginModal.tsx`) est envoyé quand un lien de connexion est demandé.
 
 ## Identification des utilisateurs
 
-Aucun appel `posthog.identify` pour l'instant : l'application n'a pas encore de compte utilisateur. Tous les visiteurs restent anonymes.
+Aucun appel `posthog.identify`, même pour un compte connecté : tous les visiteurs restent anonymes.
 
 ## Événements
 

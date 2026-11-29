@@ -12,6 +12,17 @@ Route Handlers Next.js sous `src/app/api/**` (exportent `GET`/`POST`/`PATCH`).
 - **`api/bundles/[uuid]/save/route.ts`** — `POST`. Body `{ email }` (chaîne ≤ 254 caractères, validée par regex). Enregistre l'email, appelle `sendBundleLinkEmail`, retourne `{ ok, link, sent }`. 404 si l'uuid est mal formé ou inconnu.
 - Les trois routes renvoient `{ error: "Database error" }` (500) sur erreur Supabase ; le détail part dans les logs serveur, pas au client.
 
+## Compte
+
+- **`api/me/bundles/route.ts`** — `GET`. 401 si non connecté. Sinon renvoie `{ bundles: BundleSummary[] }` (`uuid,data,created_at,updated_at`) : bundles dont `user_id` = utilisateur **ou** `email` = email du compte, triés par `updated_at` desc (max 100).
+- **`api/auth/login/route.ts`** — `POST`. Body `{ email }` (1 Ko max). Limites par IP, par adresse et par jour (429 `too_many`). Génère un lien de connexion côté serveur et l'envoie par e-mail (Brevo) → `{ ok: true }`. Erreurs neutres : `invalid_email` (400), `failed` / `email_failed` (502), `unavailable` (503). Voir [../features/account.md](../features/account.md).
+- **`api/auth/confirm/route.ts`** — `POST` (formulaire de `/connexion/confirmer`, champ `jeton`). Origine vérifiée (403 sinon). Ouvre la session (cookie `be-session`) et redirige (303) vers `/#mes-voyages`, ou vers `/connexion/confirmer?erreur=lien`.
+- **`api/auth/session/route.ts`** — `GET`. `{ available, user: { email } | null }`, `no-store`.
+- **`api/auth/logout/route.ts`** — `POST` (formulaire du menu compte). Origine vérifiée (403 sinon). Ferme la session puis redirige (303) vers `/`.
+- **`api/me/bundles/route.ts`** — `GET`. 401 sans session. Voyages du compte (par `user_id` puis par e-mail, fusionnés, 100 max) → `{ bundles }`. `{ error: "Database error" }` (500) en cas d'erreur.
+
+Détails : [../features/account.md](../features/account.md).
+
 ## Recherche
 
 Toutes ces routes, sauf les cars, passent par le [cache partagé](../architecture/api-cache.md) (en-tête `X-Cache`).
