@@ -8,7 +8,7 @@ import { isLoginToken } from "@/src/utils/auth";
 export const metadata: Metadata = {
   title: "Connexion — Bundle Events",
   robots: { index: false, follow: false },
-  referrer: "no-referrer",
+  referrer: "same-origin",
 };
 
 type Props = { searchParams: Promise<{ jeton?: string; erreur?: string }> };
