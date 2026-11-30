@@ -22,7 +22,7 @@ const stub = (results: unknown[]) => {
   return fetchMock;
 };
 
-const search = (adapter = new OpenDataEventAdapter()) => adapter.searchEvents({ query: "Bordeaux", city: "Bordeaux" });
+const search = (adapter = new OpenDataEventAdapter()) => adapter.searchEvents({ query: "Bordeaux", city: "Bordeaux", limit: 10 });
 
 describe("OpenAgenda et Open Data IDF : détails de l'événement", () => {
   it("demande la description, l'image, le statut et le mode de participation", async () => {

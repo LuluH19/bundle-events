@@ -1,6 +1,8 @@
-import { EventProvider, EventSearchCriteria, Venue } from "@/src/types";
+import { EventAttendance, EventDetails, EventProvider, EventSearchCriteria, EventStatus, Venue } from "@/src/types";
 import { eventsConfig } from "@/src/config";
 import { parisIsoDate } from "@/src/utils/date";
+import { compactEventDetails, EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
+import { cleanText, httpsUrl } from "@/src/utils/format";
 
 interface OpenDataEventRecord {
   uid: string;
@@ -12,6 +14,51 @@ interface OpenDataEventRecord {
   location_coordinates?: { lat: number; lon: number } | null;
   firstdate_begin?: string | null;
   lastdate_end?: string | null;
+  description_fr?: string | null;
+  image?: string | null;
+  /** JSON text such as `{"id": 6, "label": {"fr": "Annulé"}}` (an object is accepted too). */
+  status?: unknown;
+  /** JSON text such as `{"id": 1, "label": {"fr": "Sur place"}}` (an object is accepted too). */
+  attendancemode?: unknown;
+}
+
+/** OpenAgenda status ids; 5 ("complet") is still a scheduled event. */
+const OPENAGENDA_STATUS: Record<number, EventStatus> = {
+  1: "scheduled",
+  2: "rescheduled",
+  3: "movedOnline",
+  4: "postponed",
+  5: "scheduled",
+  6: "cancelled",
+};
+
+const OPENAGENDA_ATTENDANCE: Record<number, EventAttendance> = { 1: "offline", 2: "online", 3: "mixed" };
+
+/** The `id` of an OpenAgenda `{ id, label }` field, sent as JSON text; undefined when unreadable. */
+function openAgendaId(value: unknown): number | undefined {
+  let parsed = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!parsed || typeof parsed !== "object") return undefined;
+  const id = Number((parsed as { id?: unknown }).id);
+  return Number.isInteger(id) ? id : undefined;
+}
+
+function mapOpenDataDetails(r: OpenDataEventRecord): EventDetails | undefined {
+  const status = openAgendaId(r.status);
+  const attendance = openAgendaId(r.attendancemode);
+  return compactEventDetails({
+    venueName: r.location_name?.trim(),
+    description: cleanText(r.description_fr, EVENT_DESCRIPTION_MAX_LENGTH),
+    image: httpsUrl(r.image),
+    status: status === undefined ? undefined : OPENAGENDA_STATUS[status],
+    attendance: attendance === undefined ? undefined : OPENAGENDA_ATTENDANCE[attendance],
+  });
 }
 
 const DAY_MS = 86400000;
@@ -55,7 +102,7 @@ export class OpenDataEventAdapter implements EventProvider {
       order_by: "firstdate_begin",
       limit: String(limit * 2),
       select:
-        "uid,title_fr,daterange_fr,location_name,location_address,location_city,location_coordinates,firstdate_begin,lastdate_end",
+        "uid,title_fr,daterange_fr,location_name,location_address,location_city,location_coordinates,firstdate_begin,lastdate_end,description_fr,image,status,attendancemode",
     });
 
     const res = await fetch(`${this.source.baseUrl}?${params}`, {
@@ -68,6 +115,7 @@ export class OpenDataEventAdapter implements EventProvider {
     return records.flatMap((r) => {
       const c = r.location_coordinates;
       if (!c || !r.title_fr) return [];
+      const details = mapOpenDataDetails(r);
       return [
         {
           id: `${this.idPrefix}${r.uid}`,
@@ -78,6 +126,7 @@ export class OpenDataEventAdapter implements EventProvider {
           dateLabel: r.daterange_fr ?? undefined,
           startDate: parisIsoDate(r.firstdate_begin),
           endDate: parisIsoDate(r.lastdate_end),
+          ...(details ? { details } : {}),
         },
       ];
     });

@@ -1,5 +1,7 @@
-import { EventProvider, EventSearchCriteria, Venue } from "@/src/types";
+import { EventDetails, EventProvider, EventSearchCriteria, EventStatus, Venue } from "@/src/types";
 import { eventsConfig } from "@/src/config";
+import { compactEventDetails, EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
+import { cleanText, httpsUrl } from "@/src/utils/format";
 
 interface TicketmasterVenue {
   name?: string;
@@ -9,11 +11,61 @@ interface TicketmasterVenue {
   location?: { latitude?: string; longitude?: string };
 }
 
+interface TicketmasterImage {
+  ratio?: string;
+  url?: string;
+  width?: number;
+  height?: number;
+}
+
 interface TicketmasterEvent {
   id: string;
   name: string;
-  dates?: { start?: { localDate?: string; localTime?: string } };
-  _embedded?: { venues?: TicketmasterVenue[] };
+  url?: string;
+  info?: string;
+  images?: TicketmasterImage[];
+  dates?: { start?: { localDate?: string; localTime?: string }; status?: { code?: string } };
+  promoter?: { name?: string };
+  priceRanges?: { type?: string; currency?: string; min?: number; max?: number }[];
+  _embedded?: { venues?: TicketmasterVenue[]; attractions?: { name?: string }[] };
+}
+
+const TICKETMASTER_STATUS: Record<string, EventStatus> = {
+  onsale: "scheduled",
+  offsale: "scheduled",
+  cancelled: "cancelled",
+  canceled: "cancelled",
+  postponed: "postponed",
+  rescheduled: "rescheduled",
+};
+
+/** Widest https image, 16:9 first (the ratio Google prefers for events). */
+function pickImage(images: TicketmasterImage[] = []): string | undefined {
+  const secure = images.filter((i) => httpsUrl(i.url));
+  const widest = (list: TicketmasterImage[]) =>
+    list.reduce<TicketmasterImage | undefined>((best, i) => ((i.width ?? 0) > (best?.width ?? -1) ? i : best), undefined);
+  return httpsUrl((widest(secure.filter((i) => i.ratio === "16_9")) ?? widest(secure))?.url);
+}
+
+/** Lowest valid starting price; Ticketmaster may send a range without `min` or currency. */
+function pickPrice(ranges: TicketmasterEvent["priceRanges"] = []): EventDetails["price"] {
+  const valid = ranges.flatMap(({ min, currency }) =>
+    typeof min === "number" && Number.isFinite(min) && currency?.trim() ? [{ min, currency: currency.trim() }] : []
+  );
+  return valid.sort((a, b) => a.min - b.min)[0];
+}
+
+function mapTicketmasterDetails(e: TicketmasterEvent, venue: TicketmasterVenue): EventDetails | undefined {
+  return compactEventDetails({
+    venueName: venue.name?.trim(),
+    description: cleanText(e.info, EVENT_DESCRIPTION_MAX_LENGTH),
+    image: pickImage(e.images),
+    url: httpsUrl(e.url),
+    status: TICKETMASTER_STATUS[e.dates?.status?.code?.toLowerCase() ?? ""],
+    performers: (e._embedded?.attractions ?? []).map((a) => a.name?.trim() ?? "").filter(Boolean),
+    organizer: e.promoter?.name?.trim(),
+    price: pickPrice(e.priceRanges),
+  });
 }
 
 export function formatTicketmasterDate(localDate?: string, localTime?: string): string | undefined {
@@ -33,6 +85,7 @@ export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
     const lat = Number(v?.location?.latitude);
     const lng = Number(v?.location?.longitude);
     if (!v || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return [];
+    const details = mapTicketmasterDetails(e, v);
     return [
       {
         id: `tm-${e.id}`,
@@ -43,6 +96,7 @@ export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
         dateLabel: formatTicketmasterDate(e.dates?.start?.localDate, e.dates?.start?.localTime),
         startDate: e.dates?.start?.localDate,
         endDate: e.dates?.start?.localDate,
+        ...(details ? { details } : {}),
       },
     ];
   });
