@@ -83,6 +83,16 @@ describe("Ticketmaster", () => {
     });
   });
 
+  it("prend la description de Ticketmaster France, et info en secours", () => {
+    const base = { name: "Exposition", dates: { start: { localDate: "2026-12-02" } }, _embedded: { venues: [venue] } };
+    const [both, infoOnly] = mapTicketmasterEvents([
+      { ...base, id: "6", description: "  Une exposition\n immersive.  ", info: "Ouverture à 10h." },
+      { ...base, id: "7", description: "   ", info: "Ouverture à 10h." },
+    ]);
+    expect(both.details?.description).toBe("Une exposition immersive.");
+    expect(infoOnly.details?.description).toBe("Ouverture à 10h.");
+  });
+
   it("traduit le statut de vente Ticketmaster", () => {
     const codes = ["onsale", "offsale", "cancelled", "canceled", "postponed", "rescheduled", "inconnu"];
     const statuses = mapTicketmasterEvents(

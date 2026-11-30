@@ -22,6 +22,8 @@ interface TicketmasterEvent {
   id: string;
   name: string;
   url?: string;
+  /** Ticketmaster France puts its event text here; `info` stays empty. */
+  description?: string;
   info?: string;
   images?: TicketmasterImage[];
   dates?: { start?: { localDate?: string; localTime?: string }; status?: { code?: string } };
@@ -72,7 +74,7 @@ function pickPrice(ranges: unknown): EventDetails["price"] {
 function mapTicketmasterDetails(e: TicketmasterEvent, venue: TicketmasterVenue): EventDetails | undefined {
   return compactEventDetails({
     venueName: text(venue.name),
-    description: cleanText(e.info, EVENT_DESCRIPTION_MAX_LENGTH),
+    description: cleanText(e.description, EVENT_DESCRIPTION_MAX_LENGTH) || cleanText(e.info, EVENT_DESCRIPTION_MAX_LENGTH),
     image: pickImage(e.images),
     url: httpsUrl(e.url),
     status: ticketmasterStatus(e.dates?.status?.code),
