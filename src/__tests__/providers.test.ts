@@ -110,6 +110,31 @@ describe("Ticketmaster", () => {
     ]);
     expect(v.details).toEqual({ venueName: "Le Dôme Marseille" });
   });
+
+  it("ne perd pas toute la réponse quand un détail est null ou mal typé", () => {
+    const broken = {
+      id: "4",
+      name: "Match",
+      url: null,
+      info: 42,
+      images: null,
+      priceRanges: [null, { currency: "EUR", min: "45" }],
+      promoter: null,
+      dates: { start: { localDate: "2026-12-02" }, status: { code: "constructor" } },
+      _embedded: { venues: [venue], attractions: [null, { name: 7 }, { name: "Orelsan" }] },
+    };
+    const venues = mapTicketmasterEvents([broken as unknown as Parameters<typeof mapTicketmasterEvents>[0][number]]);
+    expect(venues).toHaveLength(1);
+    expect(venues[0].details).toEqual({ venueName: "Le Dôme Marseille", performers: ["Orelsan"] });
+  });
+
+  it("garde au plus 10 artistes", () => {
+    const attractions = Array.from({ length: 15 }, (_, i) => ({ name: `Artiste ${i + 1}` }));
+    const [v] = mapTicketmasterEvents([
+      { id: "5", name: "Festival", dates: { start: { localDate: "2026-12-02" } }, _embedded: { venues: [venue], attractions } },
+    ]);
+    expect(v.details?.performers).toHaveLength(10);
+  });
 });
 
 describe("API Adresse (Géoplateforme)", () => {

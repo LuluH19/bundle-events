@@ -183,20 +183,22 @@ describe("JSON-LD des événements", () => {
     expect(item.description).toBe("Orelsan : Mercredi 2 décembre, 19h30, Le Dôme Marseille.");
   });
 
-  it("traduit le statut et le mode de participation en valeurs schema.org", () => {
-    const statuses = (["cancelled", "postponed", "rescheduled", "movedOnline"] as const).map(
+  it("traduit le statut en valeur schema.org", () => {
+    const statuses = (["scheduled", "cancelled", "postponed", "rescheduled"] as const).map(
       (status) => items([{ ...event, details: { status } }])[0].eventStatus
     );
-    expect(statuses).toEqual([`${S}EventCancelled`, `${S}EventPostponed`, `${S}EventRescheduled`, `${S}EventMovedOnline`]);
+    expect(statuses).toEqual([`${S}EventScheduled`, `${S}EventCancelled`, `${S}EventPostponed`, `${S}EventRescheduled`]);
+  });
 
-    const modes = (["offline", "online", "mixed"] as const).map(
-      (attendance) => items([{ ...event, details: { attendance } }])[0].eventAttendanceMode
-    );
-    expect(modes).toEqual([
-      `${S}OfflineEventAttendanceMode`,
-      `${S}OnlineEventAttendanceMode`,
-      `${S}MixedEventAttendanceMode`,
-    ]);
+  it("ne déclare pas un événement en ligne, faute de lien vers le lieu virtuel", () => {
+    expect(buildEventsJsonLd([{ ...event, details: { attendance: "online" } }])).toBeNull();
+    expect(buildEventsJsonLd([{ ...event, details: { status: "movedOnline" } }])).toBeNull();
+  });
+
+  it("déclare un événement mixte pour sa partie sur place", () => {
+    const [item] = items([{ ...event, details: { attendance: "mixed" } }]);
+    expect(item.eventAttendanceMode).toBe(`${S}OfflineEventAttendanceMode`);
+    expect(item.location).toEqual({ "@type": "Place", address: event.address });
   });
 
   it("nettoie la description du fournisseur et la limite à 300 caractères", () => {
@@ -226,19 +228,30 @@ describe("JSON-LD des événements", () => {
     const names = [
       "AQUARIUM DE PARIS - AQUARIUM DE PARIS - BASSE SAISON",
       "Musée - haute saison",
+      "Zoo – basse-saison",
       "GREVIN - BILLET DATE 2026",
+      "GRÉVIN - BILLET DATÉ",
+      "Grévin - billet non daté",
       "COLL. PERMANENTES & EXPO. TEMPORAIRES",
       "Collections permanentes",
       "OM STADIUM TOUR - VISITE GUIDEE - OM STADIUM TOUR",
       "ANDY WARHOL - ENTRÉE SIMPLE",
       "EXPOSITION ROBERT DOISNEAU",
       "Visite guidée : Les coulisses de l'Aquarium tropical",
+      "MUSE - STADIUM TOUR 2026",
+      "Def Leppard & Mötley Crüe - The Stadium Tour",
+      "HELLFEST - BILLET DATÉ VENDREDI",
+      "Haute saison",
       "Orelsan",
     ];
     expect(items(names.map((name) => ({ ...event, name }))).map((i) => i.name)).toEqual([
       "ANDY WARHOL - ENTRÉE SIMPLE",
       "EXPOSITION ROBERT DOISNEAU",
       "Visite guidée : Les coulisses de l'Aquarium tropical",
+      "MUSE - STADIUM TOUR 2026",
+      "Def Leppard & Mötley Crüe - The Stadium Tour",
+      "HELLFEST - BILLET DATÉ VENDREDI",
+      "Haute saison",
       "Orelsan",
     ]);
   });
@@ -254,7 +267,9 @@ describe("JSON-LD des événements", () => {
   });
 
   it("garde le JSON-LD sûr même si une description contient une balise", () => {
-    const json = serializeJsonLd(buildEventsJsonLd([{ ...event, details: { description: "</script><script>alert(1)</script>" } }]));
-    expect(json).not.toContain("<");
+    // Encoded tags survive the text cleaning as real "<", so only the serialization keeps them inert.
+    const jsonLd = buildEventsJsonLd([{ ...event, details: { description: "&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;" } }]);
+    expect(JSON.stringify(jsonLd)).toContain("</script>");
+    expect(serializeJsonLd(jsonLd)).not.toContain("<");
   });
 });

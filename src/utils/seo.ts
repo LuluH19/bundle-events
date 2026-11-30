@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { siteConfig, socialConfig } from "@/src/config";
-import type { EventAttendance, EventStatus, Venue } from "@/src/types";
+import type { EventStatus, Venue } from "@/src/types";
 import { EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
 
@@ -134,22 +134,19 @@ const EVENT_STATUS: Record<EventStatus, string> = {
   movedOnline: "EventMovedOnline",
 };
 
-const ATTENDANCE_MODE: Record<EventAttendance, string> = {
-  offline: "OfflineEventAttendanceMode",
-  online: "OnlineEventAttendanceMode",
-  mixed: "MixedEventAttendanceMode",
-};
 
 /**
  * Ticket products of places open all year (aquarium, wax museum, permanent collections,
  * stadium tours) that providers list as events. They stay on the page but are not declared
- * as `Event`. Matched on the name, lowercased and without accents.
+ * as `Event`. Matched on the name, lowercased and without accents, and kept to the ticket
+ * wording so that a concert ("MUSE - STADIUM TOUR 2026", "HELLFEST - BILLET DATÉ VENDREDI")
+ * or a play titled "Haute saison" stays marked up.
  */
 const PERMANENT_PLACE_TICKETS = [
-  /\b(basse|haute) saison\b/, // "AQUARIUM DE PARIS - BASSE SAISON", "Musée - haute saison"
-  /\bbillet date\b/, // "GREVIN - BILLET DATÉ 2026"
+  /[-–] (basse|haute)[ -]saison$/, // "AQUARIUM DE PARIS - BASSE SAISON", "Musée - haute saison"
+  /\bbillet (non )?date( \d{4})?$/, // "GREVIN - BILLET DATÉ 2026", "Grévin - billet non daté"
   /\bcoll(ections?|\.) ?permanentes?\b/, // "Collections permanentes", "COLL. PERMANENTES & EXPO. TEMPORAIRES"
-  /\bstadium tour\b/, // "OM STADIUM TOUR - VISITE GUIDEE"
+  /^(?=.*\bstadium tour\b)(?=.*\bvisite\b)/, // "OM STADIUM TOUR - VISITE GUIDEE", not a stadium concert tour
 ];
 
 export function isPermanentPlaceTicket(name: string): boolean {
@@ -161,6 +158,8 @@ export function buildEventsJsonLd(events: Venue[]) {
   const items = events.flatMap(({ name, address, dateLabel, startDate, endDate, details = {} }) => {
     if (!name.trim() || !address.trim() || !dateLabel?.trim() || !isEventDate(startDate)) return [];
     if (isPermanentPlaceTicket(name)) return [];
+    // An online event needs a VirtualLocation with its URL, which no provider gives us.
+    if (details.attendance === "online" || details.status === "movedOnline") return [];
 
     const venueName = details.venueName?.trim() || undefined;
     const description =
@@ -179,7 +178,8 @@ export function buildEventsJsonLd(events: Venue[]) {
       startDate,
       endDate: isEventDate(endDate) && endDate >= startDate ? endDate : startDate,
       eventStatus: `${SCHEMA}${EVENT_STATUS[details.status ?? "scheduled"] ?? EVENT_STATUS.scheduled}`,
-      eventAttendanceMode: `${SCHEMA}${ATTENDANCE_MODE[details.attendance ?? "offline"] ?? ATTENDANCE_MODE.offline}`,
+      // A mixed event is declared for its in-person side: the Place is all we can describe.
+      eventAttendanceMode: `${SCHEMA}OfflineEventAttendanceMode`,
       location: { "@type": "Place", ...(venueName ? { name: venueName } : {}), address },
       description,
       ...(image ? { image: [image] } : {}),

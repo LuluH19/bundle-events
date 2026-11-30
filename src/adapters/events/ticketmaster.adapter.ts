@@ -39,31 +39,45 @@ const TICKETMASTER_STATUS: Record<string, EventStatus> = {
   rescheduled: "rescheduled",
 };
 
+function ticketmasterStatus(code: unknown): EventStatus | undefined {
+  const key = text(code).toLowerCase();
+  return Object.hasOwn(TICKETMASTER_STATUS, key) ? TICKETMASTER_STATUS[key] : undefined;
+}
+
+/** More names add nothing to the markup and only grow the cached lists. */
+const MAX_PERFORMERS = 10;
+
+/** Details are optional: a null or mistyped field must never throw and drop the whole response. */
+const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+const objects = <T extends object>(value: unknown): T[] =>
+  Array.isArray(value) ? value.filter((item): item is T => !!item && typeof item === "object") : [];
+
 /** Widest https image, 16:9 first (the ratio Google prefers for events). */
-function pickImage(images: TicketmasterImage[] = []): string | undefined {
-  const secure = images.filter((i) => httpsUrl(i.url));
+function pickImage(images: unknown): string | undefined {
+  const secure = objects<TicketmasterImage>(images).filter((i) => httpsUrl(i.url));
+  const width = (i: TicketmasterImage | undefined) => (typeof i?.width === "number" ? i.width : 0);
   const widest = (list: TicketmasterImage[]) =>
-    list.reduce<TicketmasterImage | undefined>((best, i) => ((i.width ?? 0) > (best?.width ?? -1) ? i : best), undefined);
+    list.reduce<TicketmasterImage | undefined>((best, i) => (!best || width(i) > width(best) ? i : best), undefined);
   return httpsUrl((widest(secure.filter((i) => i.ratio === "16_9")) ?? widest(secure))?.url);
 }
 
 /** Lowest valid starting price; Ticketmaster may send a range without `min` or currency. */
-function pickPrice(ranges: TicketmasterEvent["priceRanges"] = []): EventDetails["price"] {
-  const valid = ranges.flatMap(({ min, currency }) =>
-    typeof min === "number" && Number.isFinite(min) && currency?.trim() ? [{ min, currency: currency.trim() }] : []
+function pickPrice(ranges: unknown): EventDetails["price"] {
+  const valid = objects<NonNullable<TicketmasterEvent["priceRanges"]>[number]>(ranges).flatMap(({ min, currency }) =>
+    typeof min === "number" && Number.isFinite(min) && text(currency) ? [{ min, currency: text(currency) }] : []
   );
   return valid.sort((a, b) => a.min - b.min)[0];
 }
 
 function mapTicketmasterDetails(e: TicketmasterEvent, venue: TicketmasterVenue): EventDetails | undefined {
   return compactEventDetails({
-    venueName: venue.name?.trim(),
+    venueName: text(venue.name),
     description: cleanText(e.info, EVENT_DESCRIPTION_MAX_LENGTH),
     image: pickImage(e.images),
     url: httpsUrl(e.url),
-    status: TICKETMASTER_STATUS[e.dates?.status?.code?.toLowerCase() ?? ""],
-    performers: (e._embedded?.attractions ?? []).map((a) => a.name?.trim() ?? "").filter(Boolean),
-    organizer: e.promoter?.name?.trim(),
+    status: ticketmasterStatus(e.dates?.status?.code),
+    performers: objects<{ name?: unknown }>(e._embedded?.attractions).map((a) => text(a.name)).filter(Boolean).slice(0, MAX_PERFORMERS),
+    organizer: text(e.promoter?.name),
     price: pickPrice(e.priceRanges),
   });
 }
