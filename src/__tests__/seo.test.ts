@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AI_CRAWLERS, buildEventsJsonLd, buildJsonLd, buildLlmsTxt, buildManifest, buildRobots, buildSitemap, serializeJsonLd } from "@/src/utils/seo";
+import type { Venue } from "@/src/types";
 
 const BASE = "https://bundleevent.me";
 
@@ -76,7 +77,8 @@ describe("llms.txt", () => {
 });
 
 describe("JSON-LD des événements", () => {
-  const event = {
+  const S = "https://schema.org/";
+  const event: Venue = {
     id: "oa-1",
     name: "Festival",
     address: "Parc des expositions, Nantes",
@@ -87,7 +89,58 @@ describe("JSON-LD des événements", () => {
     endDate: "2026-12-10",
   };
 
-  it("décrit les événements affichés et conserve les dates sans heure", () => {
+  const concert: Venue = {
+    id: "tm-1",
+    name: "Orelsan",
+    address: "Le Dôme Marseille, 48 avenue Saint-Just, 13004 Marseille",
+    city: "Marseille",
+    coords: { lat: 43.3158, lng: 5.4038 },
+    dateLabel: "Mercredi 2 décembre, 19h30",
+    startDate: "2026-12-02",
+    endDate: "2026-12-02",
+    details: {
+      venueName: "Le Dôme Marseille",
+      description: "Ouverture des portes à 18h30.",
+      image: "https://s1.ticketm.net/dam/a/orelsan_16_9.jpg",
+      url: "https://www.ticketmaster.fr/fr/manifestation/orelsan-billet/idmanif/1",
+      status: "scheduled",
+      performers: ["Orelsan"],
+      organizer: "Live Nation",
+      price: { min: 45, currency: "EUR" },
+    },
+  };
+
+  const items = (venues: Venue[]) => (buildEventsJsonLd(venues)?.itemListElement ?? []) as Record<string, unknown>[];
+
+  it("remplit tous les champs recommandés quand le fournisseur les donne", () => {
+    expect(buildEventsJsonLd([concert])).toEqual({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      itemListElement: [
+        {
+          "@type": "Event",
+          name: "Orelsan",
+          startDate: "2026-12-02",
+          endDate: "2026-12-02",
+          eventStatus: `${S}EventScheduled`,
+          eventAttendanceMode: `${S}OfflineEventAttendanceMode`,
+          location: { "@type": "Place", name: "Le Dôme Marseille", address: concert.address },
+          description: "Ouverture des portes à 18h30.",
+          image: ["https://s1.ticketm.net/dam/a/orelsan_16_9.jpg"],
+          performer: [{ "@type": "PerformingGroup", name: "Orelsan" }],
+          organizer: { "@type": "Organization", name: "Live Nation" },
+          offers: {
+            "@type": "Offer",
+            url: "https://www.ticketmaster.fr/fr/manifestation/orelsan-billet/idmanif/1",
+            price: 45,
+            priceCurrency: "EUR",
+          },
+        },
+      ],
+    });
+  });
+
+  it("complète un événement sans détails avec ce qui est affiché sur la carte", () => {
     expect(buildEventsJsonLd([event, { ...event, name: "Concert", endDate: event.startDate }])).toEqual({
       "@context": "https://schema.org",
       "@type": "ItemList",
@@ -97,16 +150,97 @@ describe("JSON-LD des événements", () => {
           name: "Festival",
           startDate: "2026-12-08",
           endDate: "2026-12-10",
+          eventStatus: `${S}EventScheduled`,
+          eventAttendanceMode: `${S}OfflineEventAttendanceMode`,
           location: { "@type": "Place", address: event.address },
+          description: "Festival : Du 8 au 10 décembre, Parc des expositions, Nantes.",
         },
         {
           "@type": "Event",
           name: "Concert",
           startDate: "2026-12-08",
+          endDate: "2026-12-08",
+          eventStatus: `${S}EventScheduled`,
+          eventAttendanceMode: `${S}OfflineEventAttendanceMode`,
           location: { "@type": "Place", address: event.address },
+          description: "Concert : Du 8 au 10 décembre, Parc des expositions, Nantes.",
         },
       ],
     });
+  });
+
+  it("met la date de début en date de fin quand la fin manque ou précède le début", () => {
+    const [noEnd, before] = items([
+      { ...event, endDate: undefined },
+      { ...event, endDate: "2026-12-01" },
+    ]);
+    expect(noEnd.endDate).toBe("2026-12-08");
+    expect(before.endDate).toBe("2026-12-08");
+  });
+
+  it("nomme le lieu dans la description générée quand il est connu", () => {
+    const [item] = items([{ ...concert, details: { venueName: "Le Dôme Marseille" } }]);
+    expect(item.description).toBe("Orelsan : Mercredi 2 décembre, 19h30, Le Dôme Marseille.");
+  });
+
+  it("traduit le statut et le mode de participation en valeurs schema.org", () => {
+    const statuses = (["cancelled", "postponed", "rescheduled", "movedOnline"] as const).map(
+      (status) => items([{ ...event, details: { status } }])[0].eventStatus
+    );
+    expect(statuses).toEqual([`${S}EventCancelled`, `${S}EventPostponed`, `${S}EventRescheduled`, `${S}EventMovedOnline`]);
+
+    const modes = (["offline", "online", "mixed"] as const).map(
+      (attendance) => items([{ ...event, details: { attendance } }])[0].eventAttendanceMode
+    );
+    expect(modes).toEqual([
+      `${S}OfflineEventAttendanceMode`,
+      `${S}OnlineEventAttendanceMode`,
+      `${S}MixedEventAttendanceMode`,
+    ]);
+  });
+
+  it("nettoie la description du fournisseur et la limite à 300 caractères", () => {
+    const [html, long] = items([
+      { ...event, details: { description: "<p>Une   soirée\n<b>unique</b> &amp; festive</p>" } },
+      { ...event, details: { description: "a".repeat(400) } },
+    ]);
+    expect(html.description).toBe("Une soirée unique & festive");
+    expect(String(long.description).length).toBeLessThanOrEqual(300);
+    expect(String(long.description).endsWith("…")).toBe(true);
+  });
+
+  it("n'accepte que des liens https pour l'image et la billetterie", () => {
+    const [item] = items([
+      { ...concert, details: { ...concert.details, image: "http://exemple.fr/a.jpg", url: "javascript:alert(1)" } },
+    ]);
+    expect(item.image).toBeUndefined();
+    expect(item.offers).toBeUndefined();
+  });
+
+  it("propose l'offre sans prix quand seul le lien de billetterie est connu", () => {
+    const [item] = items([{ ...concert, details: { ...concert.details, price: undefined } }]);
+    expect(item.offers).toEqual({ "@type": "Offer", url: concert.details?.url });
+  });
+
+  it("ne déclare pas comme événement les billets d'un lieu ouvert en permanence", () => {
+    const names = [
+      "AQUARIUM DE PARIS - AQUARIUM DE PARIS - BASSE SAISON",
+      "Musée - haute saison",
+      "GREVIN - BILLET DATE 2026",
+      "COLL. PERMANENTES & EXPO. TEMPORAIRES",
+      "Collections permanentes",
+      "OM STADIUM TOUR - VISITE GUIDEE - OM STADIUM TOUR",
+      "ANDY WARHOL - ENTRÉE SIMPLE",
+      "EXPOSITION ROBERT DOISNEAU",
+      "Visite guidée : Les coulisses de l'Aquarium tropical",
+      "Orelsan",
+    ];
+    expect(items(names.map((name) => ({ ...event, name }))).map((i) => i.name)).toEqual([
+      "ANDY WARHOL - ENTRÉE SIMPLE",
+      "EXPOSITION ROBERT DOISNEAU",
+      "Visite guidée : Les coulisses de l'Aquarium tropical",
+      "Orelsan",
+    ]);
   });
 
   it("ignore les cartes sans lieu ou date affichée et les dates impossibles", () => {
@@ -115,6 +249,12 @@ describe("JSON-LD des événements", () => {
       { ...event, dateLabel: undefined },
       { ...event, startDate: undefined },
       { ...event, startDate: "2026-02-30" },
+      { ...event, name: "GREVIN - BILLET DATE 2026" },
     ])).toBeNull();
+  });
+
+  it("garde le JSON-LD sûr même si une description contient une balise", () => {
+    const json = serializeJsonLd(buildEventsJsonLd([{ ...event, details: { description: "</script><script>alert(1)</script>" } }]));
+    expect(json).not.toContain("<");
   });
 });
