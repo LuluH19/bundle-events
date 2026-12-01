@@ -1,5 +1,7 @@
-import { EventProvider, EventSearchCriteria, Venue } from "@/src/types";
+import { EventDetails, EventProvider, EventSearchCriteria, EventStatus, Venue } from "@/src/types";
 import { eventsConfig } from "@/src/config";
+import { compactEventDetails, EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
+import { cleanText, httpsUrl } from "@/src/utils/format";
 
 interface TicketmasterVenue {
   name?: string;
@@ -9,11 +11,77 @@ interface TicketmasterVenue {
   location?: { latitude?: string; longitude?: string };
 }
 
+interface TicketmasterImage {
+  ratio?: string;
+  url?: string;
+  width?: number;
+  height?: number;
+}
+
 interface TicketmasterEvent {
   id: string;
   name: string;
-  dates?: { start?: { localDate?: string; localTime?: string } };
-  _embedded?: { venues?: TicketmasterVenue[] };
+  url?: string;
+  /** Ticketmaster France puts its event text here; `info` stays empty. */
+  description?: string;
+  info?: string;
+  images?: TicketmasterImage[];
+  dates?: { start?: { localDate?: string; localTime?: string }; status?: { code?: string } };
+  promoter?: { name?: string };
+  priceRanges?: { type?: string; currency?: string; min?: number; max?: number }[];
+  _embedded?: { venues?: TicketmasterVenue[]; attractions?: { name?: string }[] };
+}
+
+const TICKETMASTER_STATUS: Record<string, EventStatus> = {
+  onsale: "scheduled",
+  offsale: "scheduled",
+  cancelled: "cancelled",
+  canceled: "cancelled",
+  postponed: "postponed",
+  rescheduled: "rescheduled",
+};
+
+function ticketmasterStatus(code: unknown): EventStatus | undefined {
+  const key = text(code).toLowerCase();
+  return Object.hasOwn(TICKETMASTER_STATUS, key) ? TICKETMASTER_STATUS[key] : undefined;
+}
+
+/** More names add nothing to the markup and only grow the cached lists. */
+const MAX_PERFORMERS = 10;
+
+/** Details are optional: a null or mistyped field must never throw and drop the whole response. */
+const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+const objects = <T extends object>(value: unknown): T[] =>
+  Array.isArray(value) ? value.filter((item): item is T => !!item && typeof item === "object") : [];
+
+/** Widest https image, 16:9 first (the ratio Google prefers for events). */
+function pickImage(images: unknown): string | undefined {
+  const secure = objects<TicketmasterImage>(images).filter((i) => httpsUrl(i.url));
+  const width = (i: TicketmasterImage | undefined) => (typeof i?.width === "number" ? i.width : 0);
+  const widest = (list: TicketmasterImage[]) =>
+    list.reduce<TicketmasterImage | undefined>((best, i) => (!best || width(i) > width(best) ? i : best), undefined);
+  return httpsUrl((widest(secure.filter((i) => i.ratio === "16_9")) ?? widest(secure))?.url);
+}
+
+/** Lowest valid starting price; Ticketmaster may send a range without `min` or currency. */
+function pickPrice(ranges: unknown): EventDetails["price"] {
+  const valid = objects<NonNullable<TicketmasterEvent["priceRanges"]>[number]>(ranges).flatMap(({ min, currency }) =>
+    typeof min === "number" && Number.isFinite(min) && text(currency) ? [{ min, currency: text(currency) }] : []
+  );
+  return valid.sort((a, b) => a.min - b.min)[0];
+}
+
+function mapTicketmasterDetails(e: TicketmasterEvent, venue: TicketmasterVenue): EventDetails | undefined {
+  return compactEventDetails({
+    venueName: text(venue.name),
+    description: cleanText(e.description, EVENT_DESCRIPTION_MAX_LENGTH) || cleanText(e.info, EVENT_DESCRIPTION_MAX_LENGTH),
+    image: pickImage(e.images),
+    url: httpsUrl(e.url),
+    status: ticketmasterStatus(e.dates?.status?.code),
+    performers: objects<{ name?: unknown }>(e._embedded?.attractions).map((a) => text(a.name)).filter(Boolean).slice(0, MAX_PERFORMERS),
+    organizer: text(e.promoter?.name),
+    price: pickPrice(e.priceRanges),
+  });
 }
 
 export function formatTicketmasterDate(localDate?: string, localTime?: string): string | undefined {
@@ -33,6 +101,7 @@ export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
     const lat = Number(v?.location?.latitude);
     const lng = Number(v?.location?.longitude);
     if (!v || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return [];
+    const details = mapTicketmasterDetails(e, v);
     return [
       {
         id: `tm-${e.id}`,
@@ -43,6 +112,7 @@ export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
         dateLabel: formatTicketmasterDate(e.dates?.start?.localDate, e.dates?.start?.localTime),
         startDate: e.dates?.start?.localDate,
         endDate: e.dates?.start?.localDate,
+        ...(details ? { details } : {}),
       },
     ];
   });

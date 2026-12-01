@@ -39,8 +39,111 @@ describe("Ticketmaster", () => {
         dateLabel: "Samedi 12 décembre, 20h00",
         startDate: "2026-12-12",
         endDate: "2026-12-12",
+        details: { venueName: "Arkéa Arena" },
       },
     ]);
+  });
+
+  const venue = {
+    name: "Le Dôme Marseille",
+    address: { line1: "48 avenue Saint-Just" },
+    postalCode: "13004",
+    city: { name: "Marseille" },
+    location: { latitude: "43.3158", longitude: "5.4038" },
+  };
+
+  it("garde le lieu, la description, l'image, les artistes, l'organisateur, le prix et la billetterie", () => {
+    const [v] = mapTicketmasterEvents([
+      {
+        id: "2",
+        name: "Orelsan",
+        url: "https://www.ticketmaster.fr/fr/manifestation/orelsan-billet/idmanif/1",
+        info: "  Ouverture des portes\n à 18h30.  ",
+        images: [
+          { ratio: "4_3", url: "https://s1.ticketm.net/dam/a/4_3.jpg", width: 305, height: 225 },
+          { ratio: "16_9", url: "https://s1.ticketm.net/dam/a/small_16_9.jpg", width: 640, height: 360 },
+          { ratio: "16_9", url: "https://s1.ticketm.net/dam/a/large_16_9.jpg", width: 2048, height: 1152 },
+          { ratio: "3_2", url: "http://s1.ticketm.net/dam/a/insecure.jpg", width: 3000, height: 2000 },
+        ],
+        dates: { start: { localDate: "2026-12-02", localTime: "19:30:00" }, status: { code: "onsale" } },
+        promoter: { name: "Live Nation" },
+        priceRanges: [{ type: "standard", currency: "EUR", min: 45, max: 89 }],
+        _embedded: { venues: [venue], attractions: [{ name: "Orelsan" }, { name: "Première partie" }] },
+      },
+    ]);
+    expect(v.details).toEqual({
+      venueName: "Le Dôme Marseille",
+      description: "Ouverture des portes à 18h30.",
+      image: "https://s1.ticketm.net/dam/a/large_16_9.jpg",
+      url: "https://www.ticketmaster.fr/fr/manifestation/orelsan-billet/idmanif/1",
+      status: "scheduled",
+      performers: ["Orelsan", "Première partie"],
+      organizer: "Live Nation",
+      price: { min: 45, currency: "EUR" },
+    });
+  });
+
+  it("prend la description de Ticketmaster France, et info en secours", () => {
+    const base = { name: "Exposition", dates: { start: { localDate: "2026-12-02" } }, _embedded: { venues: [venue] } };
+    const [both, infoOnly] = mapTicketmasterEvents([
+      { ...base, id: "6", description: "  Une exposition\n immersive.  ", info: "Ouverture à 10h." },
+      { ...base, id: "7", description: "   ", info: "Ouverture à 10h." },
+    ]);
+    expect(both.details?.description).toBe("Une exposition immersive.");
+    expect(infoOnly.details?.description).toBe("Ouverture à 10h.");
+  });
+
+  it("traduit le statut de vente Ticketmaster", () => {
+    const codes = ["onsale", "offsale", "cancelled", "canceled", "postponed", "rescheduled", "inconnu"];
+    const statuses = mapTicketmasterEvents(
+      codes.map((code, i) => ({
+        id: String(i),
+        name: "Match",
+        dates: { start: { localDate: "2026-12-02" }, status: { code } },
+        _embedded: { venues: [venue] },
+      }))
+    ).map((v) => v.details?.status);
+    expect(statuses).toEqual(["scheduled", "scheduled", "cancelled", "cancelled", "postponed", "rescheduled", undefined]);
+  });
+
+  it("n'invente ni image, ni prix, ni billetterie absents ou invalides", () => {
+    const [v] = mapTicketmasterEvents([
+      {
+        id: "3",
+        name: "Match",
+        url: "http://www.ticketmaster.fr/insecure",
+        images: [{ ratio: "16_9", url: "http://s1.ticketm.net/insecure.jpg", width: 1024, height: 576 }],
+        priceRanges: [{ type: "standard", currency: "EUR" }],
+        dates: { start: { localDate: "2026-12-02" } },
+        _embedded: { venues: [venue], attractions: [] },
+      },
+    ]);
+    expect(v.details).toEqual({ venueName: "Le Dôme Marseille" });
+  });
+
+  it("ne perd pas toute la réponse quand un détail est null ou mal typé", () => {
+    const broken = {
+      id: "4",
+      name: "Match",
+      url: null,
+      info: 42,
+      images: null,
+      priceRanges: [null, { currency: "EUR", min: "45" }],
+      promoter: null,
+      dates: { start: { localDate: "2026-12-02" }, status: { code: "constructor" } },
+      _embedded: { venues: [venue], attractions: [null, { name: 7 }, { name: "Orelsan" }] },
+    };
+    const venues = mapTicketmasterEvents([broken as unknown as Parameters<typeof mapTicketmasterEvents>[0][number]]);
+    expect(venues).toHaveLength(1);
+    expect(venues[0].details).toEqual({ venueName: "Le Dôme Marseille", performers: ["Orelsan"] });
+  });
+
+  it("garde au plus 10 artistes", () => {
+    const attractions = Array.from({ length: 15 }, (_, i) => ({ name: `Artiste ${i + 1}` }));
+    const [v] = mapTicketmasterEvents([
+      { id: "5", name: "Festival", dates: { start: { localDate: "2026-12-02" } }, _embedded: { venues: [venue], attractions } },
+    ]);
+    expect(v.details?.performers).toHaveLength(10);
   });
 });
 

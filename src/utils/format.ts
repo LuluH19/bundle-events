@@ -40,3 +40,34 @@ export function spanMinutes(from?: string, to?: string): number | null {
   const minutes = (Date.parse(to) - Date.parse(from)) / 60000;
   return Number.isFinite(minutes) && minutes > 0 ? minutes : null;
 }
+
+const HTML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
+
+/**
+ * Plain text from provider text that may hold HTML: strips tags, decodes basic entities
+ * (one pass, so "&amp;lt;" stays "&lt;"), collapses whitespace and cuts at `maxLength`
+ * with a final "…". Returns "" for anything that is not a string.
+ */
+export function cleanText(value: unknown, maxLength = Infinity): string {
+  if (typeof value !== "string") return "";
+  const text = value
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/gi, (_, name: string) => HTML_ENTITIES[name.toLowerCase()])
+    .replace(/\s+/g, " ")
+    .trim();
+  if (text.length <= maxLength) return text;
+  const cut = text.slice(0, Math.max(0, maxLength - 1));
+  const space = cut.lastIndexOf(" ");
+  return `${(space > maxLength * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** The URL itself when it is an absolute https URL, otherwise undefined. */
+export function httpsUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const url = value.trim();
+  try {
+    return new URL(url).protocol === "https:" ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}

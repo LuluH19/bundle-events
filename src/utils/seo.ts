@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { siteConfig, socialConfig } from "@/src/config";
-import type { Venue } from "@/src/types";
+import type { EventStatus, Venue } from "@/src/types";
+import { EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
+import { cleanText, httpsUrl } from "@/src/utils/format";
 
 export const AI_CRAWLERS = [
   "GPTBot",
@@ -122,16 +124,70 @@ function isEventDate(value: string | undefined): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+const SCHEMA = "https://schema.org/";
+
+const EVENT_STATUS: Record<EventStatus, string> = {
+  scheduled: "EventScheduled",
+  cancelled: "EventCancelled",
+  postponed: "EventPostponed",
+  rescheduled: "EventRescheduled",
+  movedOnline: "EventMovedOnline",
+};
+
+
+/**
+ * Ticket products of places open all year (aquarium, wax museum, permanent collections,
+ * stadium tours) that providers list as events. They stay on the page but are not declared
+ * as `Event`. Matched on the name, lowercased and without accents, and kept to the ticket
+ * wording so that a concert ("MUSE - STADIUM TOUR 2026", "HELLFEST - BILLET DATÉ VENDREDI")
+ * or a play titled "Haute saison" stays marked up.
+ */
+const PERMANENT_PLACE_TICKETS = [
+  /[-–] (basse|haute)[ -]saison$/, // "AQUARIUM DE PARIS - BASSE SAISON", "Musée - haute saison"
+  /\bbillet (non )?date( \d{4})?$/, // "GREVIN - BILLET DATÉ 2026", "Grévin - billet non daté"
+  /\bcoll(ections?|\.) ?permanentes?\b/, // "Collections permanentes", "COLL. PERMANENTES & EXPO. TEMPORAIRES"
+  /^(?=.*\bstadium tour\b)(?=.*\bvisite\b)/, // "OM STADIUM TOUR - VISITE GUIDEE", not a stadium concert tour
+];
+
+export function isPermanentPlaceTicket(name: string): boolean {
+  const key = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ");
+  return PERMANENT_PLACE_TICKETS.some((pattern) => pattern.test(key));
+}
+
 export function buildEventsJsonLd(events: Venue[]) {
-  const items = events.flatMap(({ name, address, dateLabel, startDate, endDate }) => {
+  const items = events.flatMap(({ name, address, dateLabel, startDate, endDate, details = {} }) => {
     if (!name.trim() || !address.trim() || !dateLabel?.trim() || !isEventDate(startDate)) return [];
+    if (isPermanentPlaceTicket(name)) return [];
+    // An online event needs a VirtualLocation with its URL, which no provider gives us.
+    if (details.attendance === "online" || details.status === "movedOnline") return [];
+
+    const venueName = details.venueName?.trim() || undefined;
+    const description =
+      cleanText(details.description, EVENT_DESCRIPTION_MAX_LENGTH) ||
+      cleanText(`${name} : ${dateLabel}, ${venueName ?? address}.`, EVENT_DESCRIPTION_MAX_LENGTH);
+    const image = httpsUrl(details.image);
+    const url = httpsUrl(details.url);
+    const performers = (details.performers ?? []).map((p) => p.trim()).filter(Boolean);
+    const organizer = details.organizer?.trim();
+    const price = details.price;
+    const hasPrice = !!price && Number.isFinite(price.min) && !!price.currency?.trim();
 
     return [{
       "@type": "Event",
       name,
       startDate,
-      ...(isEventDate(endDate) && endDate > startDate ? { endDate } : {}),
-      location: { "@type": "Place", address },
+      endDate: isEventDate(endDate) && endDate >= startDate ? endDate : startDate,
+      eventStatus: `${SCHEMA}${EVENT_STATUS[details.status ?? "scheduled"] ?? EVENT_STATUS.scheduled}`,
+      // A mixed event is declared for its in-person side: the Place is all we can describe.
+      eventAttendanceMode: `${SCHEMA}OfflineEventAttendanceMode`,
+      location: { "@type": "Place", ...(venueName ? { name: venueName } : {}), address },
+      description,
+      ...(image ? { image: [image] } : {}),
+      ...(performers.length > 0 ? { performer: performers.map((p) => ({ "@type": "PerformingGroup", name: p })) } : {}),
+      ...(organizer ? { organizer: { "@type": "Organization", name: organizer } } : {}),
+      ...(url
+        ? { offers: { "@type": "Offer", url, ...(hasPrice ? { price: price.min, priceCurrency: price.currency.trim() } : {}) } }
+        : {}),
     }];
   });
 
