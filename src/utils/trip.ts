@@ -1,4 +1,4 @@
-import type { HotelMapItem, RouteOption, RouteSegment, TransportMode, TripTotal } from "@/src/types";
+import type { FlightInfo, HotelMapItem, LegTimesStatus, RouteOption, RouteSegment, TrainJourney, TransportMode, TripTotal } from "@/src/types";
 import { MODE_SHORT } from "@/src/utils/constants/transport";
 import { isSameDayTrip } from "@/src/utils/date";
 
@@ -77,3 +77,24 @@ export function tripTotal(params: {
 
 export { resolveTimedSegments, getLegTiming } from "@/src/utils/algorithms/timed-segments";
 export type { TimedSegmentsParams, LegTiming } from "@/src/utils/algorithms/timed-segments";
+
+/**
+ * Why a leg shows computed times instead of a real timetable (issue #153), or `null`
+ * when its times are real or still loading. Only train and plane legs read a timetable.
+ */
+export function legTimesNote(
+  option: RouteOption,
+  journeys: TrainJourney[],
+  flights: FlightInfo[],
+  status: LegTimesStatus | undefined
+): string | null {
+  if (option.mode === "train" && !journeys.length) {
+    if (status?.trains === "unavailable") return "Horaires SNCF indisponibles pour le moment : horaires estimés.";
+    if (status?.trains === "none") return "Aucun train trouvé à cet horaire : horaires estimés.";
+  }
+  if (option.mode === "plane" && !flights.length) {
+    if (status?.flights === "unavailable") return "Recherche de vols indisponible pour le moment : horaires estimés.";
+    if (status?.flights === "none") return "Aucun vol trouvé à cette date : horaires estimés.";
+  }
+  return null;
+}

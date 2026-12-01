@@ -29,7 +29,7 @@ import { venueProvider } from "@/src/utils/analytics";
 import { reverseGeocode, searchLocation } from "@/src/services/geocoding";
 import { getCurrentCoords, isGeolocationGranted } from "@/src/utils/geolocation";
 import { useSession } from "@/src/hooks/useCurrentUser";
-import type { HomeAddress } from "@/src/types";
+import type { HomeAddress, LegTimesStatus } from "@/src/types";
 import { cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents } from "@/src/services/events";
 import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
 import { computeOptions, fetchFlightInfo, fetchTrainInfo } from "@/src/services/travel";
@@ -97,6 +97,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const [returnTrains, setReturnTrains] = useState<TrainJourney[]>(cached?.returnTrains ?? []);
   const [outboundFlights, setOutboundFlights] = useState<FlightInfo[]>(cached?.outboundFlights ?? []);
   const [returnFlights, setReturnFlights] = useState<FlightInfo[]>(cached?.returnFlights ?? []);
+  const [outTimesStatus, setOutTimesStatus] = useState<LegTimesStatus>(cached?.outTimesStatus ?? {});
+  const [retTimesStatus, setRetTimesStatus] = useState<LegTimesStatus>(cached?.retTimesStatus ?? {});
   const [outPricesLoading, setOutPricesLoading] = useState(false);
   const [retPricesLoading, setRetPricesLoading] = useState(false);
 
@@ -308,15 +310,30 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     let cancelled = false;
     const search = outboundSearch(checkin, arriveBy || undefined, new Date());
     const jobs: Promise<unknown>[] = [];
+    const status: LegTimesStatus = {};
+    setOutTimesStatus({});
     if (outbound.route.segments.some((s) => s.mode === "train") && search) {
-      jobs.push(fetchTrainInfo(departure.coords, venue.coords, search.iso, search.represents).then((j) => !cancelled && setOutboundTrains(j)));
+      jobs.push(
+        fetchTrainInfo(departure.coords, venue.coords, search.iso, search.represents).then((r) => {
+          status.trains = r.status;
+          if (!cancelled) setOutboundTrains(r.journeys);
+        })
+      );
     }
     if (outbound.mode === "plane") {
-      jobs.push(fetchFlightInfo(departure.coords, venue.coords, checkin).then((f) => !cancelled && setOutboundFlights(f)));
+      jobs.push(
+        fetchFlightInfo(departure.coords, venue.coords, checkin).then((r) => {
+          status.flights = r.status;
+          if (!cancelled) setOutboundFlights(r.flights);
+        })
+      );
     }
     Promise.all(jobs)
       .then(() => {
-        if (!cancelled) outTimesKeyRef.current = key;
+        if (cancelled) return;
+        // An outage is not remembered: coming back to this step retries the lookup.
+        if (status.trains !== "unavailable" && status.flights !== "unavailable") outTimesKeyRef.current = key;
+        setOutTimesStatus(status);
       })
       .catch(() => {});
     return () => {
@@ -331,15 +348,30 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     let cancelled = false;
     const search = returnSearch(returnDate, leaveAfter || undefined, new Date(), dayTrip ? arriveBy || undefined : undefined, dayTrip);
     const jobs: Promise<unknown>[] = [];
+    const status: LegTimesStatus = {};
+    setRetTimesStatus({});
     if (ret.route.segments.some((s) => s.mode === "train") && search) {
-      jobs.push(fetchTrainInfo(venue.coords, departure.coords, search.iso, search.represents).then((j) => !cancelled && setReturnTrains(j)));
+      jobs.push(
+        fetchTrainInfo(venue.coords, departure.coords, search.iso, search.represents).then((r) => {
+          status.trains = r.status;
+          if (!cancelled) setReturnTrains(r.journeys);
+        })
+      );
     }
     if (ret.mode === "plane") {
-      jobs.push(fetchFlightInfo(venue.coords, departure.coords, returnDate).then((f) => !cancelled && setReturnFlights(f)));
+      jobs.push(
+        fetchFlightInfo(venue.coords, departure.coords, returnDate).then((r) => {
+          status.flights = r.status;
+          if (!cancelled) setReturnFlights(r.flights);
+        })
+      );
     }
     Promise.all(jobs)
       .then(() => {
-        if (!cancelled) retTimesKeyRef.current = key;
+        if (cancelled) return;
+        // An outage is not remembered: coming back to this step retries the lookup.
+        if (status.trains !== "unavailable" && status.flights !== "unavailable") retTimesKeyRef.current = key;
+        setRetTimesStatus(status);
       })
       .catch(() => {});
     return () => {
@@ -454,7 +486,9 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     setSelectedOutboundId(null);
     setSelectedReturnId(null);
     setOutboundTrains([]);
+    setOutTimesStatus({});
     setReturnTrains([]);
+    setRetTimesStatus({});
     setOutboundFlights([]);
     setReturnFlights([]);
     setOutPricesLoading(false);
@@ -629,9 +663,12 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     setCheckout(d.checkout);
     setArriveBy(d.arriveBy);
     setLeaveAfter(d.leaveAfter);
-    setOutboundTrains([]);
-    setReturnTrains([]);
     if (timesChanged) {
+      // Unchanged times keep their timetable: the times key still matches, nothing would reload it.
+      setOutboundTrains([]);
+      setReturnTrains([]);
+      setOutTimesStatus({});
+      setRetTimesStatus({});
       outTimesKeyRef.current = "";
       retTimesKeyRef.current = "";
       outPricesKeyRef.current = "";
@@ -668,11 +705,13 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     if (out && out.id !== selectedOutboundId) {
       setSelectedOutboundId(out.id);
       setOutboundTrains([]);
+      setOutTimesStatus({});
       changed.push("outbound");
     }
     if (back && back.id !== selectedReturnId) {
       setSelectedReturnId(back.id);
       setReturnTrains([]);
+      setRetTimesStatus({});
       changed.push("return");
     }
     if (hotel && hotel.id !== selectedHotel?.id) {
@@ -687,6 +726,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     posthog.capture("travel_option_selected", { direction: "outbound", transport_mode: outboundOptions.find((o) => o.id === id)?.mode });
     setSelectedOutboundId(id);
     setOutboundTrains([]);
+    setOutTimesStatus({});
     setOutboundFlights([]);
     setPreference(null);
     unbook(["outbound"]);
@@ -697,6 +737,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     posthog.capture("travel_option_selected", { direction: "return", transport_mode: returnOptions.find((o) => o.id === id)?.mode });
     setSelectedReturnId(id);
     setReturnTrains([]);
+    setRetTimesStatus({});
     setReturnFlights([]);
     setPreference(null);
     unbook(["return"]);
@@ -761,6 +802,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         returnTrains,
         outboundFlights,
         returnFlights,
+        outTimesStatus,
+        retTimesStatus,
         outTimesKey: outTimesKeyRef.current,
         retTimesKey: retTimesKeyRef.current,
         outPricesKey: outPricesKeyRef.current,
@@ -842,6 +885,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     returnTrains,
     outboundFlights,
     returnFlights,
+    outboundTimes: outTimesStatus,
+    returnTimes: retTimesStatus,
     optionsLoading,
     pricesLoading,
     hotelLoading,

@@ -1,6 +1,6 @@
 import type { LatLng, PriceLeg, PriceQuote } from "@/src/types";
-import { pricesConfig } from "@/src/config";
-import { memoize } from "@/src/lib/memo-cache";
+import { apiCacheConfig, pricesConfig } from "@/src/config";
+import { cached } from "@/src/lib/api-cache";
 import { nearbySncfStations, uicFromStopArea } from "@/src/lib/sncf-stations";
 import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 
@@ -25,8 +25,8 @@ export function parseTariffRecords(records: { min: unknown; max: unknown }[]): P
 
 const quoted = (codes: string[]) => codes.map((c) => `"${c}"`).join(",");
 
-/** UIC8 codes that appear in at least one fare grid (~350 stations). */
-async function fetchTariffUics(): Promise<Set<string>> {
+/** UIC8 codes that appear in at least one fare grid (~350 stations). An array: cache payloads are JSON. */
+async function fetchTariffUics(): Promise<string[]> {
   const fields = DATASETS.flatMap((ds) => [ds.from, ds.to].map((field) => ({ id: ds.id, field })));
   const lists = await Promise.all(
     fields.map(async ({ id, field }) => {
@@ -39,13 +39,32 @@ async function fetchTariffUics(): Promise<Set<string>> {
       return rows.map((r) => r.uic).filter((c): c is string => !!c);
     })
   );
-  const uics = new Set(lists.flat());
-  if (!uics.size) throw new Error("SNCF open data: empty fare grids");
+  const uics = [...new Set(lists.flat())];
+  if (!uics.length) throw new Error("SNCF open data: empty fare grids");
   return uics;
 }
 
-/** `null` when the grids cannot be listed: candidates are then left unfiltered. */
-const tariffUics = () => memoize("sncf-tariffs|uics", pricesConfig.tariffStationsTtl, fetchTariffUics).catch(() => null);
+/**
+ * A list read through `cached()`, or the error that stopped it. The caller rethrows that
+ * error as is: the outer `cached()` then sees an `UpstreamUnavailableError` already counted
+ * by the breaker, and does not count it again.
+ */
+type Loaded<T> = { data: T; error?: undefined } | { data: null; error: unknown };
+
+/** `data: null` when the grids cannot be listed: candidates are then left unfiltered. */
+async function tariffUics(): Promise<Loaded<Set<string>>> {
+  try {
+    const { data } = await cached({
+      provider: "sncf-opendata",
+      key: "tariff-uics",
+      ...apiCacheConfig.policies.tariffStations,
+      fetcher: fetchTariffUics,
+    });
+    return { data: new Set(data) };
+  } catch (error) {
+    return { data: null, error };
+  }
+}
 
 /**
  * Keep the nearest stations that have a fare in the grids. Without this filter
@@ -88,7 +107,19 @@ async function fetchUicStations(): Promise<UicStation[]> {
   return stations;
 }
 
-const uicStations = () => memoize("sncf-tariffs|stations", pricesConfig.tariffStationsTtl, fetchUicStations).catch(() => null);
+async function uicStations(): Promise<Loaded<UicStation[]>> {
+  try {
+    const { data } = await cached({
+      provider: "sncf-opendata",
+      key: "stations",
+      ...apiCacheConfig.policies.tariffStations,
+      fetcher: fetchUicStations,
+    });
+    return { data };
+  } catch (error) {
+    return { data: null, error };
+  }
+}
 
 export function nearestUics(point: LatLng, stations: UicStation[], radiusKm: number): string[] {
   return stations
@@ -98,17 +129,18 @@ export function nearestUics(point: LatLng, stations: UicStation[], radiusKm: num
     .flatMap((s) => s.uics);
 }
 
-async function nearbyUics(end: PriceLeg["from"], priced: Promise<Set<string> | null>): Promise<string[]> {
+async function nearbyUics(end: PriceLeg["from"], priced: Promise<Loaded<Set<string>>>): Promise<string[]> {
   const [navitia, openData, set] = await Promise.all([
-    nearbySncfStations(end.coords, pricesConfig.stationRadiusKm, Number.POSITIVE_INFINITY).catch(() => []),
+    nearbySncfStations(end.coords, pricesConfig.stationRadiusKm, Number.POSITIVE_INFINITY).catch(() => null),
     uicStations(),
     priced,
   ]);
-  const uics = [
-    ...nearestUics(end.coords, openData ?? [], pricesConfig.stationRadiusKm),
-    ...navitia.map((s) => uicFromStopArea(s.sncfId)).filter((c): c is string => !!c),
-  ];
-  return pickTariffUics(uics, set, pricesConfig.stationCandidates);
+  // Navitia ids no longer carry a UIC code since late 2026: open data is then the only
+  // source. Without it, "no station nearby" would be an outage cached as "no fare".
+  const navitiaUics = (navitia ?? []).map((s) => uicFromStopArea(s.sncfId)).filter((c): c is string => !!c);
+  if (!openData.data && !navitiaUics.length) throw openData.error;
+  const uics = [...nearestUics(end.coords, openData.data ?? [], pricesConfig.stationRadiusKm), ...navitiaUics];
+  return pickTariffUics(uics, set.data, pricesConfig.stationCandidates);
 }
 
 async function queryDataset(ds: (typeof DATASETS)[number], from: string[], to: string[]) {
@@ -125,13 +157,21 @@ async function queryDataset(ds: (typeof DATASETS)[number], from: string[], to: s
   return (data.results ?? []).map((r) => ({ min: r[ds.min], max: r[ds.max] }));
 }
 
-export async function sncfTariffQuote(leg: PriceLeg): Promise<PriceQuote> {
+/**
+ * `null` when no grid has a fare between stations near both ends (a real answer, cached).
+ * Throws when a grid, the station lists or the list of priced stations cannot be read:
+ * a partial range or an unfiltered "no fare" must not be cached (stale copy or client estimate).
+ */
+export async function sncfTariffQuote(leg: PriceLeg): Promise<PriceQuote | null> {
   const priced = tariffUics();
   const [from, to] = await Promise.all([nearbyUics(leg.from, priced), nearbyUics(leg.to, priced)]);
-  if (!from.length || !to.length) throw new Error("SNCF tariffs: no priced station nearby");
+  // Unfiltered candidates are a superset: none of them means no station at all.
+  if (!from.length || !to.length) return null;
+  const { error: pricedError } = await priced;
 
-  const records = (await Promise.all(DATASETS.map((ds) => queryDataset(ds, from, to).catch(() => [])))).flat();
-  const quote = parseTariffRecords(records);
-  if (!quote) throw new Error("SNCF tariffs: no fare for this origin-destination");
+  const results = await Promise.allSettled(DATASETS.map((ds) => queryDataset(ds, from, to)));
+  if (results.some((r) => r.status === "rejected")) throw new Error("SNCF fare grids unreachable");
+  const quote = parseTariffRecords(results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])));
+  if (!quote && pricedError) throw pricedError;
   return quote;
 }

@@ -19,7 +19,7 @@
 | `BREVO_API_KEY` | `lib/email.ts` | Envoi email via Brevo |
 | `EMAIL_FROM` / `EMAIL_FROM_NAME` | `lib/email.ts` | Expéditeur (`Nom <email>` ou email brut). Défaut `Bundle Events <noreply@bundleevent.me>` |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | `config/legal.ts` | Optionnel. Adresse de contact affichée sur les pages légales, `contact@bundleevent.me` par défaut |
-| `API_DAILY_LIMIT_SNCF` / `_LITEAPI` / `_TRAVELPAYOUTS` / `_OVERPASS` / `_TICKETMASTER` / `_OPENAGENDA` / `_OPENDATA_IDF` / `_MAPBOX` / `_NOMINATIM` | `config/api-cache.ts` | Optionnels. Nombre max d'appels réels par jour (UTC) au fournisseur ; au-delà, seul le cache ou le repli répond. Vide = illimité (les appels restent comptés dans `api_usage`). `_MAPBOX` ne compte que la recherche de lieux côté serveur |
+| `API_DAILY_LIMIT_SNCF` / `_LITEAPI` / `_TRAVELPAYOUTS` / `_OVERPASS` / `_TICKETMASTER` / `_OPENAGENDA` / `_OPENDATA_IDF` / `_MAPBOX` / `_NOMINATIM` / `_FLIXBUS` / `_SNCF_OPENDATA` / `_PRIX_CARBURANTS` / `_TRAINLINE` | `config/api-cache.ts` | Optionnels. Nombre max d'appels réels par jour (UTC) au fournisseur ; au-delà, seul le cache ou le repli répond. Vide = illimité (les appels restent comptés dans `api_usage`). `_MAPBOX` ne compte que la recherche de lieux côté serveur |
 | `BUNDLES_DAILY_CREATE_LIMIT` | `config/bundles.ts` | Optionnel. Nombre max de bundles créés par jour (UTC) sur tout le site, 5000 par défaut. Au-delà, `POST /api/bundles` renvoie 429 |
 | `BREVO_SMTP_KEY` | `.env` uniquement | Non utilisée dans le code |
 

@@ -6,12 +6,16 @@ import { isUrbanLine, railProfiles, sncfTrainName, sncfTrainNumber, sncfTrainTyp
 import { fetchRoadRoute } from "@/src/services/road-routing";
 import { normalizeStationName } from "@/src/utils/algorithms/segments";
 import { geometrySearchDatetime, representativeJourneyIndex } from "@/src/utils/algorithms/representative-journey";
+import { limitProviderRoute } from "@/src/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 type Geometry = { coordinates: [number, number][]; sections: RouteSection[]; stops: string[]; precise?: boolean };
 
 export async function GET(request: NextRequest) {
+  const limited = limitProviderRoute(request, "trains/route-geometry");
+  if (limited) return limited;
+
   const fromId = request.nextUrl.searchParams.get("from");
   const toId = request.nextUrl.searchParams.get("to");
 

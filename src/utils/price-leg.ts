@@ -33,4 +33,21 @@ export const priceLegKey = (leg: PriceLeg) =>
     .concat(leg.datetime.slice(0, 13))
     .join("|");
 
+/**
+ * Cache key of a place looked up by name: lowercased name, ~1 km precision. The name comes
+ * from the query string: capped so an oversized key cannot fail the Supabase primary-key index.
+ */
+export const placeKey = (name: string, lat: number, lng: number) =>
+  `${name.trim().toLowerCase().slice(0, 120)}|${Number.isFinite(lat) ? lat.toFixed(2) : "?"}|${Number.isFinite(lng) ? lng.toFixed(2) : "?"}`;
+
+/**
+ * Cache key of a fare that depends neither on the date nor on the direction (SNCF fare
+ * grids are queried both ways): the outbound and return legs share one entry.
+ */
+export const priceEndsKey = (leg: PriceLeg) =>
+  [leg.from.coords, leg.to.coords]
+    .map((c) => `${c.lat.toFixed(3)}|${c.lng.toFixed(3)}`)
+    .sort()
+    .join("|");
+
 export const PRICE_LEG_ERROR = "fromName, fromLat, fromLng, toName, toLat, toLng and datetime required";

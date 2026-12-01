@@ -2,11 +2,11 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
-import type { FlightInfo, RouteOption, TrainJourney, TripPreference, TripViewProps } from "@/src/types";
+import type { FlightInfo, LegTimesStatus, RouteOption, TrainJourney, TripPreference, TripViewProps } from "@/src/types";
 import { getHotelDistance } from "@/src/utils/hotel";
 import { formatDistance, timeOf, legCost } from "@/src/utils/format";
 import { dateOnly, formatDay } from "@/src/utils/date";
-import { resolveTimedSegments } from "@/src/utils/trip";
+import { legTimesNote, resolveTimedSegments } from "@/src/utils/trip";
 import { LegFacts, SegmentList } from "@/src/components/trip/Leg";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap, TripMapDialog } from "@/src/components/trip/TripMap";
@@ -26,6 +26,7 @@ function LegBlock({
   pricesLoading,
   journeys,
   flights,
+  timesStatus,
   arriveBy,
   leaveAfter,
   onChange,
@@ -38,6 +39,7 @@ function LegBlock({
   pricesLoading?: boolean;
   journeys: TrainJourney[];
   flights: FlightInfo[];
+  timesStatus?: LegTimesStatus;
   arriveBy?: string;
   leaveAfter?: string;
   onChange: () => void;
@@ -58,6 +60,7 @@ function LegBlock({
   const legDepartureTime = timedSegments[0]?.departureTime;
   const legArrivalTime = timedSegments[timedSegments.length - 1]?.arrivalTime;
   const legDepartureDate = timedSegments[0]?.departureTime ? dateOnly(timedSegments[0].departureTime) : rawDate;
+  const timesNote = option ? legTimesNote(option, journeys, flights, timesStatus) : null;
 
   return (
     <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-line">
@@ -79,13 +82,21 @@ function LegBlock({
         {loading ? (
           <div className="h-20 animate-pulse rounded-xl bg-mist" />
         ) : option ? (
-          <LegFacts
-            option={option}
-            journey={option.mode === "train" ? journeys[0] : undefined}
-            departureTime={legDepartureTime}
-            arrivalTime={legArrivalTime}
-            departureDate={legDepartureDate}
-          />
+          <>
+            <LegFacts
+              option={option}
+              journey={option.mode === "train" ? journeys[0] : undefined}
+              departureTime={legDepartureTime}
+              arrivalTime={legArrivalTime}
+              departureDate={legDepartureDate}
+            />
+            {timesNote && (
+              <p className="mt-2 flex items-start gap-1.5 text-[12px] text-slate-500">
+                <IconInfo size={14} className="mt-px shrink-0" />
+                {timesNote}
+              </p>
+            )}
+          </>
         ) : (
           <p className="text-[14px] text-slate-500">Aucun trajet trouvé. Touche « Changer » pour voir les options.</p>
         )}
@@ -276,6 +287,7 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, on
           pricesLoading={trip.pricesLoading}
           journeys={trip.outboundTrains}
           flights={trip.outboundFlights}
+          timesStatus={trip.outboundTimes}
           arriveBy={trip.arriveBy}
           onChange={() => onOpenPanel("outbound")}
         />
@@ -296,6 +308,7 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, on
             pricesLoading={trip.pricesLoading}
             journeys={trip.returnTrains}
             flights={trip.returnFlights}
+            timesStatus={trip.returnTimes}
             leaveAfter={trip.leaveAfter}
             onChange={() => onOpenPanel("return")}
           />

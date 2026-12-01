@@ -1,4 +1,4 @@
-import type { BundleSnapshot, FlightInfo, HotelMapItem, RouteOption, TrainJourney } from "@/src/types";
+import type { BundleSnapshot, FlightInfo, HotelMapItem, LegTimesStatus, RouteOption, TrainJourney } from "@/src/types";
 
 export type TripCache = {
   uuid: string;
@@ -12,6 +12,8 @@ export type TripCache = {
   returnTrains: TrainJourney[];
   outboundFlights: FlightInfo[];
   returnFlights: FlightInfo[];
+  outTimesStatus?: LegTimesStatus;
+  retTimesStatus?: LegTimesStatus;
   outTimesKey: string;
   retTimesKey: string;
   outPricesKey?: string;

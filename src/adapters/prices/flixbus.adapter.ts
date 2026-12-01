@@ -1,6 +1,6 @@
 import type { PriceLeg, PriceQuote } from "@/src/types";
 import { pricesConfig } from "@/src/config";
-import { FLIXBUS_HEADERS, resolveFlixbusCityId, toFlixDate } from "@/src/lib/flixbus";
+import { FLIXBUS_HEADERS, lookupFlixbusCityId, toFlixDate } from "@/src/lib/flixbus";
 
 export type FlixbusSearchResponse = {
   trips?: {
@@ -25,12 +25,13 @@ export function parseFlixbusQuote(body: FlixbusSearchResponse, targetISO: string
   return best ? { amount: Math.round(best.price), source: "live", provider: "FlixBus" } : null;
 }
 
-export async function flixbusQuote(leg: PriceLeg): Promise<PriceQuote> {
+/** `null` when FlixBus has no ride for this leg; throws when FlixBus cannot be reached. */
+export async function flixbusQuote(leg: PriceLeg): Promise<PriceQuote | null> {
   const [fromCity, toCity] = await Promise.all([
-    resolveFlixbusCityId(leg.from.name, leg.from.coords.lat, leg.from.coords.lng),
-    resolveFlixbusCityId(leg.to.name, leg.to.coords.lat, leg.to.coords.lng),
+    lookupFlixbusCityId(leg.from.name, leg.from.coords.lat, leg.from.coords.lng),
+    lookupFlixbusCityId(leg.to.name, leg.to.coords.lat, leg.to.coords.lng),
   ]);
-  if (!fromCity || !toCity || fromCity === toCity) throw new Error("FlixBus: city not resolved");
+  if (!fromCity || !toCity || fromCity === toCity) return null;
 
   const params = new URLSearchParams({
     from_city_id: fromCity,
@@ -48,7 +49,5 @@ export async function flixbusQuote(leg: PriceLeg): Promise<PriceQuote> {
   });
   if (!res.ok) throw new Error(`FlixBus: HTTP ${res.status}`);
 
-  const quote = parseFlixbusQuote((await res.json()) as FlixbusSearchResponse, leg.datetime);
-  if (!quote) throw new Error("FlixBus: no available ride");
-  return quote;
+  return parseFlixbusQuote((await res.json()) as FlixbusSearchResponse, leg.datetime);
 }

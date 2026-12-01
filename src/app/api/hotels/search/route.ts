@@ -3,6 +3,7 @@ import { LiteApiHotelAdapter, OverpassHotelAdapter } from "@/src/adapters/hotels
 import { apiCacheConfig, overpassConfig } from "@/src/config";
 import { cached, peek, prime, type CacheStatus } from "@/src/lib/api-cache";
 import type { HotelMapItem } from "@/src/types";
+import { limitProviderRoute } from "@/src/lib/rate-limit";
 
 const liteapi = new LiteApiHotelAdapter();
 const overpass = new OverpassHotelAdapter();
@@ -23,6 +24,9 @@ const inRange = (v: string, max: number) => v.trim() !== "" && Number.isFinite(N
  * `X-Data-Source` and `X-Cache` headers tell which step answered.
  */
 export async function GET(request: NextRequest) {
+  const limited = limitProviderRoute(request, "hotels/search");
+  if (limited) return limited;
+
   const lat = request.nextUrl.searchParams.get("lat");
   const lng = request.nextUrl.searchParams.get("lng");
   const radiusParam = Number(request.nextUrl.searchParams.get("radius"));

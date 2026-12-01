@@ -50,9 +50,10 @@ Chaque besoin a une source principale et des sources de secours. On passe à la 
 | Itinéraire route/marche | Mapbox Directions → OSRM | `services/road-routing.ts` |
 | Carte | Mapbox GL (style `outdoors-v12` : relief, forêts, bâtiments) → MapLibre + OpenFreeMap (sans token, ou si l'API de style Mapbox ne répond pas) | `lib/map-engine.ts` |
 | Cars | Horaires GTFS → estimation (gares routières `bus-stations.ts`, 55 km/h) | `algorithms/routing.ts` |
+| Gares | SNCF `stop_areas` → copie périmée → liste statique des grandes gares (`utils/constants/fallback-stations.ts`) | `/api/stations` (en-tête `X-Data-Source`) |
 | Prix train | Fourchette officielle SNCF open data (TGV INOUI / OUIGO / Intercités) → estimation au km côté client. Trainline journey-search en premier seulement si `TRAINLINE_LIVE_PRICES=true` | `/api/prices/train` |
 
-**Lien avec le [cache des APIs](../architecture/api-cache.md)** : chaque maillon serveur d'une chaîne passe par `cached()` (clé par fournisseur). Le cache évite de rappeler une API pour une même requête et sert la dernière copie connue en cas de panne ; la chaîne de secours ne passe au fournisseur suivant que si le précédent n'a ni réponse ni copie. Couvert : événements, lieux (Mapbox POI, Nominatim), hôtels, SNCF, Travelpayouts. Non couvert : ce qui s'exécute dans le navigateur (adresse de départ, itinéraires `road-routing.ts`, carte), et les cars (fichier GTFS local, aucun appel).
+**Lien avec le [cache des APIs](../architecture/api-cache.md)** : chaque maillon serveur d'une chaîne passe par `cached()` (clé par fournisseur). Le cache évite de rappeler une API pour une même requête et sert la dernière copie connue en cas de panne ; la chaîne de secours ne passe au fournisseur suivant que si le précédent n'a ni réponse ni copie. Couvert : événements, lieux (Mapbox POI, Nominatim), hôtels, SNCF, Travelpayouts, SNCF open data (tarifs), FlixBus, Trainline, prix-carburants. Non couvert : ce qui s'exécute dans le navigateur (adresse de départ, itinéraires `road-routing.ts`, carte), et les cars (fichier GTFS local, aucun appel).
 
 ## Ticketmaster Discovery — événements
 - `GET https://app.ticketmaster.com/discovery/v2/events.json?apikey=…&keyword={q}&countryCode=FR&locale=fr-fr&sort=date,asc`
