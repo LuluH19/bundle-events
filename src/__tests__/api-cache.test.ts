@@ -86,4 +86,32 @@ describe("api-cache", () => {
     const ok = vi.fn().mockResolvedValue(["hotel"]);
     expect(await cached({ ...base, provider: "liteapi", fetcher: ok })).toEqual({ data: ["hotel"], status: "miss" });
   });
+
+  it("counts a nested failure on the same provider once (one request does not open the breaker)", async () => {
+    const failing = vi.fn().mockRejectedValue(new Error("HTTP 503"));
+    // Like a FlixBus quote: two inner city lookups, the outer call rethrows the inner error.
+    const nested = () =>
+      cached({
+        ...base,
+        key: "outer",
+        fetcher: async () => {
+          await cached({ ...base, key: "inner-a", fetcher: failing }).catch(() => {});
+          return (await cached({ ...base, key: "inner-b", fetcher: failing })) as never;
+        },
+      });
+    await expect(nested()).rejects.toBeInstanceOf(UpstreamUnavailableError);
+    expect(failing).toHaveBeenCalledTimes(2);
+
+    // Two upstream failures: the breaker (threshold 3) stays closed.
+    const next = vi.fn().mockResolvedValue(["x"]);
+    expect((await cached({ ...base, key: "after", fetcher: next })).status).toBe("miss");
+  });
+
+  it("passes the inner reason up instead of « error »", async () => {
+    const ok = vi.fn().mockResolvedValue(["x"]);
+    const failing = vi.fn().mockRejectedValue(new Error("HTTP 503"));
+    for (const k of ["a", "b", "c"]) await cached({ ...base, key: k, fetcher: failing }).catch(() => {});
+    const outer = cached({ ...base, key: "outer", fetcher: () => cached({ ...base, key: "inner", fetcher: ok }) });
+    await expect(outer).rejects.toMatchObject({ reason: "circuit_open" });
+  });
 });

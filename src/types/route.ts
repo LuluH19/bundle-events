@@ -60,6 +60,18 @@ export interface RouteOption {
   modeQuotes?: Partial<Record<"plane" | "train" | "bus", PriceQuote>>;
 }
 
+/**
+ * Outcome of a timetable lookup (SNCF journeys, Travelpayouts flights): `none` = the
+ * provider answered without a result, `unavailable` = it could not answer (issue #153).
+ */
+export type TimesStatus = "ok" | "none" | "unavailable";
+
+/** Timetable lookups made for one leg; a key is absent when that lookup was not needed. */
+export interface LegTimesStatus {
+  trains?: TimesStatus;
+  flights?: TimesStatus;
+}
+
 export interface TrainJourney {
   departureAt: string;
   arrivalAt: string;

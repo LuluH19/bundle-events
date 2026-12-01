@@ -65,13 +65,16 @@ export async function getSncfStations(): Promise<StationData[]> {
   return (await getSncfStationsCached()).data;
 }
 
-export async function nearbySncfStations(point: LatLng, radiusKm: number, limit = 20) {
-  const stations = await getSncfStations();
+export function nearbyStations(stations: StationData[], point: LatLng, radiusKm: number, limit = 20) {
   return stations
     .map((s) => ({ ...s, dist: haversineDistance(point, s.coords) }))
     .filter((s) => s.dist <= radiusKm)
     .sort((a, b) => a.dist - b.dist)
     .slice(0, limit);
+}
+
+export async function nearbySncfStations(point: LatLng, radiusKm: number, limit = 20) {
+  return nearbyStations(await getSncfStations(), point, radiusKm, limit);
 }
 
 /** UIC8 code carried by Navitia stop area ids (`stop_area:SNCF:87686006`). */

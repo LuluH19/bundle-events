@@ -1,8 +1,12 @@
 import { NextRequest } from "next/server";
 import { apiCacheConfig, travelpayoutsConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
+import { limitProviderRoute } from "@/src/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
+  const limited = limitProviderRoute(request, "flights/search");
+  if (limited) return limited;
+
   const origin = request.nextUrl.searchParams.get("origin");
   const destination = request.nextUrl.searchParams.get("destination");
   const departureAt = request.nextUrl.searchParams.get("departure_at");

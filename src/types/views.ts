@@ -1,4 +1,4 @@
-import type { FlightInfo, HomeAddress, HotelMapItem, LatLng, Location, RouteOption, TrainJourney, Venue } from "./index";
+import type { FlightInfo, HomeAddress, HotelMapItem, LatLng, LegTimesStatus, Location, RouteOption, TrainJourney, Venue } from "./index";
 import type { BookedState, BookingKey, TripPreference, TripTotal } from "./trip";
 import type { Step } from "./step";
 
@@ -33,6 +33,8 @@ export interface TripSummary {
   returnTrains: TrainJourney[];
   outboundFlights: FlightInfo[];
   returnFlights: FlightInfo[];
+  outboundTimes: LegTimesStatus;
+  returnTimes: LegTimesStatus;
   optionsLoading: boolean;
   pricesLoading: boolean;
   hotelLoading: boolean;

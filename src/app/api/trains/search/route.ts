@@ -4,8 +4,12 @@ import { formatSncfDate, toSncfDateTime } from "@/src/utils/date";
 import { apiCacheConfig, sncfConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
 import { sncfFare, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
+import { limitProviderRoute } from "@/src/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
+  const limited = limitProviderRoute(request, "trains/search");
+  if (limited) return limited;
+
   const fromId = request.nextUrl.searchParams.get("from");
   const toId = request.nextUrl.searchParams.get("to");
   const datetime = request.nextUrl.searchParams.get("datetime");

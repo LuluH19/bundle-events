@@ -86,6 +86,11 @@ async function resolveEntry<T>(opts: CachedOptions<T>, key: string, mem: Entry |
   try {
     data = await opts.fetcher();
   } catch (err) {
+    // A nested `cached()` call on the same provider already counted this failure
+    // (one request must not open the breaker on its own) and knows the real reason.
+    if (err instanceof UpstreamUnavailableError && err.provider === opts.provider) {
+      return degrade(opts.provider, err.reason, stale, err);
+    }
     recordFailure(opts.provider);
     return degrade(opts.provider, "error", stale, err);
   }

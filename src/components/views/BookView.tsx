@@ -8,7 +8,7 @@ import { formatDay } from "@/src/utils/date";
 import { MODE_COLOR } from "@/src/utils/constants/transport";
 import { getHotelDistance } from "@/src/utils/hotel";
 import { formatDistance, formatDuration, timeOf, legCost, spanMinutes } from "@/src/utils/format";
-import { resolveTimedSegments } from "@/src/utils/trip";
+import { legTimesNote, resolveTimedSegments } from "@/src/utils/trip";
 import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
@@ -204,6 +204,12 @@ function LegCard({
 }) {
   const { option } = item;
   const journeys = item.key === "outbound" ? trip.outboundTrains : trip.returnTrains;
+  const timesNote = legTimesNote(
+    option,
+    journeys,
+    item.key === "outbound" ? trip.outboundFlights : trip.returnFlights,
+    item.key === "outbound" ? trip.outboundTimes : trip.returnTimes
+  );
   const Icon = option.mode === "bus" ? IconBus : option.mode === "train" ? IconTrain : MODE_ICON[option.mode];
   const color = MODE_COLOR[option.mode];
   return (
@@ -228,6 +234,12 @@ function LegCard({
           journey={option.mode === "train" ? journeys[0] : undefined}
           departureDate={item.key === "outbound" ? trip.checkin : trip.returnDate}
         />
+        {timesNote && (
+          <p className="flex items-start gap-1.5 text-[12px] text-slate-500">
+            <IconInfo size={14} className="mt-px shrink-0" />
+            {timesNote}
+          </p>
+        )}
         <div className="mt-1 flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5">
           {item.includedInRoundTrip ? (
             <span className="grid gap-0.5">

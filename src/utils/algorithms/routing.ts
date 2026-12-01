@@ -12,23 +12,45 @@ import { fetchRoadRoute } from "@/src/services/road-routing";
 import { mergeSegments, countTransports } from "./segments";
 import { removeEmptySegments } from "@/src/utils/algorithms/empty-segments";
 
-const stationCache = new Map<string, DynamicStation[]>();
+export interface StationLookup {
+  stations: DynamicStation[];
+  /** `false` when `/api/stations` could not answer (error status, 429, network). */
+  ok: boolean;
+  /** Static main-station list served while SNCF is down (or `ok: false`). */
+  degraded: boolean;
+}
+
+const stationCache = new Map<string, Promise<StationLookup>>();
+
+/**
+ * Stations near a point, memoised for the session. Concurrent callers (every train and
+ * plane option of a search) share one request; a failed or degraded answer (static
+ * main-station list) is dropped once settled, so the next search asks SNCF again.
+ */
+export function lookupNearbyStations(point: LatLng, radiusKm: number = 80): Promise<StationLookup> {
+  const cacheKey = `${point.lat.toFixed(2)},${point.lng.toFixed(2)},${radiusKm}`;
+  const known = stationCache.get(cacheKey);
+  if (known) return known;
+
+  const pending = (async (): Promise<StationLookup> => {
+    try {
+      const res = await fetch(`/api/stations?lat=${point.lat}&lng=${point.lng}&radius=${radiusKm}`);
+      if (!res.ok) return { stations: [], ok: false, degraded: true };
+      const data = await res.json();
+      return { stations: (data.stations || []) as DynamicStation[], ok: true, degraded: !!data.degraded };
+    } catch {
+      return { stations: [], ok: false, degraded: true };
+    }
+  })();
+  stationCache.set(cacheKey, pending);
+  void pending.then((r) => {
+    if (!r.ok || r.degraded) stationCache.delete(cacheKey);
+  });
+  return pending;
+}
 
 export async function fetchNearbyStations(point: LatLng, radiusKm: number = 80): Promise<DynamicStation[]> {
-  const cacheKey = `${point.lat.toFixed(2)},${point.lng.toFixed(2)},${radiusKm}`;
-  const cached = stationCache.get(cacheKey);
-  if (cached) return cached;
-
-  try {
-    const res = await fetch(`/api/stations?lat=${point.lat}&lng=${point.lng}&radius=${radiusKm}`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    const stations = data.stations || [];
-    stationCache.set(cacheKey, stations);
-    return stations;
-  } catch {
-    return [];
-  }
+  return (await lookupNearbyStations(point, radiusKm)).stations;
 }
 
 function findNearestSorted<T extends { coords: LatLng; id: string }>(point: LatLng, items: T[], count: number = 3): T[] {

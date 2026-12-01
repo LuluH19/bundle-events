@@ -1,5 +1,5 @@
-import { LatLng, RouteOption, TrainJourney, FlightInfo, TransportMode } from "@/src/types";
-import { computeDirectRoute, computeBusRoute, computePlaneRoute, computeTrainRoute, fetchNearbyStations, isShortHaulFlightBanned } from "@/src/utils/algorithms/routing";
+import { LatLng, RouteOption, TrainJourney, FlightInfo, TimesStatus, TransportMode } from "@/src/types";
+import { computeDirectRoute, computeBusRoute, computePlaneRoute, computeTrainRoute, isShortHaulFlightBanned, lookupNearbyStations } from "@/src/utils/algorithms/routing";
 import { pickStationPair } from "@/src/utils/algorithms/stations";
 import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 import { airports } from "@/src/utils/constants/airports";
@@ -66,24 +66,30 @@ export async function computeOptions(
   return Array.from(uniqueOptions.values()).sort((a, b) => a.durationMin - b.durationMin);
 }
 
+/** `503 { degraded: true }`, any other error status or a network failure: the service could not answer. */
+async function fetchTimes<T>(url: string, field: "flights" | "journeys"): Promise<{ items: T[]; status: TimesStatus }> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return { items: [], status: "unavailable" };
+    const items = ((await res.json())[field] || []) as T[];
+    return { items, status: items.length ? "ok" : "none" };
+  } catch {
+    return { items: [], status: "unavailable" };
+  }
+}
+
 export async function fetchFlightInfo(
   from: LatLng,
   to: LatLng,
   departISO?: string
-): Promise<FlightInfo[]> {
+): Promise<{ flights: FlightInfo[]; status: TimesStatus }> {
   const dep = findNearest(from, airports);
   const arr = findNearest(to, airports);
-  if (dep.id === arr.id) return [];
-  try {
-    const params = new URLSearchParams({ origin: dep.iataCode, destination: arr.iataCode });
-    if (departISO) params.set("departure_at", dateOnly(departISO));
-    const res = await fetch(`/api/flights/search?${params}`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.flights || [];
-  } catch {
-    return [];
-  }
+  if (dep.id === arr.id) return { flights: [], status: "none" };
+  const params = new URLSearchParams({ origin: dep.iataCode, destination: arr.iataCode });
+  if (departISO) params.set("departure_at", dateOnly(departISO));
+  const { items, status } = await fetchTimes<FlightInfo>(`/api/flights/search?${params}`, "flights");
+  return { flights: items, status };
 }
 
 export async function fetchTrainInfo(
@@ -91,21 +97,17 @@ export async function fetchTrainInfo(
   to: LatLng,
   dateTimeISO?: string,
   represents: "departure" | "arrival" = "departure"
-): Promise<TrainJourney[]> {
-  try {
-    const [ds, as] = await Promise.all([fetchNearbyStations(from), fetchNearbyStations(to)]);
-    const pair = pickStationPair(from, to, ds, as);
-    if (!pair) return [];
-    const [dep, arr] = pair;
-    const params = new URLSearchParams({ from: dep.sncfId, to: arr.sncfId });
-    if (dateTimeISO) {
-      params.set("datetime", dateTimeISO);
-      params.set("represents", represents);
-    }
-    const res = await fetch(`/api/trains/search?${params}`);
-    if (!res.ok) return [];
-    return (await res.json()).journeys || [];
-  } catch {
-    return [];
+): Promise<{ journeys: TrainJourney[]; status: TimesStatus }> {
+  const [ds, as] = await Promise.all([lookupNearbyStations(from), lookupNearbyStations(to)]);
+  const pair = pickStationPair(from, to, ds.stations, as.stations);
+  // No pair because the station lookup failed or SNCF is down: the timetable was never asked.
+  if (!pair) return { journeys: [], status: ds.degraded || as.degraded ? "unavailable" : "none" };
+  const [dep, arr] = pair;
+  const params = new URLSearchParams({ from: dep.sncfId, to: arr.sncfId });
+  if (dateTimeISO) {
+    params.set("datetime", dateTimeISO);
+    params.set("represents", represents);
   }
+  const { items, status } = await fetchTimes<TrainJourney>(`/api/trains/search?${params}`, "journeys");
+  return { journeys: items, status };
 }

@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTrainlineUrn } from "@/src/lib/trainline";
+import { limitProviderRoute } from "@/src/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
+  const limited = limitProviderRoute(request, "booking/train");
+  if (limited) return limited;
+
   const sp = request.nextUrl.searchParams;
   const fromName = sp.get("fromName");
   const toName = sp.get("toName");

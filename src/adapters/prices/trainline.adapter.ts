@@ -1,6 +1,6 @@
 import type { PriceLeg, PriceQuote } from "@/src/types";
 import { pricesConfig } from "@/src/config";
-import { resolveTrainlineUrn, TRAINLINE_HEADERS } from "@/src/lib/trainline";
+import { lookupTrainlineUrn, TRAINLINE_HEADERS } from "@/src/lib/trainline";
 
 type TrainlineMoney = { amount?: number | string; currencyCode?: string };
 
@@ -47,12 +47,13 @@ export function parseTrainlineQuote(body: TrainlineSearchResponse, targetISO: st
   return best ? { amount: Math.round(best.total), source: "live", provider: "Trainline" } : null;
 }
 
-export async function trainlineQuote(leg: PriceLeg): Promise<PriceQuote> {
+/** `null` when Trainline has no fare for this leg; throws when Trainline cannot be reached. */
+export async function trainlineQuote(leg: PriceLeg): Promise<PriceQuote | null> {
   const [origin, destination] = await Promise.all([
-    resolveTrainlineUrn(leg.from.name, leg.from.coords.lat, leg.from.coords.lng),
-    resolveTrainlineUrn(leg.to.name, leg.to.coords.lat, leg.to.coords.lng),
+    lookupTrainlineUrn(leg.from.name, leg.from.coords.lat, leg.from.coords.lng),
+    lookupTrainlineUrn(leg.to.name, leg.to.coords.lat, leg.to.coords.lng),
   ]);
-  if (!origin || !destination) throw new Error("Trainline: station not resolved");
+  if (!origin || !destination) return null;
 
   const res = await fetch("https://www.thetrainline.com/api/journey-search/", {
     method: "POST",
@@ -83,7 +84,5 @@ export async function trainlineQuote(leg: PriceLeg): Promise<PriceQuote> {
   });
   if (!res.ok) throw new Error(`Trainline: HTTP ${res.status}`);
 
-  const quote = parseTrainlineQuote((await res.json()) as TrainlineSearchResponse, leg.datetime);
-  if (!quote) throw new Error("Trainline: no priced journey");
-  return quote;
+  return parseTrainlineQuote((await res.json()) as TrainlineSearchResponse, leg.datetime);
 }

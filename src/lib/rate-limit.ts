@@ -1,5 +1,6 @@
 import "server-only";
 
+import { apiCacheConfig } from "@/src/config";
 import { getSupabaseAdmin } from "@/src/lib/supabase/server";
 
 /**
@@ -48,6 +49,19 @@ export async function underDailyLimit(name: string, limit: number, timeoutMs = 1
 export function clientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+/**
+ * Per-IP guard for routes that call an external provider (issue #153): `429` past
+ * `apiCacheConfig.perIp` requests in the window, else `null` (go on).
+ */
+export function limitProviderRoute(request: Request, route: string): Response | null {
+  const { max, windowMs } = apiCacheConfig.perIp;
+  if (allowRequest(`provider:${route}:${clientIp(request)}`, max, windowMs)) return null;
+  return Response.json(
+    { error: "Too many requests, try again later" },
+    { status: 429, headers: { "Retry-After": String(Math.ceil(windowMs / 1000)) } }
+  );
 }
 
 /** Test helper. */

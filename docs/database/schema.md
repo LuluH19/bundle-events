@@ -41,7 +41,7 @@ Le snapshot ne stocke **que** des noms de lieux + coordonnées + mode. Il ne per
 | Colonne | Type | Rôle |
 |---|---|---|
 | `key` | text (PK) | `<fournisseur>:<requête normalisée>`, sans secret |
-| `provider` | text | `sncf`, `liteapi`, `travelpayouts`, `overpass` |
+| `provider` | text | un `ApiProvider` (`config/api-cache.ts`) : `sncf`, `liteapi`, `travelpayouts`, `overpass`, `ticketmaster`, `openagenda`, `opendata-idf`, `mapbox`, `nominatim`, `flixbus`, `sncf-opendata`, `prix-carburants`, `trainline` |
 | `payload` | jsonb | réponse déjà mappée (types internes) |
 | `expires_at` | timestamptz | fin de fraîcheur ; la ligne reste ensuite comme repli périmé |
 | `updated_at` | timestamptz | dernière écriture (index, purge) |

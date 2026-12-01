@@ -1,7 +1,11 @@
 import { NextRequest } from "next/server";
 import { findEventCategory, searchEventIdeas, searchEventsAndVenues } from "@/src/services/event-search";
+import { limitProviderRoute } from "@/src/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
+  const limited = limitProviderRoute(request, "events/search");
+  if (limited) return limited;
+
   const sp = request.nextUrl.searchParams;
   const cities = (sp.get("cities") ?? "")
     .split(",")
