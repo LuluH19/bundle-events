@@ -4,17 +4,17 @@ import { PageShell } from "@/src/components/layout/PageShell";
 import { IconArrow } from "@/src/components/ui";
 import { getAllNews } from "@/src/services/news";
 import { formatNewsDate, NEWS_PATH, readingMinutes } from "@/src/utils/news";
+import { buildPageMetadata } from "@/src/utils/seo";
 
 const TITLE = "Actualités concerts, festivals et transports";
 const DESCRIPTION =
   "Dates de festivals, billets de train, grèves, bons plans : l'actualité utile pour aller à ton concert, ton match ou ton festival, par l'équipe Bundle Events.";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: NEWS_PATH },
-  openGraph: { type: "website", url: NEWS_PATH, title: TITLE, description: DESCRIPTION },
-};
+  path: NEWS_PATH,
+});
 
 export default function NewsIndexPage() {
   const articles = getAllNews();

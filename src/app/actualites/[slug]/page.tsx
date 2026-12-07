@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/src/components/layout/PageShell";
 import { IconArrow, IconExternal } from "@/src/components/ui";
+import { siteConfig } from "@/src/config";
 import { getAllNews, getNewsBySlug } from "@/src/services/news";
 import { serializeJsonLd } from "@/src/utils/seo";
 import { buildNewsArticleJsonLd, formatNewsDate, NEWS_PATH, readingMinutes } from "@/src/utils/news";
@@ -27,6 +28,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: url },
     openGraph: {
       type: "article",
+      locale: siteConfig.locale,
+      siteName: siteConfig.name,
       url,
       title: article.title,
       description: article.description,

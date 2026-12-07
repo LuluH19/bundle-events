@@ -1,8 +1,58 @@
-import type { MetadataRoute } from "next";
+import type { Metadata, MetadataRoute } from "next";
 import { siteConfig, socialConfig } from "@/src/config";
 import type { EventStatus, Venue } from "@/src/types";
 import { EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
+
+export const DEFAULT_OG_IMAGE = {
+  url: "/opengraph-image",
+  width: 1200,
+  height: 630,
+  alt: "Bundle Events : ton trajet, ton hôtel et ton retour pour ton concert, ton match ou ton festival",
+  type: "image/png",
+} as const;
+
+export const NOINDEX_ROBOTS: NonNullable<Metadata["robots"]> = {
+  index: false,
+  follow: false,
+  googleBot: { index: false, follow: false },
+};
+
+/**
+ * Next.js shallow-merges `openGraph` and `twitter` across layouts and pages, so overriding
+ * `openGraph` on a child page drops the root layout's `locale`, `siteName`, and root
+ * `opengraph-image`, while leaving `twitter.title` / `twitter.description` stuck on the home values.
+ */
+export function buildPageMetadata({
+  title,
+  description,
+  path,
+}: {
+  title: string;
+  description: string;
+  path: string;
+}): Metadata {
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      type: "website",
+      locale: siteConfig.locale,
+      siteName: siteConfig.name,
+      url: path,
+      title,
+      description,
+      images: [DEFAULT_OG_IMAGE],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [DEFAULT_OG_IMAGE],
+    },
+  };
+}
 
 export const AI_CRAWLERS = [
   "GPTBot",
@@ -20,7 +70,7 @@ export const AI_CRAWLERS = [
   "MistralAI-User",
 ];
 
-const PRIVATE_PATHS = ["/api/", "/connexion", "/inscription/", "/compte"];
+const PRIVATE_PATHS = ["/api/", "/ingest/", "/connexion", "/inscription", "/compte"];
 
 export function buildRobots(baseUrl: string = siteConfig.url): MetadataRoute.Robots {
   return {
@@ -72,7 +122,9 @@ export function buildManifest(): MetadataRoute.Manifest {
     theme_color: siteConfig.themeColor,
     categories: ["travel", "entertainment"],
     icons: [
+      { src: "/favicon/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/favicon/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+      { src: "/favicon/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/favicon/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
       { src: "/favicon/logo-star.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
@@ -213,24 +265,26 @@ ${siteConfig.name} est une application web gratuite, en français. Ce n'est pas 
 
 ## Ce que fait le site
 
-- Recherche en une fois : le point de départ (adresse, gare ou ville), l'événement (salle, stade ou festival) et les dates (aller simple, aller-retour ou aller-retour dans la journée).
-- Trajets porte à porte en train (SNCF), bus (FlixBus, BlaBlaCar Bus), avion et voiture, avec les horaires et les prix quand ils sont disponibles. L'avion n'est pas proposé quand un train relie les deux villes en moins de 2 h 30.
+- Recherche en une fois : le point de départ (adresse, gare, ville, position actuelle ou domicile enregistré), l'événement (concert, match, festival, salle, stade ou adresse) et les dates (aller simple, aller-retour ou aller-retour dans la journée, remplies automatiquement depuis un événement).
+- Trajets porte à porte en train (SNCF), bus (FlixBus, BlaBlaCar Bus), avion et voiture, filtrables par mode de transport, avec les horaires et les prix quand ils sont disponibles. L'avion n'est pas proposé quand un train relie les deux villes en moins de 2 h 30.
 - Un hôtel proposé près de la salle (prix par nuit), changeable, ou aucun pour un aller-retour dans la journée.
 - Trois critères pour le voyage proposé : le plus rapide, le moins cher ou le plus vert (CO2).
 - Réservation par liens directs : Trainline pour le train, FlixBus pour le bus, Kayak pour l'avion, Booking.com pour l'hôtel, Google Maps sinon.
-- Partage du voyage par lien, QR code ou e-mail, sans compte.
-- Idées de sortie par ville (concerts, festivals, spectacles, matchs à venir).
+- Partage du voyage par lien, QR code ou e-mail récapitulatif complet, sans compte obligatoire ; un compte gratuit facultatif permet d'enregistrer son adresse de domicile et de retrouver ses voyages.
+- Idées de sortie filtrables par catégorie (concerts, festivals, spectacles, matchs) et par ville.
 
 ## Pages
 
 - [Accueil et recherche](${baseUrl}/) : tout le parcours (recherche, ton voyage, réservation) part d'ici.
 - [Événements à venir](${baseUrl}/evenements) : concerts, festivals, spectacles et matchs à venir dans les grandes villes ; chaque événement ouvre la recherche de voyage.
 - [Actualités](${baseUrl}/actualites) : articles sur les dates de festivals, les billets de train, les grèves et l'organisation des sorties.
+- [Confidentialité](${baseUrl}/confidentialite) et [Cookies](${baseUrl}/cookies) : informations sur les données et la mesure d'audience.
 - Les voyages partagés ont une adresse privée de la forme ${baseUrl}/<identifiant> : ils ne sont pas indexés.
 
 ## Questions fréquentes
 
 - Est-ce payant ? Non, le site est gratuit ; on paie seulement les billets et l'hôtel chez les partenaires.
+- Faut-il un compte ? Non, tout fonctionne sans compte ; un compte gratuit facultatif permet d'enregistrer son domicile et de retrouver ses voyages.
 - Peut-on réserver directement sur ${siteConfig.name} ? Non, chaque bouton « Réserver » ouvre le site du transporteur ou de l'hôtel, prérempli.
 - Quels pays ? La France métropolitaine.
 

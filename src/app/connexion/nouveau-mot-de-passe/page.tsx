@@ -3,10 +3,11 @@ import { AuthPageShell } from "@/src/components/auth/AuthPageShell";
 import { LinkExpired } from "@/src/components/auth/LinkExpired";
 import { ResetPasswordForm } from "@/src/components/auth/ResetPasswordForm";
 import { isLoginToken } from "@/src/utils/auth";
+import { NOINDEX_ROBOTS } from "@/src/utils/seo";
 
 export const metadata: Metadata = {
-  title: "Nouveau mot de passe — Bundle Events",
-  robots: { index: false, follow: false },
+  title: "Nouveau mot de passe",
+  robots: NOINDEX_ROBOTS,
   referrer: "same-origin",
 };
 
