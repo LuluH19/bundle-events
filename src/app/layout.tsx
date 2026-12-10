@@ -11,7 +11,6 @@ const figtree = Figtree({
   subsets: ["latin"],
   variable: "--font-figtree",
   display: "swap",
-  preload: false,
 });
 
 const bricolage = Bricolage_Grotesque({
@@ -19,7 +18,6 @@ const bricolage = Bricolage_Grotesque({
   weight: "800",
   variable: "--font-bricolage",
   display: "swap",
-  preload: false,
 });
 
 const jetbrains = JetBrains_Mono({
