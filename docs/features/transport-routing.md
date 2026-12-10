@@ -8,7 +8,7 @@ Cœur dans **`src/utils/algorithms/routing.ts`** ; orchestration dans **`src/ser
 
 `car`, `walking`, `bus`, `train`, `plane` (+ legs d'accès multimodaux).
 
-Exports de `routing.ts` : `computeDirectRoute`, `computeBusRoute`, `computeTrainRoute`, `computePlaneRoute`, `computeMultimodalRoute`, `computeRoute`, `isShortHaulFlightBanned`, const `SHORT_HAUL_RAIL_THRESHOLD_MIN = 150`.
+Exports de `routing.ts` : `computeDirectRoute`, `computeBusRoute`, `computeTrainRoute`, `computePlaneRoute`, `isShortHaulFlightBanned`, const `SHORT_HAUL_RAIL_THRESHOLD_MIN = 150`.
 
 ## Construction des segments
 
@@ -46,7 +46,7 @@ La loi vit **uniquement dans le routing** ; aucun garde-fou dans `booking.ts`.
 
 ## Multimodal & géodésie
 
-`computeMultimodalRoute` évalue les candidats **en parallèle**, retourne le plus rapide ; `buildResult` retire d'abord les étapes vides (`removeEmptySegments`, `utils/algorithms/empty-segments.ts` : durée arrondie à 0 min et moins de 100 m, au moins une étape gardée), puis agrège et pose `isMultimodal`. Ces étapes venaient des sections SNCF sans transport (liaisons `crow_fly` de 0 m en début et fin de trajet, affichées comme un faux « train », et transferts de 0 m dans une même gare). `/api/trains/route-geometry` traite désormais `crow_fly` comme de la marche et l'ignore quand il relie une gare à elle-même.
+`computeOptions` (`services/travel.ts`) évalue les candidats **en parallèle** et les trie par durée ; `buildResult` retire d'abord les étapes vides (`removeEmptySegments`, `utils/algorithms/empty-segments.ts` : durée arrondie à 0 min et moins de 100 m, au moins une étape gardée), puis agrège et pose `isMultimodal`. Ces étapes venaient des sections SNCF sans transport (liaisons `crow_fly` de 0 m en début et fin de trajet, affichées comme un faux « train », et transferts de 0 m dans une même gare). `/api/trains/route-geometry` traite désormais `crow_fly` comme de la marche et l'ignore quand il relie une gare à elle-même.
 
 `src/utils/algorithms/geodesic.ts` : `haversineDistance` (km, R=6371), `interpolateGreatCircle`, `estimateFlightDuration` (800 km/h + 60 min).
 
@@ -82,7 +82,7 @@ Affichage (`RoutesView`) : un seul mode → « 3 Trains » ; modes mélangés �
 ## Horaires précis et correspondances (`timed-segments.ts`)
 
 Pour permettre au voyageur de savoir quand partir et de ne pas attendre inutilement en gare :
-- `resolveTimedSegments` et `getLegTiming` (`src/utils/algorithms/timed-segments.ts`) attribuent à chaque segment son **heure exacte de départ et d'arrivée** (`departureTime`, `arrivalTime` ISO) et calculent les **temps d'attente en correspondance** (`waitTimeMinutes`).
+- `resolveTimedSegments` (`src/utils/algorithms/timed-segments.ts`) attribue à chaque segment son **heure exacte de départ et d'arrivée** (`departureTime`, `arrivalTime` ISO) et calcule les **temps d'attente en correspondance** (`waitTimeMinutes`).
 - **Train SNCF** : aligne les segments avec les sections réelles de `TrainJourney.trains` (horaires et numéros de train SNCF), calcule le temps d'attente entre l'arrivée du premier train et le départ du suivant (`waitTimeAfterMinutes`). L'accès amont est calé à rebours pour arriver à temps en gare.
 - **Avion** : cale le vol sur `FlightInfo.departureAt`, intègre la marge aéroportuaire (`AIRPORT_CHECKIN_MIN`, 90 min) et la récupération des bagages (`AIRPORT_EXIT_MIN`, 20 min), définies dans `routing.ts`. Sans vol connu (pas d'horaire Aviasales), l'horaire général compte aussi ces deux marges avant et après l'avion : départ, arrivée et durée affichée concordent. Les cartes « Ton voyage » et « Réserver » affichent la durée entre l'heure de départ et l'heure d'arrivée quand elles sont connues (`spanMinutes`, `utils/format.ts`), attentes de correspondance comprises.
 - **Voiture, bus, repli** : horodatage séquentiel à partir de l'heure cible (départ calculé depuis `arriveBy` pour l'aller, ou à partir de `leaveAfter` pour le retour), avec temps de battement en correspondance inter-modes.

@@ -105,7 +105,3 @@ export function countTransports(segments: RouteSegment[]): TransportCount {
   return { total, byMode };
 }
 
-export function countTransfers(count: TransportCount): number {
-  return Math.max(0, count.total - 1);
-}
-

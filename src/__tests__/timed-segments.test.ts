@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   addMinutesToIso,
   diffMinutesIso,
-  getLegTiming,
   resolveTimedSegments,
 } from "@/src/utils/algorithms/timed-segments";
 import { timeOf } from "@/src/utils/format";
@@ -31,7 +30,7 @@ describe("timeOf", () => {
   });
 });
 
-describe("resolveTimedSegments & getLegTiming", () => {
+describe("resolveTimedSegments", () => {
   const dummyCoords = { lat: 48.8566, lng: 2.3522 };
 
   it("calcule l'heure de départ, d'arrivée et les correspondances pour un trajet train SNCF multi-segments", () => {
@@ -132,13 +131,6 @@ describe("resolveTimedSegments & getLegTiming", () => {
     expect(segments[3].mode).toBe("walking");
     expect(timeOf(segments[3].departureTime!)).toBe("12:00");
     expect(timeOf(segments[3].arrivalTime!)).toBe("12:10");
-
-    // getLegTiming
-    const timing = getLegTiming({ option, journey, date: "2026-11-20" });
-    expect(timeOf(timing.departureTime!)).toBe("08:10");
-    expect(timeOf(timing.arrivalTime!)).toBe("12:10");
-    expect(timing.departureDate).toBe("2026-11-20");
-    expect(timing.totalWaitMinutes).toBe(30);
   });
 
   it("gère l'aller et le retour avec dates et heures de départ distinctes", () => {
@@ -166,28 +158,26 @@ describe("resolveTimedSegments & getLegTiming", () => {
     };
 
     // Aller: arriver avant 18:00 -> départ à 16:00
-    const outTiming = getLegTiming({
+    const [out] = resolveTimedSegments({
       option: carOption,
       date: "2026-11-20",
       arriveBy: "18:00",
       isReturn: false,
     });
-    expect(outTiming.departureDate).toBe("2026-11-20");
-    expect(timeOf(outTiming.departureTime!)).toBe("16:00");
-    expect(timeOf(outTiming.arrivalTime!)).toBe("18:00");
-    expect(outTiming.segments[0].departureTime).toBeDefined();
-    expect(outTiming.segments[0].arrivalTime).toBeDefined();
+    expect(out.departureTime!.slice(0, 10)).toBe("2026-11-20");
+    expect(timeOf(out.departureTime!)).toBe("16:00");
+    expect(timeOf(out.arrivalTime!)).toBe("18:00");
 
     // Retour: partir après 14:00 -> départ à 14:00, arrivée à 16:00
-    const retTiming = getLegTiming({
+    const [ret] = resolveTimedSegments({
       option: carOption,
       date: "2026-11-22",
       leaveAfter: "14:00",
       isReturn: true,
     });
-    expect(retTiming.departureDate).toBe("2026-11-22");
-    expect(timeOf(retTiming.departureTime!)).toBe("14:00");
-    expect(timeOf(retTiming.arrivalTime!)).toBe("16:00");
+    expect(ret.departureTime!.slice(0, 10)).toBe("2026-11-22");
+    expect(timeOf(ret.departureTime!)).toBe("14:00");
+    expect(timeOf(ret.arrivalTime!)).toBe("16:00");
   });
 
   it("indique le temps d'attente en correspondance sur un trajet multimodal sans API live", () => {
@@ -260,10 +250,10 @@ describe("plane option without a known flight", () => {
   } as unknown as RouteOption;
 
   it("keeps check-in and exit time in the timeline, so it matches the duration", () => {
-    const t = getLegTiming({ option, date: "2026-12-24" });
-    expect(t.departureTime).toBe("2026-12-24T08:00:00");
-    expect(diffMinutesIso(t.departureTime!, t.arrivalTime!)).toBe(277);
-    expect(t.segments[0].waitTimeMinutes).toBe(90);
-    expect(t.segments[1].waitTimeMinutes).toBe(20);
+    const segs = resolveTimedSegments({ option, date: "2026-12-24" });
+    expect(segs[0].departureTime).toBe("2026-12-24T08:00:00");
+    expect(diffMinutesIso(segs[0].departureTime!, segs[segs.length - 1].arrivalTime!)).toBe(277);
+    expect(segs[0].waitTimeMinutes).toBe(90);
+    expect(segs[1].waitTimeMinutes).toBe(20);
   });
 });

@@ -191,16 +191,6 @@ async function accessSegment(
   return labelled(valid.reduce((a, seg) => (seg.durationMinutes < a.durationMinutes ? seg : a)));
 }
 
-function extractAccessModes(modes: TransportMode[]): TransportMode[] {
-  const access: TransportMode[] = [];
-  if (modes.includes("walking")) access.push("walking");
-  if (modes.includes("car")) access.push("car");
-  if (modes.includes("bus")) access.push("bus");
-  if (modes.includes("train")) access.push("train");
-  if (access.length === 0) return ["walking", "car", "bus", "train"];
-  return access;
-}
-
 function buildResult(rawSegments: RouteSegment[]): RouteResult {
   const segments = mergeSegments(removeEmptySegments(rawSegments));
   const count = countTransports(segments);
@@ -453,46 +443,4 @@ export async function computeTrainRoute(
 
   const midSegments = await trainSegments(depPoint, arrPoint);
   return buildResult([toStation, ...midSegments, fromStation]);
-}
-
-export async function computeMultimodalRoute(
-  from: { name: string; coords: LatLng },
-  to: { name: string; coords: LatLng },
-  allowedModes: TransportMode[]
-): Promise<RouteResult> {
-  const dist = haversineDistance(from.coords, to.coords);
-  const access = extractAccessModes(allowedModes);
-  const candidates: Promise<RouteResult | null>[] = [];
-
-  if (allowedModes.includes("walking") && dist < 10) candidates.push(computeDirectRoute(from, to, "walking").catch(() => null));
-  if (allowedModes.includes("car")) candidates.push(computeDirectRoute(from, to, "car").catch(() => null));
-  if (allowedModes.includes("bus")) candidates.push(computeBusRoute(from, to, access).catch(() => null));
-  if (allowedModes.includes("train") && dist > 20) candidates.push(computeTrainRoute(from, to, access).catch(() => null));
-  if (allowedModes.includes("plane") && dist > 150 && !(await isShortHaulFlightBanned(from, to))) {
-    candidates.push(computePlaneRoute(from, to, access).catch(() => null));
-  }
-
-  if (candidates.length === 0) return computeDirectRoute(from, to, "car");
-  const results = (await Promise.all(candidates)).filter(Boolean) as RouteResult[];
-  if (results.length === 0) return computeDirectRoute(from, to, "car");
-  return results.reduce((best, r) => r.totalDurationMinutes < best.totalDurationMinutes ? r : best);
-}
-
-export async function computeRoute(
-  from: { name: string; coords: LatLng },
-  to: { name: string; coords: LatLng },
-  modes: TransportMode[]
-): Promise<RouteResult> {
-  const access = extractAccessModes(modes);
-  if (modes.length === 1) {
-    switch (modes[0]) {
-      case "car": case "walking": return computeDirectRoute(from, to, modes[0]);
-      case "bus": return computeBusRoute(from, to, access);
-      case "plane":
-        if (await isShortHaulFlightBanned(from, to)) return computeTrainRoute(from, to, access);
-        return computePlaneRoute(from, to, access);
-      case "train": return computeTrainRoute(from, to, access);
-    }
-  }
-  return computeMultimodalRoute(from, to, modes);
 }

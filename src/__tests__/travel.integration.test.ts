@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { LatLng } from "@/src/types";
 import { computeOptions } from "@/src/services/travel";
-import { computeRoute, isShortHaulFlightBanned } from "@/src/utils/algorithms/routing";
+import { computeDirectRoute, computePlaneRoute, computeTrainRoute, isShortHaulFlightBanned } from "@/src/utils/algorithms/routing";
 import { priceEstimate } from "@/src/utils/travel";
 import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 import { airports } from "@/src/utils/constants/airports";
@@ -151,8 +151,8 @@ describe("integration : services/travel + routing + geodesic", () => {
     vi.restoreAllMocks();
   });
 
-  it("computeRoute(car) produit un unique segment voiture depuis OSRM", async () => {
-    const route = await computeRoute(PARIS, MARSEILLE, ["car"]);
+  it("computeDirectRoute(car) produit un unique segment voiture depuis OSRM", async () => {
+    const route = await computeDirectRoute(PARIS, MARSEILLE, "car");
 
     expect(route.segments).toHaveLength(1);
     expect(route.segments[0].mode).toBe("car");
@@ -161,8 +161,8 @@ describe("integration : services/travel + routing + geodesic", () => {
     expect(route.totalDistanceKm).toBe(route.segments[0].distanceKm);
   });
 
-  it("computeRoute(plane) choisit les aeroports les plus proches et integre le grand-cercle geodesique", async () => {
-    const route = await computeRoute(PARIS, MARSEILLE, ["plane"]);
+  it("computePlaneRoute choisit les aeroports les plus proches et integre le grand-cercle geodesique", async () => {
+    const route = await computePlaneRoute(PARIS, MARSEILLE, ["walking"]);
 
     // acces -> vol -> acces
     expect(route.segments).toHaveLength(3);
@@ -185,8 +185,8 @@ describe("integration : services/travel + routing + geodesic", () => {
     expect(flight.to.name).toBe(arr.name);
   });
 
-  it("computeRoute(train) tombe sur le fallback OpenRailRouting et reste multimodal", async () => {
-    const route = await computeRoute(PARIS, MARSEILLE, ["train"]);
+  it("computeTrainRoute tombe sur le fallback OpenRailRouting et reste multimodal", async () => {
+    const route = await computeTrainRoute(PARIS, MARSEILLE, ["walking"]);
 
     expect(route.segments.length).toBeGreaterThanOrEqual(3);
     expect(route.segments.some((s) => s.mode === "train")).toBe(true);
@@ -226,12 +226,6 @@ describe("integration : services/travel + routing + geodesic", () => {
   it("isShortHaulFlightBanned : vrai pour Paris-Bordeaux (<2h30), faux pour Paris-Marseille (>2h30)", async () => {
     expect(await isShortHaulFlightBanned(PARIS, BORDEAUX)).toBe(true);
     expect(await isShortHaulFlightBanned(PARIS, MARSEILLE)).toBe(false);
-  });
-
-  it("computeRoute(plane) sur une route interdite bascule automatiquement sur le train", async () => {
-    const route = await computeRoute(PARIS, BORDEAUX, ["plane"]);
-    expect(route.segments.some((s) => s.mode === "plane")).toBe(false);
-    expect(route.segments.some((s) => s.mode === "train")).toBe(true);
   });
 
   it("computeOptions sur une courte distance propose la marche et exclut l'avion", async () => {

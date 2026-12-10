@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { RouteOption, RouteSegment, TransportMode } from "@/src/types";
-import { changePoints, modeSummary, restoredHotelOptIn, stayNights, transferCount, transferLabel, tripTotal } from "@/src/utils/trip";
+import { modeSummary, restoredHotelOptIn, stayNights, transferCount, transferLabel, tripTotal } from "@/src/utils/trip";
 
 function seg(mode: TransportMode, from: string, to: string): RouteSegment {
   return {
@@ -35,10 +35,6 @@ describe("trip helpers", () => {
   it("counts transfers between vehicles only", () => {
     expect(transferCount(viaParis)).toBe(2);
     expect(transferLabel(viaParis)).toBe("2 changements");
-  });
-
-  it("lists the stations where you change", () => {
-    expect(changePoints(viaParis)).toEqual(["Paris Montparnasse", "Bordeaux"]);
   });
 
   it("summarises the modes", () => {

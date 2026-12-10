@@ -39,14 +39,6 @@ export interface TimedSegmentsParams {
   isReturn?: boolean;
 }
 
-export interface LegTiming {
-  departureTime?: string;
-  arrivalTime?: string;
-  departureDate?: string;
-  segments: RouteSegment[];
-  totalWaitMinutes: number;
-}
-
 export function resolveTimedSegments(params: TimedSegmentsParams): RouteSegment[] {
   const { option, journey, flights, date, arriveBy, leaveAfter, isReturn } = params;
   const rawSegments = option.route.segments || [];
@@ -203,21 +195,5 @@ export function resolveTimedSegments(params: TimedSegmentsParams): RouteSegment[
       waitTimeMinutes: waitTime,
     };
   });
-}
-
-export function getLegTiming(params: TimedSegmentsParams): LegTiming {
-  const segments = resolveTimedSegments(params);
-  const departureTime = segments[0]?.departureTime;
-  const arrivalTime = segments[segments.length - 1]?.arrivalTime;
-  const departureDate = departureTime ? dateOnly(departureTime) : params.date ? dateOnly(params.date) : undefined;
-  const totalWaitMinutes = segments.reduce((sum, s) => sum + (s.waitTimeMinutes || 0), 0);
-
-  return {
-    departureTime,
-    arrivalTime,
-    departureDate,
-    segments,
-    totalWaitMinutes,
-  };
 }
 

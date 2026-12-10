@@ -5,7 +5,6 @@ import {
   isSameStation,
   mergeSegments,
   countTransports,
-  countTransfers,
 } from "@/src/utils/algorithms/segments";
 
 function seg(
@@ -145,13 +144,11 @@ describe("countTransports", () => {
     ]);
     expect(c.total).toBe(2);
     expect(c.byMode).toEqual({ train: 2 });
-    expect(countTransfers(c)).toBe(1);
   });
 
   it("counts a direct car trip as one", () => {
     const c = countTransports([seg("A", "B", "car")]);
     expect(c.total).toBe(1);
-    expect(countTransfers(c)).toBe(0);
   });
 
   it("does not count a car access leg", () => {

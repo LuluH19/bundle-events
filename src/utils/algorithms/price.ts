@@ -16,28 +16,6 @@ export interface MainSpan {
 }
 
 /**
- * Contiguous runs of plane / train / bus (used for transfer counts / diagnostics).
- */
-export function ticketedSpans(option: RouteOption): MainSpan[] {
-  const segs = option.route.segments;
-  const spans: MainSpan[] = [];
-  for (let i = 0; i < segs.length; ) {
-    const mode = segs[i].mode;
-    if (!TICKETED.includes(mode)) {
-      i++;
-      continue;
-    }
-    let end = i;
-    while (end + 1 < segs.length && segs[end + 1].mode === mode) end++;
-    const run = segs.slice(i, end + 1);
-    const longest = run.reduce((a, b) => (b.distanceKm > a.distanceKm ? b : a));
-    spans.push({ mode, start: i, end, from: segs[i].from, to: segs[end].to, label: longest.label });
-    i = end + 1;
-  }
-  return spans;
-}
-
-/**
  * Whether a segment is sold as a long-distance ticket on Trainline/FlixBus.
  * Pure train/bus options always qualify; on a plane trip we skip short airport
  * shuttles (e.g. Orly → Paris ~25 km) that open empty Trainline searches.
@@ -67,14 +45,6 @@ export function bookableSpans(option: RouteOption): MainSpan[] {
     spans.push({ mode, start: best, end: best, from: s.from, to: s.to, label: s.label });
   }
   return spans;
-}
-
-/**
- * Stretch of the option sold as one ticket for the option's main mode.
- */
-export function mainSpan(option: RouteOption): MainSpan | null {
-  const spans = bookableSpans(option);
-  return spans.find((s) => s.mode === option.mode) ?? spans[0] ?? null;
 }
 
 export function carCost(km: number, fuelPricePerLitre: number): number {

@@ -30,11 +30,6 @@ export function modeSummary(option: RouteOption): string {
   return parts.length ? parts.join(" + ") : MODE_SHORT[option.mode];
 }
 
-export function changePoints(option: RouteOption): string[] {
-  const vehicles = vehicleSegments(option);
-  return vehicles.slice(0, -1).map((s) => s.to.name);
-}
-
 export function stayNights(checkin: string, checkout: string): number {
   if (!checkin || !checkout) return 1;
   const a = Date.parse(`${checkin.slice(0, 10)}T00:00:00Z`);

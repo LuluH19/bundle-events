@@ -10,9 +10,7 @@ import {
   carCost,
   combineQuotes,
   isLongDistanceTicket,
-  mainSpan,
   spanDepartureTime,
-  ticketedSpans,
   withQuote,
 } from "@/src/utils/algorithms/price";
 import { parseTrainlineQuote, type TrainlineSearchResponse } from "@/src/adapters/prices/trainline.adapter";
@@ -45,7 +43,7 @@ function opt(mode: TransportMode, segments: RouteSegment[], price = 50): RouteOp
   };
 }
 
-describe("bookableSpans / mainSpan", () => {
+describe("bookableSpans", () => {
   it("prices the longest train segment — same OD as the Trainline button", () => {
     const o = opt("train", [
       seg("walking", "Mont-Saint-Michel", "Pontorson", 8),
@@ -60,7 +58,6 @@ describe("bookableSpans / mainSpan", () => {
       from: { name: "Rennes" },
       to: { name: "Paris Montparnasse" },
     });
-    expect(mainSpan(o)?.from.name).toBe("Rennes");
   });
 
   it("quotes one plane leg and the longest train leg on multimodal options", () => {
@@ -75,7 +72,6 @@ describe("bookableSpans / mainSpan", () => {
       from: { name: "Vercelli" },
       to: { name: "Airport" },
     });
-    expect(ticketedSpans(o)).toHaveLength(3);
   });
 
   it("skips Orly→Paris airport shuttles for Trainline on plane options", () => {
@@ -87,9 +83,9 @@ describe("bookableSpans / mainSpan", () => {
     expect(bookableSpans(o).map((s) => s.mode)).toEqual(["plane"]);
   });
 
-  it("returns null for pure car / walking options", () => {
-    expect(mainSpan(opt("car", [seg("car", "A", "B", 200)]))).toBeNull();
-    expect(mainSpan(opt("walking", [seg("walking", "A", "B", 1)]))).toBeNull();
+  it("returns no span for pure car / walking options", () => {
+    expect(bookableSpans(opt("car", [seg("car", "A", "B", 200)]))).toEqual([]);
+    expect(bookableSpans(opt("walking", [seg("walking", "A", "B", 1)]))).toEqual([]);
   });
 });
 

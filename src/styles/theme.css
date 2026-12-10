@@ -24,20 +24,13 @@
 
   --color-ember: #d23f24;
   --color-ember-600: #b8361d;
-  --color-ember-700: #9e2e18;
   --color-ember-ink: #a8321a;
   --color-ember-soft: #fde8e3;
 
   --color-page: #f5f6fa;
   --color-mist: #ecedf3;
-  --color-cloud: #f8f9fc;
   --color-line: #e3e4ee;
-  --color-line-soft: #ebecf3;
-  --color-slate-ink: #45465f;
   --color-slate-500: #5a5b78;
   --color-slate-400: #6f7090;
   --color-slate-600: #45465f;
-  --color-muted: #6f7090;
-
-  --radius-card: 16px;
 }
