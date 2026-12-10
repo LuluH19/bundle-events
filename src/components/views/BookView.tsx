@@ -1,14 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import type { BookingKey, BookViewProps, HotelMapItem, RouteOption, TripSummary } from "@/src/types";
 import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/utils/booking";
 import { formatDay } from "@/src/utils/date";
 import { MODE_COLOR } from "@/src/utils/constants/transport";
 import { getHotelDistance } from "@/src/utils/hotel";
 import { formatDistance, formatDuration, timeOf, legCost, spanMinutes } from "@/src/utils/format";
-import { resolveTimedSegments } from "@/src/utils/trip";
+import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
 import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
@@ -253,7 +253,7 @@ function LegCard({
               booked={booked}
               option={option}
               onOpened={(l) =>
-                posthog.capture("transport_booking_opened", {
+                captureEvent("transport_booking_opened", {
                   booking_type: l.roundTrip ? "round_trip" : "one_way",
                   direction: item.key,
                   provider: l.provider,
@@ -349,7 +349,7 @@ function HotelCard({
             links={[{ href: link.href, provider: link.provider, external: true, mode: "walking" }]}
             booked={booked}
             bookable
-            onOpened={(l) => posthog.capture("hotel_booking_opened", { provider: l.provider })}
+            onOpened={(l) => captureEvent("hotel_booking_opened", { provider: l.provider })}
           />
           <BookedToggle booked={booked} onToggle={onToggle} />
           {onRemove && (

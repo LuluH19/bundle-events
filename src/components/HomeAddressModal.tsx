@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import type { HomeAddress } from "@/src/types";
 import { Sheet } from "@/src/components/Sheet";
 import { Button, IconHome, IconPin } from "@/src/components/ui";
@@ -69,7 +69,7 @@ export function HomeAddressModal({ open, current, onClose }: HomeAddressModalPro
     try {
       const home = await action();
       setSessionHome(home);
-      posthog.capture(event);
+      captureEvent(event);
       close();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue.");

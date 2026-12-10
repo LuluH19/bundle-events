@@ -1,11 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { HotelMapItem, Location, RouteOption, TripPreference } from "@/src/types";
 import { Sheet } from "@/src/components/Sheet";
-import { DateRangePicker, type DateSelection } from "@/src/components/DateRangePicker";
-import { OptionList } from "@/src/components/trip/OptionList";
-import { HotelPicker } from "@/src/components/trip/HotelPicker";
+import type { DateSelection } from "@/src/components/DateRangePicker";
 import { eventDays } from "@/src/utils/date";
+
+const DateRangePicker = dynamic(() => import("@/src/components/DateRangePicker").then((m) => m.DateRangePicker));
+const OptionList = dynamic(() => import("@/src/components/trip/OptionList").then((m) => m.OptionList));
+const HotelPicker = dynamic(() => import("@/src/components/trip/HotelPicker").then((m) => m.HotelPicker));
 
 export type Panel = "outbound" | "return" | "hotel" | "dates" | null;
 

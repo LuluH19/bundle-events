@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useSession } from "@/src/hooks/useCurrentUser";
-import { AuthModal } from "@/src/components/auth/AuthModal";
 import { IconUser } from "@/src/components/ui";
+
+const AuthModal = dynamic(() => import("@/src/components/auth/AuthModal").then((m) => m.AuthModal));
 
 const noopSubscribe = () => () => {};
 
@@ -32,7 +34,7 @@ export function AccountMenu() {
     };
   }, [menuOpen]);
 
-  if (session === undefined) return <div className="h-10 w-10 shrink-0 md:w-32" aria-hidden />;
+  if (session === undefined) return <div className="h-9 w-10 shrink-0 sm:w-32" aria-hidden />;
   if (!session.available) return null;
 
   const user = session.user;
@@ -42,12 +44,12 @@ export function AccountMenu() {
         <button
           type="button"
           onClick={() => setAuthOpen(true)}
-          className="flex shrink-0 items-center gap-2 rounded-full bg-white px-3 py-2 text-[13px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-page md:px-4"
+          className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-white px-3 text-[13px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-page md:px-4"
         >
           <IconUser /> <span className="hidden sm:inline">Se connecter</span>
           <span className="sr-only sm:hidden">Se connecter</span>
         </button>
-        {mounted && createPortal(<AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />, document.body)}
+        {mounted && authOpen && createPortal(<AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />, document.body)}
       </>
     );
   }

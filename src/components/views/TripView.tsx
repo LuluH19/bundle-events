@@ -6,7 +6,7 @@ import type { FlightInfo, RouteOption, TrainJourney, TripPreference, TripViewPro
 import { getHotelDistance } from "@/src/utils/hotel";
 import { formatDistance, timeOf, legCost } from "@/src/utils/format";
 import { dateOnly, formatDay } from "@/src/utils/date";
-import { resolveTimedSegments } from "@/src/utils/trip";
+import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
 import { LegFacts, SegmentList } from "@/src/components/trip/Leg";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap, TripMapDialog } from "@/src/components/trip/TripMap";

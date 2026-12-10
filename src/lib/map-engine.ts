@@ -1,5 +1,6 @@
 import type * as maplibregl from "maplibre-gl";
-import { mapboxConfig, mapConfig } from "@/src/config";
+import { mapboxConfig } from "@/src/config/mapbox";
+import { mapConfig } from "@/src/config/map";
 
 export type MapLib = typeof maplibregl;
 
@@ -21,12 +22,13 @@ async function styleReachable(url: string): Promise<boolean> {
 }
 
 async function maplibreEngine(): Promise<MapEngine> {
-  const lib = await import("maplibre-gl");
+  const [lib] = await Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]);
   return { name: "maplibre", lib, style: mapConfig.openFreeMapStyleUrl };
 }
 
 async function mapboxEngine(): Promise<MapEngine> {
-  const mapbox = (await import("mapbox-gl")).default;
+  const [mapboxModule] = await Promise.all([import("mapbox-gl"), import("mapbox-gl/dist/mapbox-gl.css")]);
+  const mapbox = mapboxModule.default;
   mapbox.accessToken = mapboxConfig.token;
   return { name: "mapbox", lib: mapbox as unknown as MapLib, style: mapboxConfig.styleUrl };
 }

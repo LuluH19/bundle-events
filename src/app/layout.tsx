@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree, JetBrains_Mono } from "next/font/google";
 import { CookieBanner } from "@/src/components/CookieBanner";
 import { VercelAnalytics } from "@/src/components/VercelAnalytics";
-import { siteConfig } from "@/src/config";
+import { siteConfig } from "@/src/config/site";
 import { FeedbackButton } from "@/src/components/feedback/FeedbackButton";
 import { buildJsonLd, serializeJsonLd } from "@/src/utils/seo";
 import "../styles/globals.css";
@@ -11,18 +11,22 @@ const figtree = Figtree({
   subsets: ["latin"],
   variable: "--font-figtree",
   display: "swap",
+  preload: false,
 });
 
 const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
+  weight: "800",
   variable: "--font-bricolage",
   display: "swap",
+  preload: false,
 });
 
 const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -75,7 +79,7 @@ export default function RootLayout({
         {children}
         <FeedbackButton />
         <CookieBanner />
-        <VercelAnalytics />
+        {process.env.VERCEL && <VercelAnalytics />}
       </body>
     </html>
   );

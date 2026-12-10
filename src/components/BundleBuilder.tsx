@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import type {
   BookedState,
   BookingKey,
@@ -32,25 +33,27 @@ import { useSession } from "@/src/hooks/useCurrentUser";
 import type { HomeAddress } from "@/src/types";
 import { cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents } from "@/src/services/events";
 import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
-import { computeOptions, fetchFlightInfo, fetchTrainInfo } from "@/src/services/travel";
-import { quoteOptions } from "@/src/services/prices";
 import { createBundle, updateBundle, fetchBundle } from "@/src/services/bundles";
-import { Header } from "@/src/components/layout/Header";
-import { Footer } from "@/src/components/layout/Footer";
 import { HomeView } from "@/src/components/views/HomeView";
-import { TripView } from "@/src/components/views/TripView";
-import { BookView } from "@/src/components/views/BookView";
-import { TripPanels, type Panel } from "@/src/components/trip/TripPanels";
-import { SaveBundleModal } from "@/src/components/SaveBundleModal";
-import { LoadingScreen } from "@/src/components/LoadingScreen";
+import type { Panel } from "@/src/components/trip/TripPanels";
 import { loadingCopy } from "@/src/utils/loading";
 import { parseVenueLink } from "@/src/utils/venue-link";
 import { readTripCache, writeTripCache, type TripCache } from "@/src/utils/trip-cache";
 import type { DateSelection } from "@/src/components/DateRangePicker";
 
+const TripView = dynamic(() => import("@/src/components/views/TripView").then((m) => m.TripView));
+const BookView = dynamic(() => import("@/src/components/views/BookView").then((m) => m.BookView));
+const TripPanels = dynamic(() => import("@/src/components/trip/TripPanels").then((m) => m.TripPanels));
+const SaveBundleModal = dynamic(() => import("@/src/components/SaveBundleModal").then((m) => m.SaveBundleModal));
+const LoadingScreen = dynamic(() => import("@/src/components/LoadingScreen").then((m) => m.LoadingScreen));
+
 interface BundleBuilderProps {
   uuid?: string;
   step: Step;
+  initialIdeas?: Venue[];
+  header: ReactNode;
+  footer: ReactNode;
+  heroBackground?: ReactNode;
 }
 
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -58,7 +61,7 @@ const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : 
 const VENUE_SEARCH_MIN_CHARS = 2;
 const VENUE_SEARCH_DEBOUNCE_MS = 150;
 
-export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
+export default function BundleBuilder({ uuid, step, initialIdeas, header, footer, heroBackground }: BundleBuilderProps) {
   const router = useRouter();
   const [cached] = useState(() => readTripCache(uuid));
   const snap = cached?.snapshot;
@@ -179,7 +182,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
           return;
         }
         const d = record.data || ({} as BundleSnapshot);
-        posthog.capture("bundle_opened", { step: stepRef.current, round_trip: d.roundTrip ?? true });
+        captureEvent("bundle_opened", { step: stepRef.current, round_trip: d.roundTrip ?? true });
         setDeparture(d.departure ?? null);
         setVenue(d.venue ?? null);
         setCheckin(d.checkin ?? "");
@@ -280,10 +283,13 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     const key = `${departure.coords.lat},${departure.coords.lng}|${venue.coords.lat},${venue.coords.lng}`;
     if (optionsKeyRef.current === key) return;
     let cancelled = false;
-    Promise.all([
-      computeOptions({ name: departure.name, coords: departure.coords }, { name: venue.name, coords: venue.coords }),
-      computeOptions({ name: venue.name, coords: venue.coords }, { name: departure.name, coords: departure.coords }),
-    ])
+    import("@/src/services/travel")
+      .then(({ computeOptions }) =>
+        Promise.all([
+          computeOptions({ name: departure.name, coords: departure.coords }, { name: venue.name, coords: venue.coords }),
+          computeOptions({ name: venue.name, coords: venue.coords }, { name: departure.name, coords: departure.coords }),
+        ])
+      )
       .then(([outOpts, retOpts]) => {
         if (cancelled) return;
         const pref = preferenceRef.current ?? "fast";
@@ -307,14 +313,20 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     if (outTimesKeyRef.current === key) return;
     let cancelled = false;
     const search = outboundSearch(checkin, arriveBy || undefined, new Date());
-    const jobs: Promise<unknown>[] = [];
-    if (outbound.route.segments.some((s) => s.mode === "train") && search) {
-      jobs.push(fetchTrainInfo(departure.coords, venue.coords, search.iso, search.represents).then((j) => !cancelled && setOutboundTrains(j)));
-    }
-    if (outbound.mode === "plane") {
-      jobs.push(fetchFlightInfo(departure.coords, venue.coords, checkin).then((f) => !cancelled && setOutboundFlights(f)));
-    }
-    Promise.all(jobs)
+    const needTrain = outbound.route.segments.some((s) => s.mode === "train") && search;
+    const needPlane = outbound.mode === "plane";
+    if (!needTrain && !needPlane) return;
+    import("@/src/services/travel")
+      .then(({ fetchTrainInfo, fetchFlightInfo }) => {
+        const jobs: Promise<unknown>[] = [];
+        if (needTrain && search) {
+          jobs.push(fetchTrainInfo(departure.coords, venue.coords, search.iso, search.represents).then((j) => !cancelled && setOutboundTrains(j)));
+        }
+        if (needPlane) {
+          jobs.push(fetchFlightInfo(departure.coords, venue.coords, checkin).then((f) => !cancelled && setOutboundFlights(f)));
+        }
+        return Promise.all(jobs);
+      })
       .then(() => {
         if (!cancelled) outTimesKeyRef.current = key;
       })
@@ -330,14 +342,20 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     if (retTimesKeyRef.current === key) return;
     let cancelled = false;
     const search = returnSearch(returnDate, leaveAfter || undefined, new Date(), dayTrip ? arriveBy || undefined : undefined, dayTrip);
-    const jobs: Promise<unknown>[] = [];
-    if (ret.route.segments.some((s) => s.mode === "train") && search) {
-      jobs.push(fetchTrainInfo(venue.coords, departure.coords, search.iso, search.represents).then((j) => !cancelled && setReturnTrains(j)));
-    }
-    if (ret.mode === "plane") {
-      jobs.push(fetchFlightInfo(venue.coords, departure.coords, returnDate).then((f) => !cancelled && setReturnFlights(f)));
-    }
-    Promise.all(jobs)
+    const needTrain = ret.route.segments.some((s) => s.mode === "train") && search;
+    const needPlane = ret.mode === "plane";
+    if (!needTrain && !needPlane) return;
+    import("@/src/services/travel")
+      .then(({ fetchTrainInfo, fetchFlightInfo }) => {
+        const jobs: Promise<unknown>[] = [];
+        if (needTrain && search) {
+          jobs.push(fetchTrainInfo(venue.coords, departure.coords, search.iso, search.represents).then((j) => !cancelled && setReturnTrains(j)));
+        }
+        if (needPlane) {
+          jobs.push(fetchFlightInfo(venue.coords, departure.coords, returnDate).then((f) => !cancelled && setReturnFlights(f)));
+        }
+        return Promise.all(jobs);
+      })
       .then(() => {
         if (!cancelled) retTimesKeyRef.current = key;
       })
@@ -355,7 +373,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     if (outPricesKeyRef.current === key && outboundOptions.every((o) => o.quote)) return;
     let cancelled = false;
     setOutPricesLoading(true);
-    quoteOptions(outboundOptions, search)
+    import("@/src/services/prices")
+      .then(({ quoteOptions }) => quoteOptions(outboundOptions, search))
       .then((quoted) => {
         if (cancelled) return;
         outPricesKeyRef.current = key;
@@ -379,7 +398,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     if (retPricesKeyRef.current === key && returnOptions.every((o) => o.quote)) return;
     let cancelled = false;
     setRetPricesLoading(true);
-    quoteOptions(returnOptions, search)
+    import("@/src/services/prices")
+      .then(({ quoteOptions }) => quoteOptions(returnOptions, search))
       .then((quoted) => {
         if (cancelled) return;
         retPricesKeyRef.current = key;
@@ -478,7 +498,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
       const label = await reverseGeocode(coords);
       if (source === "auto" && departureTouchedRef.current) return;
       departureFromGeoRef.current = source === "auto";
-      posthog.capture("departure_selected", { source: source === "auto" ? "geolocation_auto" : "geolocation" });
+      captureEvent("departure_selected", { source: source === "auto" ? "geolocation_auto" : "geolocation" });
       setDeparture({ id: `dep-${Date.now()}`, name: label.split(",")[0], coords, type: "departure", address: label });
       setDepSearch(label);
       setDepResults([]);
@@ -508,7 +528,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const handlePickDeparture = (r: DepartureSuggestion, source: "search" | "home_address" | "home_address_auto" = "search") => {
     departureTouchedRef.current = true;
     departureFromGeoRef.current = false;
-    posthog.capture("departure_selected", { source });
+    captureEvent("departure_selected", { source });
     setDeparture({ id: `dep-${Date.now()}`, name: r.displayName.split(",")[0], coords: r.coords, type: "departure", address: r.address });
     setDepSearch(r.displayName);
     setDepResults([]);
@@ -559,7 +579,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const handlePickVenue = (v: Venue, source: VenuePickSource) => {
     const provider = venueProvider(v.id);
     venueMetaRef.current = { city: v.city, provider };
-    posthog.capture("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
+    captureEvent("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
     setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address, startDate: v.startDate, endDate: v.endDate });
     const eventDates = eventTripDates(v.startDate, v.endDate, localIsoDate(new Date()));
     if (eventDates) {
@@ -617,7 +637,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
       changed || d.arriveBy !== arriveBy || d.leaveAfter !== leaveAfter;
     if (changed && track) {
       const oneDay = isSameDayTrip(roundTrip, d.checkin, d.checkout);
-      posthog.capture("dates_selected", {
+      captureEvent("dates_selected", {
         round_trip: roundTrip,
         same_day: oneDay,
         nights: roundTrip && d.checkout && !oneDay ? stayNights(d.checkin, d.checkout) : 0,
@@ -659,7 +679,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     });
 
   const handlePreference = (p: TripPreference) => {
-    posthog.capture("preference_selected", { preference: p });
+    captureEvent("preference_selected", { preference: p });
     setPreference(p);
     const out = pickOption(outboundOptions, p);
     const back = pickOption(returnOptions, p);
@@ -684,7 +704,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
 
   const handleSelectOutbound = (id: string) => {
     if (id === selectedOutboundId) return;
-    posthog.capture("travel_option_selected", { direction: "outbound", transport_mode: outboundOptions.find((o) => o.id === id)?.mode });
+    captureEvent("travel_option_selected", { direction: "outbound", transport_mode: outboundOptions.find((o) => o.id === id)?.mode });
     setSelectedOutboundId(id);
     setOutboundTrains([]);
     setOutboundFlights([]);
@@ -694,7 +714,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
 
   const handleSelectReturn = (id: string) => {
     if (id === selectedReturnId) return;
-    posthog.capture("travel_option_selected", { direction: "return", transport_mode: returnOptions.find((o) => o.id === id)?.mode });
+    captureEvent("travel_option_selected", { direction: "return", transport_mode: returnOptions.find((o) => o.id === id)?.mode });
     setSelectedReturnId(id);
     setReturnTrains([]);
     setReturnFlights([]);
@@ -703,7 +723,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   };
 
   const handleChooseHotel = (h: HotelMapItem) => {
-    posthog.capture("hotel_selected", { has_price: Boolean(h.pricePerNight), has_rating: Boolean(h.stars || h.rating) });
+    captureEvent("hotel_selected", { has_price: Boolean(h.pricePerNight), has_rating: Boolean(h.stars || h.rating) });
     setHotelOptIn(true);
     setSelectedHotel(h);
     setPreference(null);
@@ -711,7 +731,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   };
 
   const handleAddHotel = () => {
-    posthog.capture("hotel_opt_in", { enabled: true });
+    captureEvent("hotel_opt_in", { enabled: true });
     setHotelOptIn(true);
     if (selectedHotel) return;
     const next = venue && hotelResults.length ? pickHotel(hotelResults, venue.coords, preferenceRef.current ?? "fast") : null;
@@ -724,7 +744,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   };
 
   const handleRemoveHotel = () => {
-    posthog.capture("hotel_opt_in", { enabled: false });
+    captureEvent("hotel_opt_in", { enabled: false });
     setHotelOptIn(false);
     setSelectedHotel(null);
     unbook(["hotel"]);
@@ -733,7 +753,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   const handleToggleBooked = (key: BookingKey) => {
     setBooked((b) => {
       const value = !b[key];
-      posthog.capture("booking_marked", { item: key, booked: value });
+      captureEvent("booking_marked", { item: key, booked: value });
       return { ...b, [key]: value };
     });
   };
@@ -802,7 +822,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     try {
       const snapshot = buildSnapshot();
       const id = await createBundle(snapshot);
-      posthog.capture("bundle_composed", {
+      captureEvent("bundle_composed", {
         round_trip: roundTrip,
         same_day: sameDay,
         hotel_nights: withHotel ? nights : 0,
@@ -860,7 +880,7 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header />
+      {header}
 
       <main className="flex-1">
         {step === "home" && (
@@ -888,6 +908,8 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
             canCompose={canCompose}
             composing={composing}
             onCompose={handleCompose}
+            initialIdeas={initialIdeas}
+            heroBackground={heroBackground}
           />
         )}
 
@@ -926,34 +948,36 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         )}
       </main>
 
-      <Footer bottomSpace={step === "trip" ? "mobile" : step === "book" ? "always" : "none"} />
+      {footer}
 
-      <TripPanels
-        panel={panel}
-        onClose={() => setPanel(null)}
-        roundTrip={roundTrip}
-        onRoundTrip={step === "home" ? handleRoundTrip : undefined}
-        dates={{ checkin, checkout, arriveBy, leaveAfter }}
-        stayCheckout={stayCheckout}
-        onDates={handleDates}
-        outboundOptions={outboundOptions}
-        returnOptions={returnOptions}
-        selectedOutboundId={selectedOutboundId}
-        selectedReturnId={selectedReturnId}
-        optionsLoading={optionsLoading}
-        pricesLoading={pricesLoading}
-        onSelectOutbound={handleSelectOutbound}
-        onSelectReturn={handleSelectReturn}
-        hotels={hotelResults}
-        venue={venue}
-        selectedHotel={selectedHotel}
-        preference={preference ?? "fast"}
-        hotelRadius={hotelRadius}
-        onHotelRadius={setHotelRadius}
-        hotelLoading={hotelLoading}
-        hotelError={hotelError}
-        onChooseHotel={handleChooseHotel}
-      />
+      {panel !== null && (
+        <TripPanels
+          panel={panel}
+          onClose={() => setPanel(null)}
+          roundTrip={roundTrip}
+          onRoundTrip={step === "home" ? handleRoundTrip : undefined}
+          dates={{ checkin, checkout, arriveBy, leaveAfter }}
+          stayCheckout={stayCheckout}
+          onDates={handleDates}
+          outboundOptions={outboundOptions}
+          returnOptions={returnOptions}
+          selectedOutboundId={selectedOutboundId}
+          selectedReturnId={selectedReturnId}
+          optionsLoading={optionsLoading}
+          pricesLoading={pricesLoading}
+          onSelectOutbound={handleSelectOutbound}
+          onSelectReturn={handleSelectReturn}
+          hotels={hotelResults}
+          venue={venue}
+          selectedHotel={selectedHotel}
+          preference={preference ?? "fast"}
+          hotelRadius={hotelRadius}
+          onHotelRadius={setHotelRadius}
+          hotelLoading={hotelLoading}
+          hotelError={hotelError}
+          onChooseHotel={handleChooseHotel}
+        />
+      )}
 
       {shareOpen && uuid && <SaveBundleModal bundleId={uuid} onClose={() => setShareOpen(false)} />}
 

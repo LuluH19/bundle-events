@@ -9,7 +9,7 @@ import { formatDistance } from "@/src/utils/format";
 import { hotelConditions } from "@/src/utils/fare-conditions";
 import { pickHotel } from "@/src/utils/algorithms/recommend";
 import { Dropdown } from "@/src/components/Dropdown";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { getHotelBookingLink } from "@/src/utils/booking";
 import { IconBed, IconCheck, IconExternal, IconMap, IconStar } from "@/src/components/ui";
 
@@ -185,7 +185,7 @@ export function HotelPicker({ hotels, venue, selected, preference, radius, onRad
                       target="_blank"
                       rel="noopener noreferrer"
                       title="Vérifier la disponibilité sur Booking.com"
-                      onClick={() => posthog.capture("hotel_availability_opened", { provider: "Booking.com" })}
+                      onClick={() => captureEvent("hotel_availability_opened", { provider: "Booking.com" })}
                       className="flex items-center gap-1 rounded-full px-3 py-2 text-[13px] font-semibold text-ink ring-1 ring-inset ring-line transition-colors hover:bg-mist"
                     >
                       Voir sur Booking <IconExternal size={13} />
