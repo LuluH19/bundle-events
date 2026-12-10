@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
-import dynamic from "next/dynamic";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Button } from "@/src/components/ui";
 import { getConsent, OPEN_CONSENT_EVENT, setConsent, subscribeConsent } from "@/src/lib/consent";
 import type { StoredConsent } from "@/src/utils/consent";
 
-const Sheet = dynamic(() => import("@/src/components/Sheet").then((m) => m.Sheet));
+const Sheet = lazy(() => import("@/src/components/Sheet").then((m) => ({ default: m.Sheet })));
 
 const UNKNOWN = "unknown" as const;
 
@@ -70,7 +69,8 @@ export function CookieBanner() {
       )}
 
       {settingsOpen && (
-        <Sheet open={settingsOpen} title="Gérer les cookies" onClose={() => setSettingsOpen(false)} variant="modal">
+        <Suspense fallback={null}>
+          <Sheet open={settingsOpen} title="Gérer les cookies" onClose={() => setSettingsOpen(false)} variant="modal">
         <div className="grid gap-3">
           <div className="rounded-xl bg-page p-4">
             <div className="flex items-center justify-between gap-3">
@@ -104,7 +104,8 @@ export function CookieBanner() {
           </Link>
           .
         </p>
-        </Sheet>
+          </Sheet>
+        </Suspense>
       )}
     </>
   );

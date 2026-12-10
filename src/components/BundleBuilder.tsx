@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
-import dynamic from "next/dynamic";
+import { lazy, Suspense, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { captureEvent } from "@/src/lib/consent";
 import type {
@@ -41,11 +40,11 @@ import { parseVenueLink } from "@/src/utils/venue-link";
 import { readTripCache, writeTripCache, type TripCache } from "@/src/utils/trip-cache";
 import type { DateSelection } from "@/src/components/DateRangePicker";
 
-const TripView = dynamic(() => import("@/src/components/views/TripView").then((m) => m.TripView));
-const BookView = dynamic(() => import("@/src/components/views/BookView").then((m) => m.BookView));
-const TripPanels = dynamic(() => import("@/src/components/trip/TripPanels").then((m) => m.TripPanels));
-const SaveBundleModal = dynamic(() => import("@/src/components/SaveBundleModal").then((m) => m.SaveBundleModal));
-const LoadingScreen = dynamic(() => import("@/src/components/LoadingScreen").then((m) => m.LoadingScreen));
+const TripView = lazy(() => import("@/src/components/views/TripView").then((m) => ({ default: m.TripView })));
+const BookView = lazy(() => import("@/src/components/views/BookView").then((m) => ({ default: m.BookView })));
+const TripPanels = lazy(() => import("@/src/components/trip/TripPanels").then((m) => ({ default: m.TripPanels })));
+const SaveBundleModal = lazy(() => import("@/src/components/SaveBundleModal").then((m) => ({ default: m.SaveBundleModal })));
+const LoadingScreen = lazy(() => import("@/src/components/LoadingScreen").then((m) => ({ default: m.LoadingScreen })));
 
 interface BundleBuilderProps {
   uuid?: string;
@@ -873,7 +872,11 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
   const openPanel = (p: PanelKind) => setPanel(p);
 
   if (uuid && !hydrated) {
-    return <LoadingScreen />;
+    return (
+      <Suspense fallback={null}>
+        <LoadingScreen />
+      </Suspense>
+    );
   }
 
   const missingSearch = step !== "home" && (!departure || !venue);
@@ -927,61 +930,79 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
           </div>
         )}
 
-        {step === "trip" && !missingSearch && optionsLoading && !outbound && <LoadingScreen embedded {...loadingCopy(roundTrip, withHotel)} />}
+        {step === "trip" && !missingSearch && optionsLoading && !outbound && (
+          <Suspense fallback={null}>
+            <LoadingScreen embedded {...loadingCopy(roundTrip, withHotel)} />
+          </Suspense>
+        )}
 
         {step === "trip" && !missingSearch && !(optionsLoading && !outbound) && (
-          <TripView trip={trip} onGo={go} onOpenPanel={openPanel} onPreference={handlePreference} onAddHotel={handleAddHotel} onRemoveHotel={handleRemoveHotel} />
+          <Suspense fallback={null}>
+            <TripView trip={trip} onGo={go} onOpenPanel={openPanel} onPreference={handlePreference} onAddHotel={handleAddHotel} onRemoveHotel={handleRemoveHotel} />
+          </Suspense>
         )}
 
         {step === "book" && !missingSearch && (
-          <BookView
-            bundleId={uuid ?? null}
-            trip={trip}
-            booked={booked}
-            onToggleBooked={handleToggleBooked}
-            onGo={go}
-            onOpenPanel={openPanel}
-            onShare={() => setShareOpen(true)}
-            onAddHotel={handleAddHotel}
-            onRemoveHotel={handleRemoveHotel}
-          />
+          <Suspense fallback={null}>
+            <BookView
+              bundleId={uuid ?? null}
+              trip={trip}
+              booked={booked}
+              onToggleBooked={handleToggleBooked}
+              onGo={go}
+              onOpenPanel={openPanel}
+              onShare={() => setShareOpen(true)}
+              onAddHotel={handleAddHotel}
+              onRemoveHotel={handleRemoveHotel}
+            />
+          </Suspense>
         )}
       </main>
 
       {footer}
 
       {panel !== null && (
-        <TripPanels
-          panel={panel}
-          onClose={() => setPanel(null)}
-          roundTrip={roundTrip}
-          onRoundTrip={step === "home" ? handleRoundTrip : undefined}
-          dates={{ checkin, checkout, arriveBy, leaveAfter }}
-          stayCheckout={stayCheckout}
-          onDates={handleDates}
-          outboundOptions={outboundOptions}
-          returnOptions={returnOptions}
-          selectedOutboundId={selectedOutboundId}
-          selectedReturnId={selectedReturnId}
-          optionsLoading={optionsLoading}
-          pricesLoading={pricesLoading}
-          onSelectOutbound={handleSelectOutbound}
-          onSelectReturn={handleSelectReturn}
-          hotels={hotelResults}
-          venue={venue}
-          selectedHotel={selectedHotel}
-          preference={preference ?? "fast"}
-          hotelRadius={hotelRadius}
-          onHotelRadius={setHotelRadius}
-          hotelLoading={hotelLoading}
-          hotelError={hotelError}
-          onChooseHotel={handleChooseHotel}
-        />
+        <Suspense fallback={null}>
+          <TripPanels
+            panel={panel}
+            onClose={() => setPanel(null)}
+            roundTrip={roundTrip}
+            onRoundTrip={step === "home" ? handleRoundTrip : undefined}
+            dates={{ checkin, checkout, arriveBy, leaveAfter }}
+            stayCheckout={stayCheckout}
+            onDates={handleDates}
+            outboundOptions={outboundOptions}
+            returnOptions={returnOptions}
+            selectedOutboundId={selectedOutboundId}
+            selectedReturnId={selectedReturnId}
+            optionsLoading={optionsLoading}
+            pricesLoading={pricesLoading}
+            onSelectOutbound={handleSelectOutbound}
+            onSelectReturn={handleSelectReturn}
+            hotels={hotelResults}
+            venue={venue}
+            selectedHotel={selectedHotel}
+            preference={preference ?? "fast"}
+            hotelRadius={hotelRadius}
+            onHotelRadius={setHotelRadius}
+            hotelLoading={hotelLoading}
+            hotelError={hotelError}
+            onChooseHotel={handleChooseHotel}
+          />
+        </Suspense>
       )}
 
-      {shareOpen && uuid && <SaveBundleModal bundleId={uuid} onClose={() => setShareOpen(false)} />}
+      {shareOpen && uuid && (
+        <Suspense fallback={null}>
+          <SaveBundleModal bundleId={uuid} onClose={() => setShareOpen(false)} />
+        </Suspense>
+      )}
 
-      {composing && <LoadingScreen overlay {...loadingCopy(roundTrip, withHotel)} />}
+      {composing && (
+        <Suspense fallback={null}>
+          <LoadingScreen overlay {...loadingCopy(roundTrip, withHotel)} />
+        </Suspense>
+      )}
     </div>
   );
 }

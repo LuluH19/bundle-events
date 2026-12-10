@@ -6,7 +6,7 @@ import type { BookingKey, BookViewProps, HotelMapItem, RouteOption, TripSummary 
 import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/utils/booking";
 import { formatDay } from "@/src/utils/date";
 import { MODE_COLOR } from "@/src/utils/constants/transport";
-import { getHotelDistance } from "@/src/utils/hotel";
+import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
 import { formatDistance, formatDuration, timeOf, legCost, spanMinutes } from "@/src/utils/format";
 import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
 import type { FlightInfo, TrainJourney } from "@/src/types";
@@ -14,7 +14,7 @@ import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
 import { SaveToAccount } from "@/src/components/trip/SaveToAccount";
-import { HotelConditionsLine, walkingMinutes } from "@/src/components/trip/HotelPicker";
+import { HotelConditionsLine } from "@/src/components/trip/HotelConditionsLine";
 import { transportConditions } from "@/src/utils/fare-conditions";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap } from "@/src/components/trip/TripMap";

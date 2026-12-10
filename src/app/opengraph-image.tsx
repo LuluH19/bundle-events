@@ -24,7 +24,6 @@ export default async function Image() {
           gap: 56,
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={starSrc} width={300} height={300} alt="" />
         <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
           <div style={{ fontSize: 30, fontWeight: 700, color: "#F96C1A", letterSpacing: 4, textTransform: "uppercase" }}>

@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { captureEvent } from "@/src/lib/consent";
 import type { HomeViewProps, LatLng, Venue } from "@/src/types";
@@ -12,7 +11,7 @@ import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, Ico
 import { Dropdown } from "@/src/components/Dropdown";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 
-const MyBundles = dynamic(() => import("@/src/components/MyBundles").then((m) => m.MyBundles));
+const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({ default: m.MyBundles })));
 
 interface Suggestion {
   key: string;
@@ -368,7 +367,11 @@ export function HomeView(props: HomeViewProps) {
         </div>
       </section>
 
-      {user && <MyBundles />}
+      {user && (
+        <Suspense fallback={null}>
+          <MyBundles />
+        </Suspense>
+      )}
 
       <section className="mx-auto max-w-6xl px-4 pt-12 md:px-8">
         <div className="grid gap-3 md:grid-cols-3">

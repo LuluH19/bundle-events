@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import dynamic from "next/dynamic";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useSession } from "@/src/hooks/useCurrentUser";
 import { IconUser } from "@/src/components/ui";
 
-const AuthModal = dynamic(() => import("@/src/components/auth/AuthModal").then((m) => m.AuthModal));
+const AuthModal = lazy(() => import("@/src/components/auth/AuthModal").then((m) => ({ default: m.AuthModal })));
 
 const noopSubscribe = () => () => {};
 
@@ -49,7 +48,14 @@ export function AccountMenu() {
           <IconUser /> <span className="hidden sm:inline">Se connecter</span>
           <span className="sr-only sm:hidden">Se connecter</span>
         </button>
-        {mounted && authOpen && createPortal(<AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />, document.body)}
+        {mounted &&
+          authOpen &&
+          createPortal(
+            <Suspense fallback={null}>
+              <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+            </Suspense>,
+            document.body,
+          )}
       </>
     );
   }

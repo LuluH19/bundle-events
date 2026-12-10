@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type {
   BundleSnapshot,
@@ -23,9 +22,9 @@ import { CityIdeas, SearchField } from "@/src/components/views/HomeView";
 import { IconCalendar, IconPin, IconSearch, IconTicket } from "@/src/components/ui";
 import type { DateSelection } from "@/src/components/DateRangePicker";
 
-const DateRangePicker = dynamic(() => import("@/src/components/DateRangePicker").then((m) => m.DateRangePicker));
-const MyBundles = dynamic(() => import("@/src/components/MyBundles").then((m) => m.MyBundles));
-const LoadingScreen = dynamic(() => import("@/src/components/LoadingScreen").then((m) => m.LoadingScreen));
+const DateRangePicker = lazy(() => import("@/src/components/DateRangePicker").then((m) => ({ default: m.DateRangePicker })));
+const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({ default: m.MyBundles })));
+const LoadingScreen = lazy(() => import("@/src/components/LoadingScreen").then((m) => ({ default: m.LoadingScreen })));
 
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const VENUE_SEARCH_MIN_CHARS = 2;
@@ -534,7 +533,11 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
         </div>
       </section>
 
-      {user && <MyBundles />}
+      {user && (
+        <Suspense fallback={null}>
+          <MyBundles />
+        </Suspense>
+      )}
 
       {reasons}
 
@@ -554,24 +557,30 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
       />
 
       {datesOpen && (
-        <DateRangePicker
-          open={datesOpen}
-          onClose={() => setDatesOpen(false)}
-          roundTrip={roundTrip}
-          onRoundTripChange={(v) => {
-            setRoundTrip(v);
-            if (!v) {
-              setCheckout("");
-              setLeaveAfter("");
-            }
-          }}
-          value={{ checkin, checkout, arriveBy, leaveAfter }}
-          onApply={handleDates}
-          eventDates={eventDays(venue?.startDate, venue?.endDate)}
-        />
+        <Suspense fallback={null}>
+          <DateRangePicker
+            open={datesOpen}
+            onClose={() => setDatesOpen(false)}
+            roundTrip={roundTrip}
+            onRoundTripChange={(v) => {
+              setRoundTrip(v);
+              if (!v) {
+                setCheckout("");
+                setLeaveAfter("");
+              }
+            }}
+            value={{ checkin, checkout, arriveBy, leaveAfter }}
+            onApply={handleDates}
+            eventDates={eventDays(venue?.startDate, venue?.endDate)}
+          />
+        </Suspense>
       )}
 
-      {composing && <LoadingScreen overlay {...loadingCopy(roundTrip, withHotel)} />}
+      {composing && (
+        <Suspense fallback={null}>
+          <LoadingScreen overlay {...loadingCopy(roundTrip, withHotel)} />
+        </Suspense>
+      )}
     </div>
   );
 }
