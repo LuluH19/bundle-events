@@ -408,10 +408,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
   return (
     <div>
       <section className="relative z-10 bg-nuit pb-14 pt-12 md:pb-20 md:pt-20">
-        <div className="absolute inset-0 overflow-hidden">
-          {heroBackground}
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(22,21,58,0.78),rgba(22,21,58,0.9))]" />
-        </div>
+        <div className="absolute inset-0 overflow-hidden">{heroBackground}</div>
         <div className="relative mx-auto max-w-6xl px-4 md:px-8">
           {heroHeading}
 
