@@ -135,7 +135,7 @@ describe("mergeSegments", () => {
 });
 
 describe("countTransports", () => {
-  it("does not count walking and derives transfers", () => {
+  it("does not count walking", () => {
     const c = countTransports([
       seg("Home", "Gare A", "walking"),
       seg("Gare A", "Gare B", "train", { label: "RER A" }),
