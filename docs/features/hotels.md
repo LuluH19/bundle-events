@@ -14,7 +14,7 @@ Les deux adapters lèvent une erreur en cas d'échec (plus de `[]` silencieux), 
 ## API & utils
 
 - `/api/hotels/search` → LiteAPI, tri `pricePerNight` croissant, puis chaîne de repli (hôtels déjà vus autour de la salle sans prix → Overpass → `[]`). Détails : [cache des APIs](../architecture/api-cache.md).
-- `src/utils/hotel.ts` : `getHotelDistance(hotel, venue)` (haversine, `null` si inconnu) ; `deduplicateHotels` (fusion coord + nom flou, non câblé).
+- `src/utils/hotel.ts` : `getHotelDistance(hotel, venue)` (haversine, `null` si inconnu).
 
 ## Choix automatique (`src/utils/algorithms/recommend.ts`)
 

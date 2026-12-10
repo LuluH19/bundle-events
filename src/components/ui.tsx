@@ -1,6 +1,6 @@
 "use client";
 
-import type { TransportMode, IconProps, EyebrowProps, ChipProps, ButtonProps } from "@/src/types";
+import type { TransportMode, IconProps, ButtonProps } from "@/src/types";
 
 /* ─────────────────────────────────────────────────────────────
    Icons — stroke-based, inherit currentColor.
@@ -152,22 +152,6 @@ export function IconStar({ size = 14, className }: IconProps) {
     </svg>
   );
 }
-export function IconLeaf({ size = 14, className }: IconProps) {
-  return (
-    <svg {...base(size, className)}>
-      <path d="M4 20c0-8 6-14 16-14 0 10-6 14-16 14Z" />
-      <path d="M4 20c2-5 5-8 9-10" />
-    </svg>
-  );
-}
-export function IconWifi({ size = 14, className }: IconProps) {
-  return (
-    <svg {...base(size, className)}>
-      <path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8 15.5a5 5 0 0 1 8 0" />
-      <circle cx="12" cy="19" r="0.8" fill="currentColor" />
-    </svg>
-  );
-}
 export function IconCheck({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size, className)}>
@@ -219,22 +203,6 @@ export function IconBed({ size = 16, className }: IconProps) {
       <path d="M3 18v-7h13a4 4 0 0 1 4 4v3" />
       <path d="M3 14h17M3 9V6M3 18v2M20 18v2" />
       <path d="M7 11V9.5A1.5 1.5 0 0 1 8.5 8h2A1.5 1.5 0 0 1 12 9.5V11" />
-    </svg>
-  );
-}
-export function IconBag({ size = 16, className }: IconProps) {
-  return (
-    <svg {...base(size, className)}>
-      <path d="M6 8h12l-1 12H7L6 8Z" />
-      <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-    </svg>
-  );
-}
-export function IconSparkle({ size = 24, className }: IconProps) {
-  return (
-    <svg {...base(size, className)}>
-      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" />
-      <path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />
     </svg>
   );
 }
@@ -298,29 +266,6 @@ export const MODE_ICON: Record<TransportMode, (p: IconProps) => React.ReactEleme
 /* ─────────────────────────────────────────────────────────────
    Small UI primitives
    ───────────────────────────────────────────────────────────── */
-export function Eyebrow({
-  children,
-  className = "",
-  tone = "ember",
-}: EyebrowProps) {
-  const color =
-    tone === "ember" ? "text-ember-ink" : tone === "navy" ? "text-navy-500" : "text-slate-400";
-  return <div className={`eyebrow ${color} ${className}`}>{children}</div>;
-}
-
-export function Chip({
-  children,
-  className = "",
-}: ChipProps) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-ember-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-ember-ink ${className}`}
-    >
-      {children}
-    </span>
-  );
-}
-
 export function Button({
   children,
   onClick,

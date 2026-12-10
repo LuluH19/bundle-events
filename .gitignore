@@ -47,3 +47,6 @@ next-env.d.ts
 
 # lighthouse ci
 /.lighthouseci/
+
+# playwright
+/test-results/

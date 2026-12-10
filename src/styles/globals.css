@@ -59,19 +59,6 @@ body {
   text-transform: uppercase;
 }
 
-/* Frosted glass panels (hero search card, map overlays) */
-.glass {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-}
-
-.glass-dark {
-  background: rgba(0, 17, 58, 0.55);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-}
-
 /* Slim custom scrollbar for scroll regions */
 .scroll-slim::-webkit-scrollbar {
   width: 8px;

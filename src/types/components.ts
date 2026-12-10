@@ -16,17 +16,6 @@ export interface TravelMapProps {
   fitPadding?: number;
 }
 
-export interface EyebrowProps {
-  children: ReactNode;
-  className?: string;
-  tone?: "ember" | "navy" | "muted";
-}
-
-export interface ChipProps {
-  children: ReactNode;
-  className?: string;
-}
-
 export interface ButtonProps {
   children: ReactNode;
   onClick?: () => void;

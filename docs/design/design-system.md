@@ -51,7 +51,7 @@ Source unique : `MODE_COLOR` dans `src/utils/constants/transport.ts`, utilisée 
 
 ## Composants
 
-- **`ui.tsx`** — icônes SVG (`IconExternal`, `IconChevron`, `IconCalendar`, `IconInfo` ajoutées), `MODE_ICON`, primitives `Eyebrow`, `Chip`, `Button`.
+- **`ui.tsx`** — icônes SVG (`IconExternal`, `IconChevron`, `IconCalendar`, `IconInfo` ajoutées), `MODE_ICON`, primitive `Button`.
 - **`Sheet.tsx`** — panneau générique : feuille qui monte du bas sur mobile ; sur ordinateur tiroir latéral (`variant="drawer"`) ou fenêtre centrée (`variant="modal"`). Échap ferme, défilement de la page bloqué.
 - **`feedback/FeedbackButton.tsx`** — bouton flottant « Ton avis » en bas à gauche, sur toutes les pages (monté dans `app/layout.tsx`) : pastille blanche `ring-line` avec ombre, pastille `ink` + `IconChat`, `IconExternal`. Il ouvre le quiz dans un nouvel onglet (`feedbackConfig.quizUrl`, `src/config/feedback.ts`). `z-30`, donc sous les `Sheet` ; sur Ton voyage il remonte au-dessus de la barre Total + Réserver sur mobile (`bottom-[88px] lg:bottom-5`). À gauche pour ne pas gêner « Partager », en bas à droite sur Réserver. Jamais rouge : le `billet` reste à l'action principale.
 - **`feedback/EndOfTripQuiz.tsx`** — sur Réserver, une `Sheet` modale « Ton voyage est prêt ! » s'ouvre 6 s (`endPopupDelayMs`) après que le visiteur a fait son choix sur les cookies, jamais par-dessus le bandeau cookies : rappel que c'est un projet étudiant, bouton sombre « Répondre au quiz ↗ » et bouton « Plus tard ». Fermée ou quiz ouvert (depuis la fenêtre ou le bouton flottant), elle ne revient plus sur ce navigateur (`localStorage` `be-quiz-seen`, lu dans un `try/catch`).

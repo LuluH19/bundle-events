@@ -75,5 +75,4 @@ export function tripTotal(params: {
   return { outbound, hotel, ret, total: outbound + hotel + ret, allLive };
 }
 
-export { resolveTimedSegments, getLegTiming } from "@/src/utils/algorithms/timed-segments";
-export type { TimedSegmentsParams, LegTiming } from "@/src/utils/algorithms/timed-segments";
+export { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";

@@ -5,7 +5,6 @@ import { MODE_COLOR, MODE_META, MODE_SHORT } from "@/src/utils/constants/transpo
 import { formatDistance, formatDuration, timeOf, spanMinutes } from "@/src/utils/format";
 import { formatDay } from "@/src/utils/date";
 import { modeSummary, transferLabel } from "@/src/utils/trip";
-import { diffMinutesIso } from "@/src/utils/algorithms/timed-segments";
 import { MODE_ICON } from "@/src/components/ui";
 
 export function ModeBar({ option }: { option: RouteOption }) {
@@ -156,43 +155,5 @@ export function SegmentList({
         );
       })}
     </ol>
-  );
-}
-
-export function TrainTimes({ journeys }: { journeys: TrainJourney[] }) {
-  const j = journeys[0];
-  if (!j) return null;
-  return (
-    <div className="rounded-xl bg-page p-3">
-      <p className="text-[12px] font-semibold text-slate-500">Horaires SNCF pour ce jour</p>
-      <ul className="mt-1.5 grid gap-2 text-[13px]">
-        {j.trains.map((t, i) => {
-          const next = j.trains[i + 1];
-          const waitTime =
-            t.waitTimeAfterMinutes ??
-            (next?.departureTime && t.arrivalTime
-              ? Math.max(0, diffMinutesIso(t.arrivalTime, next.departureTime))
-              : undefined);
-
-          return (
-            <li key={i} className="grid gap-1">
-              <div className="flex flex-wrap items-center gap-x-2">
-                <span className="font-mono font-bold tabular-nums text-ink">
-                  {timeOf(t.departureTime)} → {timeOf(t.arrivalTime)}
-                </span>
-                <span className="text-slate-600">
-                  {t.name} {t.number} · {t.departureStation} → {t.arrivalStation}
-                </span>
-              </div>
-              {waitTime != null && waitTime > 0 && (
-                <span className="w-fit rounded-md bg-billet-soft px-2 py-0.5 text-[11px] font-semibold text-ink">
-                  Correspondance à {t.arrivalStation} · {formatDuration(waitTime)} d&apos;attente
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
   );
 }

@@ -21,7 +21,6 @@
     "@opentelemetry/sdk-logs": "^3.1.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
-    "@types/mapbox-gl": "^3.5.0",
     "@vercel/analytics": "^2.0.1",
     "mapbox-gl": "^3.34.2",
     "maplibre-gl": "^6.17.0",

@@ -40,10 +40,6 @@ export function setConsent(analytics: ConsentChoice) {
   listeners.forEach((l) => l());
 }
 
-export function openConsentSettings() {
-  window.dispatchEvent(new Event(OPEN_CONSENT_EVENT));
-}
-
 export function startAnalytics() {
   const token = process.env.POSTHOG_PROJECT_TOKEN;
   const host = process.env.POSTHOG_HOST;

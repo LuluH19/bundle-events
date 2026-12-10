@@ -1,12 +1,5 @@
 import { LatLng } from "./latlng";
 
-export interface Station {
-  id: string;
-  name: string;
-  coords: LatLng;
-  sncfId: string;
-}
-
 export interface BusStation {
   id: string;
   name: string;
