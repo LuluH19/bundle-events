@@ -16,11 +16,11 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 
 | Événement | Fichier | Propriétés |
 |---|---|---|
-| `departure_selected` | `BundleBuilder.tsx` | `source` (`search`, `geolocation`, `geolocation_auto`, `home_address` : option « Domicile », `home_address_auto` : départ rempli avec l'adresse du compte) |
-| `venue_selected` | `BundleBuilder.tsx` | `source` (`search` : champ de recherche, `manual` : adresse saisie après « Saisis son adresse », `home_ideas` : carte « Des idées de sortie », `events_page` : carte de la page `/evenements`), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `address` : adresse choisie dans le champ événement, `opendata`), `city`, `has_date` |
+| `departure_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `source` (`search`, `geolocation`, `geolocation_auto`, `home_address` : option « Domicile », `home_address_auto` : départ rempli avec l'adresse du compte) |
+| `venue_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `source` (`search` : champ de recherche, `manual` : adresse saisie après « Saisis son adresse », `home_ideas` : carte « Des idées de sortie », `events_page` : carte de la page `/evenements`), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `address` : adresse choisie dans le champ événement, `opendata`), `city`, `has_date` |
 | `event_ideas_filtered` | `views/HomeView.tsx` | `city` (ville choisie, ou `Toutes`), `category` (id de la catégorie, ou `Tout`), `date` (période « Quand » : `all`, `today`, `weekend`, `week`, `month` ou `day`) |
-| `dates_selected` | `BundleBuilder.tsx` | `round_trip`, `same_day`, `nights` (nuits entre l'aller et le retour, 0 en aller simple ou dans la journée), `has_arrive_by`, `has_leave_after`. Envoyé seulement si les dates changent. |
-| `bundle_composed` | `BundleBuilder.tsx` | `round_trip`, `same_day`, `hotel_nights`, `city`, `venue_provider`, `outbound_mode`, `return_mode`, `preference`, `estimated_total_eur` (arrondi, `null` si inconnu) |
+| `dates_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `round_trip`, `same_day`, `nights` (nuits entre l'aller et le retour, 0 en aller simple ou dans la journée), `has_arrive_by`, `has_leave_after`. Envoyé seulement si les dates changent. |
+| `bundle_composed` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `round_trip`, `same_day`, `hotel_nights`, `city`, `venue_provider`, `outbound_mode`, `return_mode`, `preference`, `estimated_total_eur` (arrondi, `null` si inconnu) |
 
 `venue_provider` est déduit du préfixe de l'identifiant posé par `src/adapters/events` (`src/utils/analytics.ts`).
 
@@ -41,7 +41,9 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 |---|---|---|
 | `transport_booking_opened` | `views/BookView.tsx` | `booking_type` (`round_trip`, `one_way`), `direction`, `provider`, `transport_mode` |
 | `hotel_booking_opened` | `views/BookView.tsx` | `provider` |
+| `book_step_opened` | `BundleBuilder.tsx` | `round_trip`, `with_hotel`. `with_hotel` : un hôtel est choisi. Envoyé au clic sur « Réserver » dans Ton voyage (carte du total ou barre mobile), à chaque passage de Ton voyage à Réserver. Pas envoyé à l'ouverture directe d'un lien `/{uuid}/reserver` (issue #260). |
 | `booking_marked` | `BundleBuilder.tsx` | `item` (`outbound`, `hotel`, `return`), `booked` |
+| `bundle_fully_booked` | `views/BookView.tsx` | `items` (réservations à cocher : aller, retour d'un aller-retour, même quand il est « Inclus » dans l'A/R, hôtel s'il y en a un), `round_trip`, `with_hotel` (un hôtel est choisi). Envoyé quand le dernier « J'ai réservé » est coché, ou quand « Retirer l'hôtel » laisse uniquement des trajets déjà cochés (« Tout est réservé, bon concert ! »). Rien n'est envoyé tant que le retour ou l'hôtel manquent parce qu'ils chargent encore. Décocher puis recocher le renvoie (issue #260). |
 
 ### Partage et sauvegarde
 
@@ -59,11 +61,19 @@ Côté serveur, `src/lib/posthog-logs.ts` envoie des **logs** OpenTelemetry (pas
 
 ## Collecte automatique du SDK
 
-Configurée dans `src/instrumentation-client.ts` :
+Configurée dans `posthog.init` (`startAnalytics`, `src/lib/consent.ts`), appelé depuis `src/instrumentation-client.ts` :
 
 - pages vues et pages quittées, autocapture des clics, exceptions ;
 - heatmaps (`capture_heatmaps`), dead clicks (`capture_dead_clicks`) ;
 - web vitals et timings réseau (`capture_performance`).
+
+### Signaux de friction
+
+| Événement | Déclencheur | Insight |
+|---|---|---|
+| `$rageclick` | Plusieurs clics rapides au même endroit (autocapture) | Frustration |
+| `$dead_click` | Clic sans effet visible : pas de changement de page, de DOM ni de défilement peu après (`capture_dead_clicks`) | Frustration |
+| `$exception` | Erreur JavaScript non attrapée (`capture_exceptions`), ou envoyée par `captureException` (`src/lib/consent.ts`) | Erreurs JavaScript |
 
 Le replay de session s'active dans les réglages du projet PostHog (Settings, Session replay), pas dans le code.
 
@@ -101,7 +111,7 @@ Ce que font les visiteurs sur le site.
 
 | Insight | Définition |
 |---|---|
-| Parcours de réservation | Funnel sur 1 jour : `$pageview` sur `/`, `venue_selected`, `departure_selected`, `bundle_composed`, `transport_booking_opened` |
+| Parcours de réservation | Funnel sur 7 jours, 4 étapes (issue #260) : voir ci-dessous |
 | Conversion par source | Funnel `$pageview` sur `/` puis `bundle_composed`, ventilé par `$referring_domain` |
 | Bundles composés | `bundle_composed` par jour, ventilé par `round_trip` |
 | Événements choisis par ville | `venue_selected` ventilé par `city` |
@@ -115,5 +125,25 @@ Ce que font les visiteurs sur le site.
 | Frustration | `$rageclick` et `$dead_click` ventilés par `$pathname` |
 | Erreurs JavaScript | `$exception` par jour |
 | Web vitals (p75) | LCP et INP, 75e percentile de `$web_vitals` |
+
+#### Parcours de réservation (issue #260)
+
+| Étape | Événement | Déclencheur |
+|---|---|---|
+| 1. Page accueil | `$pageview` avec `$pathname` = `/` | Chargement de l'accueil (automatique) |
+| 2. Page comparatif | `bundle_composed` | Clic sur « Voir mon voyage » : le bundle est créé et on arrive sur Ton voyage |
+| 3. Page Bundle | `book_step_opened` | Clic sur « Réserver » dans Ton voyage |
+| 4. Bundle complété | `bundle_fully_booked` | Clic sur le dernier « J'ai réservé » (ou « Retirer l'hôtel » quand les trajets sont déjà cochés) |
+
+Fenêtre de 7 jours : on coche souvent « J'ai réservé » après avoir payé chez le vendeur, parfois le lendemain depuis « Mes voyages ». Les étapes 3 et 4 restent à 0 tant que la version qui envoie leurs événements n'est pas en production.
+
+Les étapes qui précèdent « Voir mon voyage » ont chacune un déclencheur, donné par `source` :
+
+| Événement | Clic | Saisie manuelle | Préremplissage |
+|---|---|---|---|
+| `venue_selected` | `search` (suggestion), `home_ideas` (carte « Des idées de sortie »), `events_page` (carte de `/evenements`) | `manual` : mode « Saisis son adresse », puis choix d'une adresse proposée | aucun |
+| `departure_selected` | `search` (suggestion), `geolocation` (« Utiliser ma position »), `home_address` (« Domicile ») | aucun : le départ vient toujours d'une suggestion | `geolocation_auto` (position déjà autorisée), `home_address_auto` (adresse du compte) |
+
+Un funnel PostHog est ordonné : une étape ne compte que si son événement arrive **après** celui de l'étape précédente. L'ancienne version (`$pageview` /, `venue_selected`, `departure_selected`, `bundle_composed`, `transport_booking_opened`) perdait à « Départ choisi » tous ceux qui avaient choisi le départ **avant** l'événement, alors que la barre de recherche commence par le départ et que la géolocalisation ou l'adresse du compte le remplit dès l'ouverture : sur les 90 jours précédant le 11 décembre 2026, 16 des 33 personnes qui avaient composé un bundle n'y apparaissaient pas. Pour suivre le choix de l'événement et du départ, regarder `venue_selected` et `departure_selected` séparément (insights « Origine du choix d'événement »...), pas dans ce funnel.
 
 Les propriétés ajoutées par l'issue #185 (`city`, `source`, `venue_provider`...) n'apparaissent qu'après le déploiement : les données plus anciennes tombent dans la valeur vide.
