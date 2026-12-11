@@ -70,7 +70,7 @@ export const AI_CRAWLERS = [
   "MistralAI-User",
 ];
 
-const PRIVATE_PATHS = ["/api/", "/ingest/", "/connexion", "/inscription", "/compte"];
+const PRIVATE_PATHS = ["/api/", "/ingest/", "/connexion", "/inscription/", "/compte", "/admin"];
 
 export function buildRobots(baseUrl: string = siteConfig.url): MetadataRoute.Robots {
   return {

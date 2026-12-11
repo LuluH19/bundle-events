@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { authConfig } from "@/src/config/auth";
 import { Button } from "@/src/components/ui";
 import { logIn, requestPasswordReset, requestSignupLink } from "@/src/services/account";
@@ -78,7 +78,7 @@ export function LoginForm({ onSwitch, onSuccess }: { onSwitch: (m: AuthMode) => 
     e.preventDefault();
     const ok = await run(() => logIn({ email: email.trim().toLowerCase(), password, remember }));
     if (ok) {
-      posthog.capture("login_succeeded", { remember });
+      captureEvent("login_succeeded", { remember });
       onSuccess();
     }
   };
@@ -109,7 +109,7 @@ export function SignupRequestForm({ onSwitch }: { onSwitch: (m: AuthMode) => voi
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await run(() => requestSignupLink(email.trim().toLowerCase()), "sent");
-    if (ok) posthog.capture("signup_link_requested");
+    if (ok) captureEvent("signup_link_requested");
   };
 
   if (status === "sent") {
@@ -156,7 +156,7 @@ export function ForgotForm({ onSwitch }: { onSwitch: (m: AuthMode) => void }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await run(() => requestPasswordReset(email.trim().toLowerCase()), "sent");
-    if (ok) posthog.capture("password_reset_requested");
+    if (ok) captureEvent("password_reset_requested");
   };
 
   if (status === "sent") {

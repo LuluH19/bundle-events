@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import type { RouteOption, TransportMode, TripPreference } from "@/src/types";
 import { optionBadges } from "@/src/utils/algorithms/recommend";
 import { formatDuration } from "@/src/utils/format";
@@ -35,7 +35,7 @@ export function OptionList({ direction, options, selectedId, loading, pricesLoad
   const visible = filterByModes(options, active);
 
   const applyModes = (next: TransportMode[]) => {
-    posthog.capture("transport_filter_changed", {
+    captureEvent("transport_filter_changed", {
       direction,
       modes: next.length ? next : ["all"],
       results: filterByModes(options, next).length,

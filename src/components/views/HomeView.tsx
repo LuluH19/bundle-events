@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import Image from "next/image";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import type { HomeViewProps, LatLng, Venue } from "@/src/types";
-import { searchEventIdeas } from "@/src/services/events";
 import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
 import { nearestCity } from "@/src/utils/places";
 import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
-import { MyBundles } from "@/src/components/MyBundles";
 import { Dropdown } from "@/src/components/Dropdown";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
+
+const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({ default: m.MyBundles })));
 
 interface Suggestion {
   key: string;
@@ -35,7 +34,7 @@ interface SearchFieldProps {
   loading?: boolean;
 }
 
-function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false }: SearchFieldProps) {
+export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
   const open = focus && !selected && (suggestions.length > 0 || loading);
@@ -135,12 +134,14 @@ const CITIES = EVENT_CITIES;
 const ALL_CITIES = "Toutes";
 const ALL_CATEGORIES = { id: "", label: "Tout" };
 
-function CityIdeas({ onPick, near }: { onPick: (v: Venue) => void; near: LatLng | null }) {
+export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) => void; near: LatLng | null; initialIdeas?: Venue[] }) {
   const [chosenCity, setCity] = useState<string | null | undefined>(undefined);
   const nearby = near ? nearestCity(near, CITIES) : null;
   const city = chosenCity === undefined ? nearby : chosenCity;
   const [category, setCategory] = useState("");
-  const [ideas, setIdeas] = useState<Record<string, Venue[]>>({});
+  const [ideas, setIdeas] = useState<Record<string, Venue[]>>((): Record<string, Venue[]> =>
+    initialIdeas?.length ? { [`|${ALL_CITIES}`]: initialIdeas } : {},
+  );
   const key = `${category}|${city ?? ALL_CITIES}`;
   const results = ideas[key];
   const loading = results === undefined;
@@ -149,7 +150,8 @@ function CityIdeas({ onPick, near }: { onPick: (v: Venue) => void; near: LatLng 
   useEffect(() => {
     if (ideas[key] !== undefined) return;
     let cancelled = false;
-    searchEventIdeas(city ? [city] : CITIES, category || undefined)
+    import("@/src/services/events")
+      .then(({ searchEventIdeas }) => searchEventIdeas(city ? [city] : CITIES, category || undefined))
       .catch(() => [] as Venue[])
       .then((r) => {
         if (!cancelled) setIdeas((prev) => ({ ...prev, [key]: r }));
@@ -168,6 +170,7 @@ function CityIdeas({ onPick, near }: { onPick: (v: Venue) => void; near: LatLng 
         </div>
         <Link
           href={city ? `/evenements#${cityAnchor(city)}` : "/evenements"}
+          prefetch={false}
           className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[14px] font-bold text-ink ring-1 ring-inset ring-line hover:bg-mist"
         >
           Voir tous les événements <IconArrow size={14} />
@@ -179,7 +182,7 @@ function CityIdeas({ onPick, near }: { onPick: (v: Venue) => void; near: LatLng 
           value={category}
           options={[ALL_CATEGORIES, ...EVENT_CATEGORIES].map((c) => ({ value: c.id, label: c.label }))}
           onChange={(next) => {
-            posthog.capture("event_ideas_filtered", { city: city ?? ALL_CITIES, category: next || ALL_CATEGORIES.label });
+            captureEvent("event_ideas_filtered", { city: city ?? ALL_CITIES, category: next || ALL_CATEGORIES.label });
             setCategory(next);
           }}
         />
@@ -189,7 +192,7 @@ function CityIdeas({ onPick, near }: { onPick: (v: Venue) => void; near: LatLng 
           options={[ALL_CITIES, ...CITIES].map((c) => ({ value: c, label: c }))}
           onChange={(value) => {
             const next = value === ALL_CITIES ? null : value;
-            posthog.capture("event_ideas_filtered", { city: next ?? ALL_CITIES, category: category || ALL_CATEGORIES.label });
+            captureEvent("event_ideas_filtered", { city: next ?? ALL_CITIES, category: category || ALL_CATEGORIES.label });
             setCity(next);
           }}
         />
@@ -255,20 +258,19 @@ export function HomeView(props: HomeViewProps) {
     canCompose,
     composing,
     onCompose,
+    initialIdeas,
+    heroBackground,
   } = props;
   const user = useCurrentUser();
 
   return (
     <div>
       <section className="relative z-10 bg-nuit pb-14 pt-12 md:pb-20 md:pt-20">
-        <div className="absolute inset-0 overflow-hidden">
-          <Image src="/images/concert-crowd-hd.jpg" alt="" fill priority sizes="100vw" className="object-cover" />
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(22,21,58,0.78),rgba(22,21,58,0.9))]" />
-        </div>
+        <div className="absolute inset-0 overflow-hidden">{heroBackground}</div>
         <div className="relative mx-auto max-w-6xl px-4 md:px-8">
           <span className="eyebrow text-white/70">Concerts · matchs · festivals</span>
-          <h1 className="mt-3 max-w-[16ch] font-display text-[40px] font-extrabold leading-[1] tracking-[-0.02em] text-white md:text-[64px]">
-            Tu as ton billet ? On s&apos;occupe du reste.
+          <h1 className="mt-3 max-w-[20ch] font-display text-[34px] font-extrabold leading-[1.05] tracking-[-0.02em] text-white md:text-[56px]">
+            Tu veux aller à un évènement&nbsp;? On t&apos;organise le déplacement.
           </h1>
 
           <form
@@ -362,24 +364,34 @@ export function HomeView(props: HomeViewProps) {
         </div>
       </section>
 
-      {user && <MyBundles />}
+      {user && (
+        <Suspense fallback={null}>
+          <MyBundles />
+        </Suspense>
+      )}
 
-      <section className="mx-auto max-w-6xl px-4 pt-12 md:px-8">
-        <div className="grid gap-3 md:grid-cols-3">
+      <section aria-labelledby="home-reasons" className="mx-auto max-w-6xl px-4 pt-12 md:px-8">
+        <h2 id="home-reasons" className="eyebrow text-slate-500">
+          Comment ça marche
+        </h2>
+        <ul className="mt-4 grid gap-6 md:grid-cols-3 md:gap-8">
           {REASONS.map((r) => (
-            <div key={r.title} className="grid gap-1.5 rounded-2xl bg-white p-5 ring-1 ring-line">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ember-soft text-ember">
+            <li key={r.title} className="flex gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ember-soft text-ember" aria-hidden>
                 <r.icon size={20} />
               </span>
-              <b className="text-[16px] text-ink">{r.title}</b>
-              <p className="text-[14px] text-slate-500">{r.text}</p>
-            </div>
+              <span className="min-w-0">
+                <b className="block text-[16px] text-ink">{r.title}</b>
+                <span className="mt-1 block text-[14px] text-slate-500">{r.text}</span>
+              </span>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
       <CityIdeas
         near={departure?.coords ?? null}
+        initialIdeas={initialIdeas}
         onPick={(v) => {
           onPickVenue(v, "home_ideas");
           const card = document.getElementById("search-card");

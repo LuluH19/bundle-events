@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import BundleBuilder from "@/src/components/BundleBuilder";
+import { HeroBackground } from "@/src/components/HeroBackground";
+import { Footer } from "@/src/components/layout/Footer";
+import { Header } from "@/src/components/layout/Header";
 import { STEPS, type Step } from "@/src/types";
 import { NOINDEX_ROBOTS } from "@/src/utils/seo";
 import { isUuid } from "@/src/utils/uuid";
@@ -26,7 +29,15 @@ export default async function BundlePage({
   if (!isUuid(uuid)) notFound();
 
   if (!step || step.length === 0) {
-    return <BundleBuilder uuid={uuid} step="home" />;
+    return (
+      <BundleBuilder
+        uuid={uuid}
+        step="home"
+        header={<Header />}
+        footer={<Footer bottomSpace="none" />}
+        heroBackground={<HeroBackground />}
+      />
+    );
   }
 
   if (step.length !== 1) notFound();
@@ -38,5 +49,14 @@ export default async function BundlePage({
   if (!match) notFound();
 
   const current: Step = match.id;
-  return <BundleBuilder uuid={uuid} step={current} />;
+  const bottomSpace = current === "trip" ? "mobile" : current === "book" ? "always" : "none";
+  return (
+    <BundleBuilder
+      uuid={uuid}
+      step={current}
+      header={<Header />}
+      footer={<Footer bottomSpace={bottomSpace} />}
+      heroBackground={current === "home" ? <HeroBackground /> : undefined}
+    />
+  );
 }

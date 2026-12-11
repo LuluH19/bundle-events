@@ -7,7 +7,7 @@ import {
   interpolateGreatCircle,
   estimateFlightDuration,
 } from "./geodesic";
-import { openRailwayRoutingConfig } from "@/src/config";
+import { openRailwayRoutingConfig } from "@/src/config/openrailwayrouting";
 import { fetchRoadRoute } from "@/src/services/road-routing";
 import { mergeSegments, countTransports } from "./segments";
 import { removeEmptySegments } from "@/src/utils/algorithms/empty-segments";

@@ -78,6 +78,25 @@ async function stubNetwork(page: Page) {
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
   );
 
+  await page.route("**/api/events/search**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        venues: [
+          {
+            id: "accor-arena",
+            name: "Accor Arena",
+            address: "8 Bd de Bercy, 75012 Paris",
+            coords: { lat: 48.8388, lng: 2.3786 },
+            city: "Paris",
+          },
+        ],
+        eventSource: null,
+      }),
+    })
+  );
+
   // 3) Geocodage direct Mapbox (ajoute apres => priorite plus haute)
   await page.route("**/search/geocode/v6/forward**", (route) =>
     route.fulfill({

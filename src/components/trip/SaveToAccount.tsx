@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { useSession } from "@/src/hooks/useCurrentUser";
 import { AuthModal } from "@/src/components/auth/AuthModal";
 import { Button, IconBookmark, IconCheck } from "@/src/components/ui";
@@ -93,7 +93,7 @@ export function SaveToAccount({ bundleId }: { bundleId: string }) {
     setError("");
     try {
       setStatus(await saveBundleToAccount(bundleId));
-      posthog.capture("bundle_saved_to_account");
+      captureEvent("bundle_saved_to_account");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue.");
     } finally {

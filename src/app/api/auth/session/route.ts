@@ -7,7 +7,7 @@ export async function GET() {
   return Response.json(
     {
       available: authAvailable(),
-      user: user ? { email: user.email, pseudo: user.pseudo, home: user.home, hasPassword: user.hasPassword } : null,
+      user: user ? { email: user.email, pseudo: user.pseudo, home: user.home, hasPassword: user.hasPassword, isAdmin: user.isAdmin } : null,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

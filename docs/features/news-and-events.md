@@ -8,7 +8,7 @@ Deux sections publiques, faites pour le référencement : `/actualites` (article
 
 ### Où sont les articles
 
-Un article = un fichier JSON dans `src/content/news/<slug>.json`. Pas de base de données ni de lib Markdown : le contenu est une liste de blocs typés (`h2`, `p`, `ul`, type `NewsArticle` dans `src/types/news.ts`), rendus par React, donc sans HTML brut ni risque d'injection.
+Un article = un fichier JSON dans `src/content/news/<slug>.json`. Pas de base de données ni de lib Markdown : le contenu est une liste de blocs typés (`h2`, `p`, `ul`, `img`, type `NewsArticle` dans `src/types/news.ts`), rendus par React, donc sans HTML brut ni risque d'injection.
 
 ```json
 {
@@ -20,25 +20,33 @@ Un article = un fichier JSON dans `src/content/news/<slug>.json`. Pas de base de
   "author": "Équipe Bundle Events",
   "tags": ["SNCF", "vacances de Noël 2026"],
   "lead": "Le chapeau, affiché en gras sous le titre.",
-  "blocks": [{ "type": "h2", "text": "…" }, { "type": "p", "text": "…" }, { "type": "ul", "items": ["…"] }],
+  "cover": { "src": "/images/news/hellfest.jpg", "alt": "…", "width": 1600, "height": 900, "caption": "…", "credit": "…" },
+  "blocks": [
+    { "type": "h2", "text": "…" },
+    { "type": "p", "text": "…" },
+    { "type": "ul", "items": ["…"] },
+    { "type": "img", "image": { "src": "…", "alt": "…", "width": 1200, "height": 800 } }
+  ],
   "sources": [{ "title": "…", "publisher": "…", "url": "https://…" }]
 }
 ```
 
-`updatedAt` est facultatif. `parseNewsArticle` (`src/utils/news.ts`) valide chaque fichier et fait échouer la build et les tests s'il ne respecte pas les règles : slug en minuscules et tirets égal au nom du fichier, titre de 70 caractères au plus, description de 110 à 160 caractères, dates `AAAA-MM-JJ`, au moins un `h2`, au moins deux sources en `https`. `src/__tests__/news.test.ts` charge tous les fichiers réels du dossier, donc un article mal formé est bloqué en CI.
+`updatedAt` et `cover` (image en avant) sont facultatifs. `parseNewsArticle` (`src/utils/news.ts`) valide chaque fichier et fait échouer la build et les tests s'il ne respecte pas les règles : slug en minuscules et tirets égal au nom du fichier, titre de 70 caractères au plus, description de 110 à 160 caractères, dates `AAAA-MM-JJ`, au moins un `h2`, au moins deux sources en `https`. Une image (`cover` ou bloc `img`) a un texte alternatif (200 caractères max), une largeur et une hauteur en pixels, une légende (300) et un crédit (120) facultatifs ; sa source est un chemin de `public/` ou un fichier du bucket `news-images` (`isNewsImageSrc` : https, pas de `..`, pas de paramètres). `src/__tests__/news.test.ts` charge tous les fichiers réels du dossier, donc un article mal formé est bloqué en CI.
 
 Les articles sont créés avec le skill d'équipe `bundle-news` (dépôt bundle-events-skills), qui cherche l'actualité, recoupe les faits et écrit le fichier.
 
+Un admin peut aussi publier, modifier ou supprimer un article directement sur le site, sans pull request : voir [Administration](./admin.md). Ces articles sont rangés dans la table `news_articles`, au même format et avec les mêmes règles de validation. `getAllNews()` (`src/services/news.ts`, asynchrone) fusionne les deux sources ; en cas de slug commun, le fichier l'emporte. Si la base ne répond pas, seuls les fichiers sont affichés.
+
 ### Pages
 
-- `/actualites` (`src/app/actualites/page.tsx`) : liste du plus récent au plus ancien (`getAllNews`, `src/services/news.ts`, lu au build).
-- `/actualites/<slug>` (`src/app/actualites/[slug]/page.tsx`) : générée au build (`generateStaticParams`, `dynamicParams = false`, un slug inconnu donne 404). Titre sans le suffixe « · Bundle Events » (`title.absolute`) pour rester sous ~60 caractères dans Google. Open Graph `article` avec dates et tags, JSON-LD `NewsArticle` + `BreadcrumbList` (`buildNewsArticleJsonLd`), image de partage propre à l'article (`opengraph-image.tsx` du même dossier), encart « Organiser mon voyage », sources en liens externes, « À lire aussi ».
+- `/actualites` (`src/app/actualites/page.tsx`) : liste du plus récent au plus ancien, avec l'image en avant en haut de la carte quand il y en a une (`getAllNews`, `src/services/news.ts`). Générée au build puis régénérée à la demande après chaque écriture de l'admin (`revalidate = 3600` en filet de sécurité).
+- `/actualites/<slug>` (`src/app/actualites/[slug]/page.tsx`) : générée au build (`generateStaticParams`) ; un article publié depuis l'admin après le build est rendu à la première visite (`dynamicParams = true`) puis mis en cache. Un slug inconnu donne 404. Titre sans le suffixe « · Bundle Events » (`title.absolute`) pour rester sous ~60 caractères dans Google. image en avant sous le chapeau et images du contenu (`components/news/NewsFigure.tsx`, `next/image`, légende et « Photo : crédit »), Open Graph `article` avec dates et tags, JSON-LD `NewsArticle` + `BreadcrumbList` (`buildNewsArticleJsonLd`, l'image en avant en premier dans `image`), image de partage propre à l'article (`opengraph-image.tsx` du même dossier : l'image en avant en fond avec le titre si elle est en JPEG ou PNG, sinon le visuel aux couleurs du site), encart « Organiser mon voyage », sources en liens externes, « À lire aussi ».
 
 ## Page Événements
 
 `/evenements` (`src/app/evenements/page.tsx`) liste les événements à venir des villes de `EVENT_CITIES` (`src/utils/constants/cities.ts`, les mêmes que les puces de l'accueil), au plus `eventsConfig.eventsPageLimit` (12) par ville, via `listCityEvents` (`src/services/event-search.ts`) : mêmes sources et même cache partagé que « Des idées de sortie ». Rendu côté serveur et régénéré toutes les 6 h (`revalidate = 21600`), donc lisible par les moteurs. Une ville sans résultat est masquée ; si tout échoue, un message renvoie vers la recherche.
 
-Chaque carte est un lien `venueLink(v)` (`src/utils/venue-link.ts`) vers l'accueil : `/?evenement=<nom>&lat=…&lng=…&id=…&ville=…&adresse=…&date=…`. Au chargement de l'accueil, `BundleBuilder` lit ces paramètres (`parseVenueLink` : nom requis, coordonnées valides, textes tronqués à 200 caractères), présélectionne l'événement comme un clic dans la recherche (source analytics `events_page`) puis remet l'URL à `/`.
+Chaque carte est un lien `venueLink(v)` (`src/utils/venue-link.ts`) vers l'accueil : `/?evenement=<nom>&lat=…&lng=…&id=…&ville=…&adresse=…&date=…&debut=AAAA-MM-JJ&heure=HH:MM&fin=AAAA-MM-JJ`. Au chargement de l'accueil, `BundleBuilder` lit ces paramètres (`parseVenueLink` : nom requis, coordonnées valides, textes tronqués à 200 caractères, `debut` et `fin` gardés seulement au format `AAAA-MM-JJ`, `heure` seulement au format `HH:MM` et avec `debut`), présélectionne l'événement comme un clic dans la recherche (source analytics `events_page`) et préremplit donc les dates du calendrier avec celles de l'événement (`eventTripDates`) et « arriver avant » avec son heure de début (`eventArriveBy`), puis remet l'URL à `/`.
 
 Sur l'accueil, « Des idées de sortie » a un lien « Voir tous les événements » vers `/evenements`, ou vers `/evenements#<ville>` si une ville est choisie (`cityAnchor`).
 

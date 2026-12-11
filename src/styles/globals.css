@@ -45,6 +45,26 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Hero backdrop: zero-byte stage-light gradient on mobile, full HD photo on desktop */
+.hero-backdrop {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 105%, rgba(245, 158, 11, 0.22), transparent 70%),
+    radial-gradient(ellipse 65% 45% at 50% 0%, rgba(129, 140, 248, 0.18), transparent 65%),
+    linear-gradient(180deg, #16153a 0%, #1d1b4b 55%, #16153a 100%);
+}
+@media (min-width: 768px) {
+  .hero-backdrop {
+    background-image:
+      linear-gradient(180deg, rgba(22, 21, 58, 0.78), rgba(22, 21, 58, 0.9)),
+      image-set(
+        url("/_next/image?url=%2Fimages%2Fconcert-crowd-hd.jpg&w=1200&q=75") 1x,
+        url("/_next/image?url=%2Fimages%2Fconcert-crowd-hd.jpg&w=1920&q=75") 2x
+      );
+    background-size: cover;
+    background-position: center;
+  }
+}
+
 /* Editorial display headings */
 .font-display {
   font-family: var(--font-display);
