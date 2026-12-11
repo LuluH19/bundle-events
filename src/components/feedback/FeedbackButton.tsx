@@ -16,7 +16,7 @@ export function FeedbackButton() {
       href={feedbackConfig.quizUrl}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Donner mon avis sur Bundle Events (nouvel onglet)"
+      aria-label="Ton avis — Donner mon avis sur Bundle Events (nouvel onglet)"
       onClick={() => trackQuizOpened("floating_button")}
       className={`fixed left-4 z-30 flex items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-4 text-[14px] font-bold text-ink shadow-[0_8px_24px_-6px_rgba(22,21,58,0.35)] ring-1 ring-line transition-transform animate-fade-up hover:-translate-y-0.5 hover:ring-ink/30 active:scale-95 md:left-5 ${
         lifted ? "bottom-[88px] lg:bottom-5" : "bottom-5"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { saveBundleEmail } from "@/src/services/bundles";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 import { Button, IconCheck, IconClose, IconCopy, IconShare } from "@/src/components/ui";
@@ -42,7 +42,7 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
-      posthog.capture("bundle_link_copied");
+      captureEvent("bundle_link_copied");
       setCopied("ok");
     } catch {
       setCopied("failed");
@@ -53,7 +53,7 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
   const share = async () => {
     try {
       await navigator.share({ title: "Mon voyage Bundle Events", url: link });
-      posthog.capture("bundle_shared");
+      captureEvent("bundle_shared");
     } catch {
       /* empty */
     }
@@ -65,7 +65,7 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
     setError("");
     try {
       const res = await saveBundleEmail(bundleId, email.trim());
-      posthog.capture("bundle_email_saved", { email_sent: res.sent });
+      captureEvent("bundle_email_saved", { email_sent: res.sent });
       if (res.failed) {
         setError("L'e-mail n'est pas parti. Vérifie l'adresse puis réessaie : ton voyage reste disponible avec le lien ci-dessus.");
         setStatus("error");

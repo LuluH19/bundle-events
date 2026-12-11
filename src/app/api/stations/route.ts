@@ -18,7 +18,10 @@ export async function GET(request: NextRequest) {
   } catch {
     return Response.json({ error: "Stations unavailable", stations: [], total: 0 }, { status: 503 });
   }
-  const headers = { "X-Cache": cacheStatus };
+  const headers = {
+    "X-Cache": cacheStatus,
+    "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+  };
 
   const lat = request.nextUrl.searchParams.get("lat");
   const lng = request.nextUrl.searchParams.get("lng");

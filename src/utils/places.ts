@@ -1,6 +1,6 @@
 import type { LatLng } from "@/src/types";
 import { EVENT_CITY_COORDS } from "@/src/utils/constants/cities";
-import { addDaysIso } from "@/src/utils/date";
+import { addDaysIso, isPastTime } from "@/src/utils/date";
 import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 
 export const NEAR_CITY_MAX_KM = 80;
@@ -31,4 +31,9 @@ export function eventTripDates(start: string | undefined, end: string | undefine
   const span = Math.round((Date.parse(last) - Date.parse(checkin)) / 86_400_000);
   const checkout = span >= 1 && span <= EVENT_PREFILL_MAX_DAYS ? last : addDaysIso(checkin, 1);
   return { checkin, checkout };
+}
+
+export function eventArriveBy(start: string | undefined, startTime: string | undefined, checkin: string, now: Date): string {
+  if (!start || !startTime || checkin !== start) return "";
+  return isPastTime(checkin, startTime, now) ? "" : startTime;
 }

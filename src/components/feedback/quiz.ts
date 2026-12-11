@@ -1,4 +1,4 @@
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { feedbackConfig } from "@/src/config/feedback";
 
 export type QuizSource = "floating_button" | "end_popup";
@@ -20,6 +20,6 @@ export function markQuizSeen() {
 }
 
 export function trackQuizOpened(source: QuizSource) {
-  posthog.capture("feedback_quiz_opened", { source });
+  captureEvent("feedback_quiz_opened", { source });
   markQuizSeen();
 }

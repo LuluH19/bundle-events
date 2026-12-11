@@ -1,5 +1,6 @@
 import type { LatLng, GeocodingResult } from "@/src/types";
-import { mapboxConfig, nominatimConfig } from "@/src/config";
+import { mapboxConfig } from "@/src/config/mapbox";
+import { nominatimConfig } from "@/src/config/nominatim";
 import { reverseAddress, searchAddresses } from "@/src/adapters/geocoding/geoplateforme.adapter";
 import { firstNonEmpty, firstSuccess } from "@/src/utils/fallback";
 

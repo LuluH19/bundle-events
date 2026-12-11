@@ -50,6 +50,7 @@ docs/
 - [Confidentialité & cookies](./features/privacy-and-cookies.md)
 - [Référencement web et IA](./features/seo.md)
 - [Actualités et page Événements](./features/news-and-events.md)
+- [Administration (rôle admin, actualités)](./features/admin.md)
 
 ### Contribution
 - [Conventions](./contributing/conventions.md)

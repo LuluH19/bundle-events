@@ -28,6 +28,7 @@ export interface Venue {
   capacity?: number;
   dateLabel?: string;
   startDate?: string;
+  startTime?: string;
   endDate?: string;
   details?: EventDetails;
 }

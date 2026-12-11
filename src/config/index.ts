@@ -19,3 +19,4 @@ export * from "./bundles";
 export * from "./feedback";
 export * from "./auth";
 export * from "./legal";
+export * from "./admin";
