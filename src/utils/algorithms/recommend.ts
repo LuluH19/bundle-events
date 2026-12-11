@@ -30,6 +30,17 @@ export function pickOption(options: RouteOption[], preference: TripPreference): 
   return minBy(options, (o) => o.durationMin * 1000 + o.price);
 }
 
+export function followPreference(
+  options: RouteOption[],
+  currentId: string | null,
+  preference: TripPreference | null
+): string | null {
+  if (!options.length) return null;
+  if (preference) return pickOption(options, preference)?.id ?? null;
+  if (currentId && options.some((o) => o.id === currentId)) return currentId;
+  return pickOption(options, "fast")?.id ?? null;
+}
+
 export function optionBadges(options: RouteOption[]): Record<string, TripPreference[]> {
   const badges: Record<string, TripPreference[]> = {};
   (["fast", "cheap", "green"] as TripPreference[]).forEach((pref) => {
