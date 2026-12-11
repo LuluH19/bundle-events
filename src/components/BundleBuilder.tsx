@@ -955,7 +955,9 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         onChooseHotel={handleChooseHotel}
       />
 
-      {shareOpen && uuid && <SaveBundleModal bundleId={uuid} onClose={() => setShareOpen(false)} />}
+      {shareOpen && uuid && (
+        <SaveBundleModal bundleId={uuid} trip={trip} booked={booked} onClose={() => setShareOpen(false)} />
+      )}
 
       {composing && <LoadingScreen overlay {...loadingCopy(roundTrip, withHotel)} />}
     </div>

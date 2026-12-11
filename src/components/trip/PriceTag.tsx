@@ -1,32 +1,7 @@
 "use client";
 
 import type { PriceQuote, RouteOption } from "@/src/types";
-import { legCost } from "@/src/utils/format";
-
-function amountLabel(quote: PriceQuote, mode?: string): string {
-  if (quote.source === "tariff" && quote.max != null && quote.max > quote.amount) {
-    return `de ${quote.amount} à ${quote.max} €`;
-  }
-  if (quote.source === "estimate") return mode === "car" && quote.amount < 1 ? legCost(quote.amount, mode) : `≈ ${quote.amount} €`;
-  return `${quote.amount} €`;
-}
-
-function caption(quote: PriceQuote): string {
-  if (quote.source === "live") {
-    if (quote.provider?.includes(" + ")) return `Prix du jour (${quote.provider})`;
-    if (quote.provider === "Trainline") return "Prix Trainline du jour";
-    if (quote.provider === "FlixBus") return "Prix FlixBus du jour";
-    if (quote.provider === "Aviasales" || quote.provider === "Kayak") return "Prix Kayak / Aviasales";
-    if (quote.provider) return `Prix ${quote.provider} du jour`;
-    return "Prix du jour";
-  }
-  if (quote.source === "tariff") return "Tarif officiel SNCF";
-  if (quote.provider === "carburant + péages") return "Coût estimé (carburant + péages)";
-  if (quote.provider?.includes("Trainline") || quote.provider?.includes("Aviasales") || quote.provider?.includes("FlixBus")) {
-    return `Prix partiel (${quote.provider}) · reste estimé`;
-  }
-  return "Prix estimé";
-}
+import { priceAmountLabel, priceCaption } from "@/src/utils/price-label";
 
 interface PriceTagProps {
   option: RouteOption;
@@ -54,8 +29,8 @@ export function PriceTag({ option, loading, size = "sm", className = "", caption
 
   return (
     <span className={`grid justify-items-end gap-0.5 ${className}`}>
-      <span className={amountClass}>{amountLabel(display, option.mode)}</span>
-      <span className={`text-[12px] text-slate-500 ${captionClassName}`}>{caption(display)}</span>
+      <span className={amountClass}>{priceAmountLabel(display, option.mode)}</span>
+      <span className={`text-[12px] text-slate-500 ${captionClassName}`}>{priceCaption(display)}</span>
     </span>
   );
 }

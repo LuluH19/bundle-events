@@ -8,8 +8,15 @@ Le voyage est déjà une URL permanente Supabase (`/{uuid}/reserver` ; l'ancien 
 
 Popup « Partager ton voyage », ouverte par le **bouton flottant « Partager »** de l'écran Réserver. Elle ne s'ouvre plus toute seule : quelqu'un qui ouvre un lien partagé voit directement le voyage (ticket #141).
 - **Lien copiable** (construit côté client depuis `window.location.origin` + uuid) + **Partager** (`navigator.share`, mobile) + **QR code** à la demande (image `api.qrserver.com`, `<img>` simple, sans dépendance).
+- **Télécharger le PDF** (ticket #150) : au clic, le navigateur génère un PDF A4 du voyage affiché et le télécharge (`voyage-<événement>.pdf`). `@react-pdf/renderer` n'est chargé qu'à ce moment-là. Pendant la génération le bouton affiche « Préparation… » ; en cas d'échec, une ligne sous les boutons, le lien et l'e-mail restent utilisables. PostHog : `bundle_pdf_downloaded`, sans propriété.
 - Champ **email** optionnel → `saveBundleEmail` → `/api/bundles/{uuid}/save`.
 - `sent` (retourné par l'API) pilote un message honnête : « email envoyé » vs « email enregistré, utilisez le lien ci-dessus ».
+
+## PDF — `src/utils/bundle-pdf.ts`
+
+`buildBundlePdfModel(trip, booked, tripLink)` est une fonction pure, testée dans `src/__tests__/bundle-pdf.test.ts`. Elle lit le `TripSummary` déjà affiché sur Réserver (pas un second calcul serveur) et reprend les mêmes règles que l'écran : `getBookingLinks`, `getHotelBookingLink`, `resolveTimedSegments`, `trip.total`, `PREFERENCE_LABEL`.
+
+Le document ([`src/components/pdf/BundlePdfDocument.tsx`](../../src/components/pdf/BundlePdfDocument.tsx)) reprend les cartes de la page des résultats, dans l'ordre : l'événement (nom, adresse, dates, départ, critère, total décomposé, mention « estimé » si un prix de transport n'est pas un prix du jour), l'hôtel (arrivée 14:00, départ 11:00, conditions, lien Booking.com) ou la note d'aller-retour dans la journée, l'aller et le retour (heures du train du jour quand elles sont chargées, sinon la durée seule ; modes, changements, CO2, prix, vendeur, « Réserver sur {vendeur} », conditions ; « Inclus » quand le billet aller-retour est sur la carte Aller), puis la feuille de route : chaque trajet nommé (les marches et l'accès à la gare sont regroupés), sans la barre de couleurs ni le compteur de réservations. Un trajet en train ou en avion dont les horaires du jour ne sont pas encore chargés porte « Horaires estimés » ; la voiture et le bus, sans horaires à attendre, ne l'ont jamais. La carte, le quiz, « Modifier » et l'enregistrement du compte n'y sont pas. La flèche et le signe « environ », absents de la police du PDF, sont écrits « - » et « env. ». Les liens « Réserver » vont directement chez le vendeur. Le lecteur PDF de Chrome les ouvre dans le même onglet ; le bouton Précédent ramène au document.
 
 ## Backend — `/api/bundles/[uuid]/save`
 

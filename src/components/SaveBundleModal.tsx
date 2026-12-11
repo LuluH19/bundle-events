@@ -4,10 +4,14 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import posthog from "posthog-js";
 import { saveBundleEmail } from "@/src/services/bundles";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
-import { Button, IconCheck, IconClose, IconCopy, IconShare } from "@/src/components/ui";
+import { Button, IconCheck, IconClose, IconCopy, IconDownload, IconShare } from "@/src/components/ui";
+import { buildBundlePdfModel } from "@/src/utils/bundle-pdf";
+import type { BookedState, TripSummary } from "@/src/types";
 
 interface SaveBundleModalProps {
   bundleId: string;
+  trip: TripSummary;
+  booked: BookedState;
   onClose: () => void;
 }
 
@@ -15,7 +19,7 @@ type Status = "idle" | "sending" | "sent" | "error";
 
 const emptySubscribe = () => () => { };
 
-export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
+export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleModalProps) {
   const user = useCurrentUser();
   const [typedEmail, setEmail] = useState<string | null>(null);
   const email = typedEmail ?? user?.email ?? "";
@@ -31,6 +35,7 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
   );
   const [copied, setCopied] = useState<"" | "ok" | "failed">("");
   const [showQr, setShowQr] = useState(false);
+  const [pdfStatus, setPdfStatus] = useState<"idle" | "preparing" | "error">("idle");
   const link = origin ? `${origin}/${bundleId}/reserver` : "";
 
   useEffect(() => {
@@ -48,6 +53,20 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
       setCopied("failed");
     }
     setTimeout(() => setCopied(""), 2500);
+  };
+
+  const downloadPdf = async () => {
+    if (!link || pdfStatus === "preparing") return;
+    setPdfStatus("preparing");
+    try {
+      const model = buildBundlePdfModel(trip, booked, link);
+      const { downloadBundlePdf } = await import("@/src/components/pdf/BundlePdfDocument");
+      await downloadBundlePdf(model);
+      posthog.capture("bundle_pdf_downloaded");
+      setPdfStatus("idle");
+    } catch {
+      setPdfStatus("error");
+    }
   };
 
   const share = async () => {
@@ -127,7 +146,7 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
           </p>
         )}
 
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {canShare && (
             <button
               type="button"
@@ -144,7 +163,21 @@ export function SaveBundleModal({ bundleId, onClose }: SaveBundleModalProps) {
           >
             {showQr ? "Masquer le QR" : "QR code"}
           </button>
+          <button
+            type="button"
+            onClick={downloadPdf}
+            disabled={!link || pdfStatus === "preparing"}
+            className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-mist disabled:opacity-40"
+          >
+            <IconDownload size={14} />
+            {pdfStatus === "preparing" ? "Préparation…" : "Télécharger le PDF"}
+          </button>
         </div>
+        {pdfStatus === "error" && (
+          <p role="alert" className="mt-2 text-[13px] font-medium text-billet-600">
+            Le PDF n&apos;a pas pu être généré. Réessaie dans un instant.
+          </p>
+        )}
 
         {showQr && link && (
           <div className="mt-4 flex justify-center">
