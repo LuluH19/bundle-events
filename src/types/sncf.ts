@@ -2,8 +2,9 @@ export interface SNCFSection {
   type: string;
   departure_date_time?: string;
   arrival_date_time?: string;
-  from?: { name: string; stop_area?: { name: string } };
-  to?: { name: string; stop_area?: { name: string } };
+  from?: { name: string; stop_area?: { name: string }; stop_point?: { platform_code?: string } };
+  to?: { name: string; stop_area?: { name: string }; stop_point?: { platform_code?: string } };
+  stop_date_times?: { stop_point?: { platform_code?: string } }[];
   geojson?: { coordinates: [number, number][] };
   links?: { type?: string; id?: string }[];
   display_informations?: {
@@ -30,6 +31,8 @@ export interface TrainDetail {
   arrivalStation: string;
   departureTime: string;
   arrivalTime: string;
+  departurePlatform?: string;
+  arrivalPlatform?: string;
   waitTimeAfterMinutes?: number;
 }
 

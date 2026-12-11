@@ -6,6 +6,10 @@ export function getHotelDistance(h: HotelMapItem, venue: Location | null): numbe
   return haversineDistance(h.coords, venue.coords);
 }
 
+export function walkingMinutes(km: number): number {
+  return Math.max(1, Math.round((km / 4.8) * 60));
+}
+
 export function deduplicateHotels(liteapi: HotelMapItem[], overpass: HotelMapItem[]): HotelMapItem[] {
   const result: HotelMapItem[] = [...liteapi];
   const usedCoords = new Set(liteapi.map(h => `${h.coords.lat.toFixed(4)},${h.coords.lng.toFixed(4)}`));

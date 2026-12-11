@@ -1,6 +1,6 @@
 "use client";
 
-import posthog from "posthog-js";
+import type { PostHog } from "posthog-js";
 import {
   CONSENT_COOKIE,
   CONSENT_MAX_AGE_SECONDS,
@@ -18,6 +18,40 @@ export const OPEN_CONSENT_EVENT = "be:open-consent";
 
 const listeners = new Set<() => void>();
 let cached: StoredConsent | null | undefined;
+let client: PostHog | null = null;
+let loading: Promise<PostHog> | null = null;
+let active = false;
+let pending: Array<(ph: PostHog) => void> = [];
+
+function loadPostHog(): Promise<PostHog> {
+  if (client) return Promise.resolve(client);
+  loading ??= import("posthog-js")
+    .then((m) => {
+      client = m.default;
+      return client;
+    })
+    .catch((err) => {
+      loading = null;
+      throw err;
+    });
+  return loading;
+}
+
+export function captureEvent(event: string, properties?: Record<string, unknown>) {
+  if (client?.__loaded) {
+    client.capture(event, properties);
+    return;
+  }
+  if (active) pending.push((ph) => ph.capture(event, properties));
+}
+
+export function captureException(error: unknown) {
+  if (client?.__loaded) {
+    client.captureException(error);
+    return;
+  }
+  if (active) pending.push((ph) => ph.captureException(error));
+}
 
 export function getConsent(): StoredConsent | null {
   if (typeof document === "undefined") return null;
@@ -48,34 +82,45 @@ export function startAnalytics() {
   const token = process.env.POSTHOG_PROJECT_TOKEN;
   const host = process.env.POSTHOG_HOST;
   if (!token || !host) return;
-  if (posthog.__loaded) {
-    posthog.opt_in_capturing();
-    return;
-  }
-  posthog.init(token, {
-    api_host: "/ingest",
-    ui_host: host.replace(".i.posthog.com", ".posthog.com"),
-    defaults: "2026-05-30",
-    capture_pageview: "history_change",
-    capture_exceptions: true,
-    capture_heatmaps: true,
-    capture_dead_clicks: true,
-    capture_performance: { web_vitals: true, network_timing: true },
-    before_send: (event) => {
-      if (!event?.properties) return event;
-      for (const key of URL_PROPERTIES) {
-        const value = event.properties[key];
-        if (typeof value === "string") event.properties[key] = redactLoginToken(value);
+  active = true;
+  void loadPostHog()
+    .then((posthog) => {
+      if (!active) return;
+      if (posthog.__loaded) {
+        posthog.opt_in_capturing();
+      } else {
+        posthog.init(token, {
+          api_host: "/ingest",
+          ui_host: host.replace(".i.posthog.com", ".posthog.com"),
+          defaults: "2026-05-30",
+          capture_pageview: "history_change",
+          capture_exceptions: true,
+          capture_heatmaps: true,
+          capture_dead_clicks: true,
+          capture_performance: { web_vitals: true, network_timing: true },
+          before_send: (event) => {
+            if (!event?.properties) return event;
+            for (const key of URL_PROPERTIES) {
+              const value = event.properties[key];
+              if (typeof value === "string") event.properties[key] = redactLoginToken(value);
+            }
+            return event;
+          },
+        });
       }
-      return event;
-    },
-  });
+      const queued = pending;
+      pending = [];
+      for (const fn of queued) fn(posthog);
+    })
+    .catch(() => {});
 }
 
 export function stopAnalytics() {
-  if (posthog.__loaded) {
-    posthog.opt_out_capturing();
-    posthog.reset();
+  active = false;
+  pending = [];
+  if (client?.__loaded) {
+    client.opt_out_capturing();
+    client.reset();
   }
   for (const part of document.cookie.split(";")) {
     const name = part.trim().split("=")[0];

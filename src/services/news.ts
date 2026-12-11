@@ -1,6 +1,10 @@
 import "server-only";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { unstable_cache } from "next/cache";
+import { adminConfig } from "@/src/config";
+import { supabaseConfig } from "@/src/config/supabase";
+import { getSupabaseAdmin } from "@/src/lib/supabase/server";
 import type { NewsArticle } from "@/src/types";
 import { parseNewsArticle, sortNews } from "@/src/utils/news";
 
@@ -16,13 +20,70 @@ export function loadNewsFrom(dir: string): NewsArticle[] {
   return sortNews(articles);
 }
 
-let cache: NewsArticle[] | null = null;
+let fileCache: NewsArticle[] | null = null;
 
-export function getAllNews(): NewsArticle[] {
-  if (!cache) cache = loadNewsFrom(NEWS_DIR);
-  return cache;
+/** Articles committed as JSON files in `src/content/news` (read-only from the admin). */
+export function getFileNews(): NewsArticle[] {
+  if (!fileCache) fileCache = loadNewsFrom(NEWS_DIR);
+  return fileCache;
 }
 
-export function getNewsBySlug(slug: string): NewsArticle | undefined {
-  return getAllNews().find((a) => a.slug === slug);
+export function newsDbAvailable(): boolean {
+  return Boolean(supabaseConfig.url && supabaseConfig.serviceRoleKey);
+}
+
+export interface DbNewsRow {
+  slug: string;
+  data: unknown;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Rows that do not pass `parseNewsArticle` are logged and skipped, so one bad row never breaks the pages. */
+export function parseDbNewsRows(rows: DbNewsRow[]): NewsArticle[] {
+  const out: NewsArticle[] = [];
+  for (const row of rows) {
+    try {
+      const article = parseNewsArticle(row.data, `news_articles:${row.slug}`);
+      if (article.slug === row.slug) out.push(article);
+      else console.error(`[news] news_articles:${row.slug}: slug différent dans data`);
+    } catch (err) {
+      console.error("[news]", err instanceof Error ? err.message : err);
+    }
+  }
+  return out;
+}
+
+/** Articles written from the admin, straight from the database (no cache). Throws on a database error. */
+export async function fetchDbNews(): Promise<NewsArticle[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(adminConfig.newsTable)
+    .select("slug, data, created_at, updated_at")
+    .order("published_at", { ascending: false });
+  if (error) throw new Error(`news_articles read failed: ${error.message}`);
+  return parseDbNewsRows((data ?? []) as DbNewsRow[]);
+}
+
+// Throwing inside the cached function keeps a failed read out of the cache.
+const cachedDbNews = unstable_cache(fetchDbNews, ["news-db"], { tags: [adminConfig.newsCacheTag], revalidate: 3600 });
+
+/** File articles win on a slug clash: the admin refuses those slugs anyway. */
+export function mergeNews(fileNews: NewsArticle[], dbNews: NewsArticle[]): NewsArticle[] {
+  const taken = new Set(fileNews.map((a) => a.slug));
+  return sortNews([...fileNews, ...dbNews.filter((a) => !taken.has(a.slug))]);
+}
+
+export async function getAllNews(): Promise<NewsArticle[]> {
+  const fileNews = getFileNews();
+  if (!newsDbAvailable()) return fileNews;
+  try {
+    return mergeNews(fileNews, await cachedDbNews());
+  } catch (err) {
+    console.error("[news] database articles skipped:", err instanceof Error ? err.message : err);
+    return fileNews;
+  }
+}
+
+export async function getNewsBySlug(slug: string): Promise<NewsArticle | undefined> {
+  return (await getAllNews()).find((a) => a.slug === slug);
 }
