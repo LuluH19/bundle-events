@@ -126,6 +126,8 @@ const segment = object(
     label: opt(str()),
     departureTime: opt(str()),
     arrivalTime: opt(str()),
+    departurePlatform: opt(str()),
+    arrivalPlatform: opt(str()),
     waitTimeMinutes: opt(num),
   },
   { extraKeys: true }

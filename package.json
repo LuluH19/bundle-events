@@ -12,7 +12,8 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "gtfs:sync": "node scripts/sync-bus-gtfs.mjs"
+    "gtfs:sync": "node scripts/sync-bus-gtfs.mjs",
+    "admin": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/admin.mjs"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",

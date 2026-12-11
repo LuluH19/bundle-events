@@ -3,7 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions, type CookieOptionsWithName } from "@supabase/ssr";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { authConfig } from "@/src/config";
+import { adminConfig, authConfig } from "@/src/config";
 import { supabaseConfig } from "@/src/config/supabase";
 import type { HomeAddress } from "@/src/types";
 import { parseHomeAddress } from "@/src/utils/home-address";
@@ -15,6 +15,7 @@ export interface CurrentUser {
   pseudo: string | null;
   home: HomeAddress | null;
   hasPassword: boolean;
+  isAdmin: boolean;
 }
 
 const baseCookieOptions: CookieOptions = {
@@ -77,6 +78,11 @@ export async function clearRememberCookie() {
   } catch {}
 }
 
+/** Admin rights live in `app_metadata.role`, which only the service-role key can write (never the user). */
+export function isAdminUser(user: Pick<User, "app_metadata">): boolean {
+  return user.app_metadata?.role === adminConfig.role;
+}
+
 export function toCurrentUser(user: User): CurrentUser {
   return {
     id: user.id,
@@ -84,6 +90,7 @@ export function toCurrentUser(user: User): CurrentUser {
     pseudo: normalizePseudo(user.user_metadata?.pseudo),
     home: parseHomeAddress(user.user_metadata?.home),
     hasPassword: user.app_metadata?.password_set === true,
+    isAdmin: isAdminUser(user),
   };
 }
 
@@ -96,4 +103,10 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
   return toCurrentUser(data.user);
+}
+
+/** The signed-in user when they are an admin, otherwise null. Checked against the auth server on every call. */
+export async function getCurrentAdmin(): Promise<CurrentUser | null> {
+  const user = await getCurrentUser();
+  return user?.isAdmin ? user : null;
 }

@@ -1,6 +1,6 @@
 import { EventAttendance, EventDetails, EventProvider, EventSearchCriteria, EventStatus, Venue } from "@/src/types";
 import { eventsConfig } from "@/src/config";
-import { addDaysIso, parisIsoDate } from "@/src/utils/date";
+import { addDaysIso, parisHourMinute, parisIsoDate } from "@/src/utils/date";
 import { parseDateWindow } from "@/src/utils/event-dates";
 import { compactEventDetails, EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
@@ -129,6 +129,7 @@ export class OpenDataEventAdapter implements EventProvider {
       const c = r.location_coordinates;
       if (!c || !r.title_fr) return [];
       const details = mapOpenDataDetails(r);
+      const startTime = parisHourMinute(r.firstdate_begin);
       return [
         {
           id: `${this.idPrefix}${r.uid}`,
@@ -138,6 +139,7 @@ export class OpenDataEventAdapter implements EventProvider {
           city: r.location_city ?? "",
           dateLabel: r.daterange_fr ?? undefined,
           startDate: parisIsoDate(r.firstdate_begin),
+          ...(startTime ? { startTime } : {}),
           endDate: parisIsoDate(r.lastdate_end),
           ...(details ? { details } : {}),
         },

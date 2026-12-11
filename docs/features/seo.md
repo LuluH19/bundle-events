@@ -10,15 +10,15 @@ Tout ce qui rend le site trouvable par les moteurs de recherche et compréhensib
 2. sinon `VERCEL_PROJECT_PRODUCTION_URL`, fournie automatiquement par Vercel ;
 3. sinon `http://localhost:3000`.
 
-Le titre, la description, l'accroche, les mots-clés et les couleurs du site sont aussi dans `siteConfig`.
+`resolveSiteUrl` (`src/config/site.ts`) ajoute `https://` si le protocole manque et retire les `/` finaux. Le titre, la description, l'accroche, les mots-clés et les couleurs du site sont aussi dans `siteConfig`.
 
 ## Fichiers servis
 
 | URL | Source | Rôle |
 | --- | --- | --- |
-| `/robots.txt` | `src/app/robots.ts` → `buildRobots` | Tout le site est ouvert, sauf `/api/`, `/connexion`, `/inscription/` et `/compte` (pages de compte, `noindex`). Un bloc autorise explicitement les robots des IA (`AI_CRAWLERS` : GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Google-Extended, Applebot-Extended, CCBot, Meta-ExternalAgent, MistralAI-User), `/llms.txt` compris. Pointe vers le sitemap. |
+| `/robots.txt` | `src/app/robots.ts` → `buildRobots` | Tout le site est ouvert, sauf `/api/`, `/ingest/`, `/connexion`, `/inscription` et `/compte` (routes internes et pages de compte, `noindex`). Un bloc autorise explicitement les robots des IA (`AI_CRAWLERS` : GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Google-Extended, Applebot-Extended, CCBot, Meta-ExternalAgent, MistralAI-User), `/llms.txt` compris. Pointe vers le sitemap. |
 | `/sitemap.xml` | `src/app/sitemap.ts` → `buildSitemap` | L'accueil, `/evenements`, `/actualites`, chaque article (`lastModified` = date de mise à jour de l'article), puis `/confidentialite` et `/cookies` (priorité 0.2). Les voyages partagés n'y figurent jamais. |
-| `/manifest.webmanifest` | `src/app/manifest.ts` → `buildManifest` | Nom « Bundle Events », langue `fr`, couleurs de la charte, icônes `/favicon/web-app-manifest-*.png` et l'étoile SVG. Remplace l'ancien `public/favicon/site.webmanifest` (qui s'appelait « MyWebSite » et pointait vers des icônes inexistantes). |
+| `/manifest.webmanifest` | `src/app/manifest.ts` → `buildManifest` | Nom « Bundle Events », langue `fr`, couleurs de la charte, icônes `/favicon/web-app-manifest-*.png` (`any` et `maskable`) et l'étoile SVG. Remplace l'ancien `public/favicon/site.webmanifest` (qui s'appelait « MyWebSite » et pointait vers des icônes inexistantes). |
 | `/opengraph-image` | `src/app/opengraph-image.tsx` | Image de partage 1200×630 générée avec `ImageResponse` : étoile claire (`logo-star-light.svg`) sur fond `nuit`, accroche et nom du site. Sert aussi d'image Twitter/X. |
 | `/llms.txt` | `src/app/llms.txt/route.ts` → `buildLlmsTxt` | Résumé du site au format [llms.txt](https://llmstxt.org) pour les IA : ce que fait le site, la page publique, une FAQ, le contact. Statique (`force-static`). |
 
@@ -26,7 +26,8 @@ Le titre, la description, l'accroche, les mots-clés et les couleurs du site son
 
 - `src/app/layout.tsx` : `metadataBase`, titre par défaut et modèle `%s · Bundle Events`, description, mots-clés, Open Graph (`fr_FR`, `website`), carte Twitter `summary_large_image`, `robots` index/follow, `theme-color` (via `viewport`).
 - `src/app/page.tsx` (accueil) : `canonical` sur `/`. Il n'est pas dans le layout, pour ne pas être hérité par les voyages partagés.
-- `src/app/[uuid]/[[...step]]/page.tsx` (voyage partagé) : titre « Ton voyage » et `noindex, nofollow`. Ces liens sont privés : ils ne doivent jamais apparaître dans un moteur ou une IA.
+- Pages publiques (`/evenements`, `/actualites`, `/confidentialite`, `/cookies`) : construites avec `buildPageMetadata` (`src/utils/seo.ts`), qui garde `canonical`, `og:locale`, `og:site_name`, `/opengraph-image` et les balises Twitter propres à la page (Next.js remplace `openGraph` et `twitter` au premier niveau). Les articles `/actualites/[slug]` déclarent aussi `locale` et `siteName` tout en conservant leur `opengraph-image.tsx` dédiée.
+- Pages privées (`/[uuid]/[[...step]]`, `/connexion`, `/connexion/confirmer`, `/connexion/nouveau-mot-de-passe`, `/inscription/finaliser`, `/compte`) : titre court (complété par le modèle du layout) et `NOINDEX_ROBOTS` (`noindex, nofollow` + `googleBot`). Ces liens ne doivent jamais apparaître dans un moteur ou une IA.
 
 ## Données structurées (JSON-LD)
 

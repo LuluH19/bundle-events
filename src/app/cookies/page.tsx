@@ -4,12 +4,13 @@ import { ManageCookiesButton } from "@/src/components/CookieBanner";
 import { H2, LegalPage, P } from "@/src/components/layout/LegalPage";
 import { authConfig, legalConfig } from "@/src/config";
 import { CONSENT_COOKIE } from "@/src/utils/consent";
+import { buildPageMetadata } from "@/src/utils/seo";
 
-export const metadata: Metadata = {
-  title: "Cookies — Bundle Events",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Cookies",
   description: "Les cookies utilisés par Bundle Events, à quoi ils servent, combien de temps ils restent et comment changer ton choix.",
-  alternates: { canonical: "/cookies" },
-};
+  path: "/cookies",
+});
 
 const COOKIES = [
   {

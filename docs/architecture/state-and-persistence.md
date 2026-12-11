@@ -28,6 +28,7 @@ C'est l'unique objet persisté (JSONB) dans Supabase (voir [schéma](../database
 ## Choix automatiques
 
 - Trajets : à chaque calcul (`computeOptions`), on garde l'option déjà choisie si elle existe encore, sinon `pickOption(options, preference)`.
+- Prix réels : l'aller et le retour sont chiffrés séparément (l'aller avec l'heure d'arrivée souhaitée), souvent après le premier choix fait sur les prix estimés. À l'arrivée des tarifs d'un trajet, si une préférence est active et que ce trajet n'est pas marqué « réservé », `followPreference` le re-choisit sur les vrais prix ; un choix manuel (`preference = null`) est gardé.
 - Hôtel : à l'arrivée des résultats LiteAPI, si aucun hôtel n'est choisi, `pickHotel(résultats, salle, preference)`.
 - Puce de préférence : re-choisit les trois éléments et retire le statut « réservé » de ceux qui changent.
 - Choix manuel dans un panneau : `preference = null` et l'élément repasse « à réserver ».

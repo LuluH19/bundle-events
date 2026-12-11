@@ -1,12 +1,59 @@
 "use client";
 
-import type { FlightInfo, RouteOption, RouteSegment, TrainJourney } from "@/src/types";
+import { useEffect, useState } from "react";
+import type { FlightInfo, LatLng, RouteOption, RouteSegment, TrainJourney } from "@/src/types";
 import { MODE_COLOR, MODE_META, MODE_SHORT } from "@/src/utils/constants/transport";
 import { formatDistance, formatDuration, timeOf, spanMinutes } from "@/src/utils/format";
 import { formatDay } from "@/src/utils/date";
 import { modeSummary, transferLabel } from "@/src/utils/trip";
 import { diffMinutesIso } from "@/src/utils/algorithms/timed-segments";
+import { formatTransferPlatforms } from "@/src/utils/sncf-display";
 import { MODE_ICON } from "@/src/components/ui";
+
+const exitCache = new Map<string, string | null>();
+
+function StationExitBadge({ stationCoords, targetCoords }: { stationCoords: LatLng; targetCoords?: LatLng }) {
+  const validStation = stationCoords.lat !== 0 || stationCoords.lng !== 0;
+  const validTarget = !!targetCoords && (targetCoords.lat !== 0 || targetCoords.lng !== 0);
+  const key = validStation
+    ? `${stationCoords.lat.toFixed(4)},${stationCoords.lng.toFixed(4)}->${validTarget ? `${targetCoords!.lat.toFixed(4)},${targetCoords!.lng.toFixed(4)}` : ""}`
+    : "";
+
+  const [label, setLabel] = useState<string | null>(() => (key ? (exitCache.get(key) ?? null) : null));
+
+  useEffect(() => {
+    if (!key) return;
+    if (exitCache.has(key)) {
+      setLabel(exitCache.get(key) ?? null);
+      return;
+    }
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      lat: String(stationCoords.lat),
+      lng: String(stationCoords.lng),
+    });
+    if (validTarget && targetCoords) {
+      params.set("toLat", String(targetCoords.lat));
+      params.set("toLng", String(targetCoords.lng));
+    }
+    fetch(`/api/stations/exit?${params}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { exit?: { label?: string } | null } | null) => {
+        const found = data?.exit?.label ?? null;
+        exitCache.set(key, found);
+        setLabel(found);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [key, stationCoords.lat, stationCoords.lng, targetCoords, validTarget]);
+
+  if (!label) return null;
+  return (
+    <span className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+      Sortie conseillée : {label}
+    </span>
+  );
+}
 
 export function ModeBar({ option }: { option: RouteOption }) {
   const total = option.route.segments.reduce((s, seg) => s + Math.max(seg.durationMinutes, 1), 0) || 1;
@@ -107,7 +154,7 @@ export function SegmentList({
           (seg.mode === "plane" && flights?.[0] ? `${flights[0].airline} ${flights[0].flightNumber}` : undefined);
         const walk = seg.mode === "walking";
         const waitTime = seg.waitTimeMinutes;
-
+        const transferPlatforms = isChange ? formatTransferPlatforms(seg.arrivalPlatform, next?.departurePlatform) : null;
         return (
           <li key={i} className="grid grid-cols-[18px_minmax(0,1fr)] gap-3">
             <span className="relative flex justify-center">
@@ -142,12 +189,25 @@ export function SegmentList({
                 <span>
                   {formatDuration(seg.durationMinutes)} · {formatDistance(seg.distanceKm)}
                 </span>
+                {seg.departurePlatform && (
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                    Voie {seg.departurePlatform}
+                  </span>
+                )}
               </div>
               {isChange && (
                 <span className="mt-1 flex flex-wrap items-center gap-1.5 rounded-lg bg-billet-soft px-2.5 py-1.5 text-[12px] font-semibold text-ink">
                   <span>Changement à {seg.to.name}</span>
                   {waitTime != null && waitTime > 0 && (
                     <span className="font-mono text-slate-600">· {formatDuration(waitTime)} d&apos;attente</span>
+                  )}
+                  {transferPlatforms && (
+                    <span className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ink">
+                      {transferPlatforms}
+                    </span>
+                  )}
+                  {seg.mode === "train" && (
+                    <StationExitBadge stationCoords={seg.to.coords} targetCoords={next?.to.coords} />
                   )}
                 </span>
               )}
@@ -174,6 +234,8 @@ export function TrainTimes({ journeys }: { journeys: TrainJourney[] }) {
               ? Math.max(0, diffMinutesIso(t.arrivalTime, next.departureTime))
               : undefined);
 
+          const transferPlatforms = formatTransferPlatforms(t.arrivalPlatform, next?.departurePlatform);
+
           return (
             <li key={i} className="grid gap-1">
               <div className="flex flex-wrap items-center gap-x-2">
@@ -183,10 +245,22 @@ export function TrainTimes({ journeys }: { journeys: TrainJourney[] }) {
                 <span className="text-slate-600">
                   {t.name} {t.number} · {t.departureStation} → {t.arrivalStation}
                 </span>
+                {t.departurePlatform && (
+                  <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink ring-1 ring-line">
+                    Voie {t.departurePlatform}
+                  </span>
+                )}
               </div>
               {waitTime != null && waitTime > 0 && (
-                <span className="w-fit rounded-md bg-billet-soft px-2 py-0.5 text-[11px] font-semibold text-ink">
-                  Correspondance à {t.arrivalStation} · {formatDuration(waitTime)} d&apos;attente
+                <span className="flex w-fit flex-wrap items-center gap-1.5 rounded-md bg-billet-soft px-2 py-0.5 text-[11px] font-semibold text-ink">
+                  <span>
+                    Correspondance à {t.arrivalStation} · {formatDuration(waitTime)} d&apos;attente
+                  </span>
+                  {transferPlatforms && (
+                    <span className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ink">
+                      {transferPlatforms}
+                    </span>
+                  )}
                 </span>
               )}
             </li>

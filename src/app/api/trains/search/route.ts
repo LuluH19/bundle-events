@@ -3,7 +3,7 @@ import { SNCFSection, TrainDetail } from "@/src/types";
 import { formatSncfDate, toSncfDateTime } from "@/src/utils/date";
 import { apiCacheConfig, sncfConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
-import { sncfFare, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
+import { sncfFare, sncfPlatform, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
 
 export async function GET(request: NextRequest) {
   const fromId = request.nextUrl.searchParams.get("from");
@@ -106,6 +106,8 @@ async function fetchJourneys(url: string, apiKey: string) {
           arrivalStation: s.to?.stop_area?.name || s.to?.name || "",
           departureTime: s.departure_date_time ? formatSncfDate(s.departure_date_time) : "",
           arrivalTime: s.arrival_date_time ? formatSncfDate(s.arrival_date_time) : "",
+          departurePlatform: sncfPlatform(s, "from"),
+          arrivalPlatform: sncfPlatform(s, "to"),
           waitTimeAfterMinutes,
         };
       });

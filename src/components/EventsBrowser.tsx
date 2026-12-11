@@ -26,6 +26,7 @@ function EventCard({ venue }: { venue: Venue }) {
     <li>
       <Link
         href={venueLink(venue)}
+        prefetch={false}
         className="flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 ring-1 ring-line transition-shadow hover:ring-ink/40"
       >
         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-billet-soft text-billet">

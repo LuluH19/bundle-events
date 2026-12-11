@@ -1,20 +1,21 @@
 "use client";
 
 import Image from "next/image";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import type { BookingKey, BookViewProps, HotelMapItem, RouteOption, TripSummary } from "@/src/types";
 import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/utils/booking";
 import { formatDay } from "@/src/utils/date";
 import { MODE_COLOR } from "@/src/utils/constants/transport";
-import { getHotelDistance } from "@/src/utils/hotel";
+import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
 import { formatDistance, formatDuration, timeOf, legCost, spanMinutes } from "@/src/utils/format";
-import { resolveTimedSegments } from "@/src/utils/trip";
+import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
+import { formatTransferPlatforms } from "@/src/utils/sncf-display";
 import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
 import { SaveToAccount } from "@/src/components/trip/SaveToAccount";
-import { HotelConditionsLine, walkingMinutes } from "@/src/components/trip/HotelPicker";
+import { HotelConditionsLine } from "@/src/components/trip/HotelConditionsLine";
 import { transportConditions } from "@/src/utils/fare-conditions";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap } from "@/src/components/trip/TripMap";
@@ -83,9 +84,8 @@ function ActionLinks({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => onOpened(l)}
-            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-center text-[15px] font-bold transition-colors ${
-              primary ? "bg-billet text-white hover:bg-billet-600" : "bg-white text-ink ring-1 ring-inset ring-line hover:bg-mist"
-            }`}
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-center text-[15px] font-bold transition-colors ${primary ? "bg-billet text-white hover:bg-billet-600" : "bg-white text-ink ring-1 ring-inset ring-line hover:bg-mist"
+              }`}
           >
             <span className="min-w-0 flex-1 text-left">
               {verb} {l.provider}
@@ -131,9 +131,8 @@ function BookedToggle({ booked, onToggle }: { booked: boolean; onToggle: () => v
       type="button"
       onClick={onToggle}
       aria-pressed={booked}
-      className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold ${
-        booked ? "bg-ok-soft text-ok ring-1 ring-ok" : "border border-dashed border-line text-slate-500 hover:text-ink"
-      }`}
+      className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold ${booked ? "bg-ok-soft text-ok ring-1 ring-ok" : "border border-dashed border-line text-slate-500 hover:text-ink"
+        }`}
     >
       {booked ? (
         <>
@@ -253,7 +252,7 @@ function LegCard({
               booked={booked}
               option={option}
               onOpened={(l) =>
-                posthog.capture("transport_booking_opened", {
+                captureEvent("transport_booking_opened", {
                   booking_type: l.roundTrip ? "round_trip" : "one_way",
                   direction: item.key,
                   provider: l.provider,
@@ -349,7 +348,7 @@ function HotelCard({
             links={[{ href: link.href, provider: link.provider, external: true, mode: "walking" }]}
             booked={booked}
             bookable
-            onOpened={(l) => posthog.capture("hotel_booking_opened", { provider: l.provider })}
+            onOpened={(l) => captureEvent("hotel_booking_opened", { provider: l.provider })}
           />
           <BookedToggle booked={booked} onToggle={onToggle} />
           {onRemove && (
@@ -482,27 +481,44 @@ function RoadmapLeg({
         <IconChevron size={16} className="shrink-0 rotate-90 text-slate-500 transition-transform group-open:-rotate-90" />
       </summary>
       <ol className="grid gap-2 px-3 pb-3">
-        {segments.map((seg, i) => (
-          <li key={i} className="flex min-w-0 flex-col items-start gap-1 text-[13px]">
-            <ModeChip mode={seg.mode} label={seg.label} />
-            <span className="min-w-0 max-w-full break-words text-ink">
-              {seg.from.name} → {seg.to.name}
-              <span className="block text-[12px] text-slate-500">
-                {seg.departureTime && seg.arrivalTime && (
-                  <span className="font-mono font-bold text-ink mr-1.5">
-                    {timeOf(seg.departureTime)} → {timeOf(seg.arrivalTime)} ·
+        {segments.map((seg, i) => {
+          const next = segments[i + 1];
+          const transferPlatforms =
+            seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0
+              ? formatTransferPlatforms(seg.arrivalPlatform, next?.departurePlatform)
+              : null;
+          return (
+            <li key={i} className="flex min-w-0 flex-col items-start gap-1 text-[13px]">
+              <ModeChip mode={seg.mode} label={seg.label} />
+              <span className="min-w-0 max-w-full break-words text-ink">
+                {seg.from.name} → {seg.to.name}
+                <span className="block text-[12px] text-slate-500">
+                  {seg.departureTime && seg.arrivalTime && (
+                    <span className="font-mono font-bold text-ink mr-1.5">
+                      {timeOf(seg.departureTime)} → {timeOf(seg.arrivalTime)} ·
+                    </span>
+                  )}
+                  {formatDuration(seg.durationMinutes)}
+                  {seg.departurePlatform && (
+                    <span className="ml-1.5 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink ring-1 ring-line">
+                      Voie {seg.departurePlatform}
+                    </span>
+                  )}
+                </span>
+                {seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0 && (
+                  <span className="mt-0.5 inline-flex flex-wrap items-center gap-1.5 rounded bg-billet-soft px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+                    <span>Correspondance · {formatDuration(seg.waitTimeMinutes)} d&apos;attente</span>
+                    {transferPlatforms && (
+                      <span className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px] font-bold text-ink">
+                        {transferPlatforms}
+                      </span>
+                    )}
                   </span>
                 )}
-                {formatDuration(seg.durationMinutes)}
               </span>
-              {seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0 && (
-                <span className="mt-0.5 inline-block rounded bg-billet-soft px-1.5 py-0.5 text-[11px] font-semibold text-ink">
-                  Correspondance · {formatDuration(seg.waitTimeMinutes)} d&apos;attente
-                </span>
-              )}
-            </span>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ol>
     </details>
   );
