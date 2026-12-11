@@ -5,11 +5,12 @@ import { HeroBackground } from "@/src/components/HeroBackground";
 import { Footer } from "@/src/components/layout/Footer";
 import { Header } from "@/src/components/layout/Header";
 import { STEPS, type Step } from "@/src/types";
+import { NOINDEX_ROBOTS } from "@/src/utils/seo";
 import { isUuid } from "@/src/utils/uuid";
 
 export const metadata: Metadata = {
   title: "Ton voyage",
-  robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
+  robots: NOINDEX_ROBOTS,
 };
 
 const LEGACY_SEGMENTS: Record<string, string> = {

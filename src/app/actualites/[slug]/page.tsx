@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { PageShell } from "@/src/components/layout/PageShell";
 import { NewsFigure } from "@/src/components/news/NewsFigure";
 import { IconArrow, IconExternal } from "@/src/components/ui";
+import { siteConfig } from "@/src/config";
 import { getAllNews, getNewsBySlug } from "@/src/services/news";
 import { serializeJsonLd } from "@/src/utils/seo";
 import { buildNewsArticleJsonLd, formatNewsDate, NEWS_PATH, readingMinutes } from "@/src/utils/news";
@@ -31,6 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       type: "article",
       // The share image itself comes from opengraph-image.tsx, which uses the cover when there is one.
+      locale: siteConfig.locale,
+      siteName: siteConfig.name,
       url,
       title: article.title,
       description: article.description,

@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { Header } from "@/src/components/layout/Header";
 import { Footer } from "@/src/components/layout/Footer";
 import { AccountView } from "@/src/components/auth/AccountView";
+import { NOINDEX_ROBOTS } from "@/src/utils/seo";
 
 export const metadata: Metadata = {
-  title: "Mon compte — Bundle Events",
-  robots: { index: false, follow: false },
+  title: "Mon compte",
+  robots: NOINDEX_ROBOTS,
 };
 
 export default function AccountPage() {

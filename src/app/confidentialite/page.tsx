@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { H2, LegalPage, P, UL } from "@/src/components/layout/LegalPage";
 import { legalConfig } from "@/src/config";
+import { buildPageMetadata } from "@/src/utils/seo";
 
-export const metadata: Metadata = {
-  title: "Politique de confidentialité — Bundle Events",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Politique de confidentialité",
   description: "Quelles données Bundle Events collecte, pourquoi, combien de temps on les garde et comment exercer tes droits.",
-  alternates: { canonical: "/confidentialite" },
-};
+  path: "/confidentialite",
+});
 
 export default function PrivacyPage() {
   const mail = (

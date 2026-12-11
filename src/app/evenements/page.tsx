@@ -5,7 +5,7 @@ import { IconArrow, IconTicket } from "@/src/components/ui";
 import { eventsConfig } from "@/src/config";
 import { listCityEvents } from "@/src/services/event-search";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
-import { buildEventsJsonLd, serializeJsonLd } from "@/src/utils/seo";
+import { buildEventsJsonLd, buildPageMetadata, serializeJsonLd } from "@/src/utils/seo";
 import { venueLink } from "@/src/utils/venue-link";
 
 export const revalidate = 21600;
@@ -14,12 +14,11 @@ const TITLE = "Concerts, festivals et matchs à venir en France";
 const DESCRIPTION =
   "Les concerts, festivals, spectacles et matchs à venir à Paris, Lyon, Marseille, Bordeaux, Lille, Toulouse et Nantes. Choisis ton événement, on organise le voyage.";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: "/evenements" },
-  openGraph: { type: "website", url: "/evenements", title: TITLE, description: DESCRIPTION },
-};
+  path: "/evenements",
+});
 
 export default async function EventsPage() {
   const groups = (await listCityEvents(EVENT_CITIES, eventsConfig.eventsPageLimit).catch(() => [])).filter((g) => g.events.length > 0);
