@@ -38,9 +38,14 @@ Les articles sont créés avec le skill d'équipe `bundle-news` (dépôt bundle-
 
 `/evenements` (`src/app/evenements/page.tsx`) liste les événements à venir des villes de `EVENT_CITIES` (`src/utils/constants/cities.ts`, les mêmes que les puces de l'accueil), au plus `eventsConfig.eventsPageLimit` (12) par ville, via `listCityEvents` (`src/services/event-search.ts`) : mêmes sources et même cache partagé que « Des idées de sortie ». Rendu côté serveur et régénéré toutes les 6 h (`revalidate = 21600`), donc lisible par les moteurs. Une ville sans résultat est masquée ; si tout échoue, un message renvoie vers la recherche.
 
+Les filtres sont dans un composant client, `src/components/EventsBrowser.tsx`, qui reçoit les groupes rendus par le serveur ; la page reste un composant serveur et son rendu par défaut (toutes les villes, toutes les dates) et son JSON-LD ne changent pas (issue #251) :
+
+- **Ville** (`Dropdown`) : « Toutes » ou une des villes qui ont des événements. Une ville choisie n'affiche que sa section. Les sections gardent leur `id` (`cityAnchor`), donc `/evenements#paris` défile toujours jusqu'à la ville, avec « Toutes » sélectionné.
+- **Quand** (`EventDateFilter`, le même que sur l'accueil) : Toutes les dates, Aujourd'hui, Ce week-end, Cette semaine, Ce mois-ci, Choisir un jour (champ date natif, pas avant aujourd'hui). Une période active redemande les événements de chaque ville affichée pour cette fenêtre (`searchEventIdeas` de `src/services/events.ts` → `/api/events/search?cities=<ville>&from=…&to=…`, au plus `eventsConfig.ideasLimit` par ville) et ne garde que ceux qui ont lieu pendant la fenêtre (`isInDateWindow`). Squelettes de chargement par ville, message « Rien de prévu à <ville> <période> » par ville, ou un seul message si aucune ville n'a d'événement. Les réponses sont gardées en mémoire par ville et par fenêtre. « Toutes les dates » réaffiche la liste rendue par le serveur.
+
 Chaque carte est un lien `venueLink(v)` (`src/utils/venue-link.ts`) vers l'accueil : `/?evenement=<nom>&lat=…&lng=…&id=…&ville=…&adresse=…&date=…`. Au chargement de l'accueil, `BundleBuilder` lit ces paramètres (`parseVenueLink` : nom requis, coordonnées valides, textes tronqués à 200 caractères), présélectionne l'événement comme un clic dans la recherche (source analytics `events_page`) puis remet l'URL à `/`.
 
-Sur l'accueil, « Des idées de sortie » a un lien « Voir tous les événements » vers `/evenements`, ou vers `/evenements#<ville>` si une ville est choisie (`cityAnchor`).
+Sur l'accueil, « Des idées de sortie » a les mêmes filtres Ville et Quand, plus Type (voir [user-flow.md](./user-flow.md)), et un lien « Voir tous les événements » vers `/evenements`, ou vers `/evenements#<ville>` si une ville est choisie (`cityAnchor`).
 
 ## Référencement
 

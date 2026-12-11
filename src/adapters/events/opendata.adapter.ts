@@ -1,6 +1,7 @@
 import { EventAttendance, EventDetails, EventProvider, EventSearchCriteria, EventStatus, Venue } from "@/src/types";
 import { eventsConfig } from "@/src/config";
-import { parisIsoDate } from "@/src/utils/date";
+import { addDaysIso, parisIsoDate } from "@/src/utils/date";
+import { parseDateWindow } from "@/src/utils/event-dates";
 import { compactEventDetails, EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
 
@@ -80,15 +81,19 @@ export class OpenDataEventAdapter implements EventProvider {
     private readonly idPrefix = ""
   ) {}
 
-  async searchEvents({ query, city, limit = eventsConfig.defaultLimit, keywords }: EventSearchCriteria): Promise<Venue[]> {
+  async searchEvents({ query, city, limit = eventsConfig.defaultLimit, keywords, from, to }: EventSearchCriteria): Promise<Venue[]> {
     const q = query.trim().replace(/["\\]/g, "").replace(/[-‐–—’']+/g, " ").replace(/\s+/g, " ");
     if (!q) return [];
     const c = city?.trim().replace(/["\\]/g, "");
 
     const recent = `firstdate_begin >= now(days=-${eventsConfig.maxEventSpanDays})`;
     const ideas = (keywords?.length ? keywords : eventsConfig.ideaKeywords).map((k) => `search(keywords_fr, "${k}") OR search(title_fr, "${k}")`).join(" OR ");
+    const window = parseDateWindow(from ?? null, to ?? null);
+    const upcoming = window
+      ? [`lastdate_end >= date'${window.from}'`, `firstdate_begin < date'${addDaysIso(window.to, 1)}'`]
+      : ["firstdate_begin >= now()"];
     const filters = c
-      ? [`search(location_city, "${c}")`, `(${ideas})`, "location_coordinates IS NOT NULL", "firstdate_begin >= now()", this.source.extraFilter]
+      ? [`search(location_city, "${c}")`, `(${ideas})`, "location_coordinates IS NOT NULL", ...upcoming, this.source.extraFilter]
       : [
           `(search(title_fr, "${q}") OR search(location_name, "${q}") OR search(location_city, "${q}"))`,
           "location_coordinates IS NOT NULL",

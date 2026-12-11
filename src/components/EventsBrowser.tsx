@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import type { Venue } from "@/src/types";
+import { searchEventIdeas } from "@/src/services/events";
+import { Dropdown } from "@/src/components/Dropdown";
+import { EventDateFilter } from "@/src/components/EventDateFilter";
+import { IconArrow, IconTicket } from "@/src/components/ui";
+import { useEventDateFilter } from "@/src/hooks/useEventDateFilter";
+import { cityAnchor } from "@/src/utils/constants/cities";
+import { isInDateWindow } from "@/src/utils/event-dates";
+import { venueLink } from "@/src/utils/venue-link";
+
+const ALL_CITIES = "Toutes";
+
+interface CityGroup {
+  city: string;
+  events: Venue[];
+}
+
+function EventCard({ venue }: { venue: Venue }) {
+  return (
+    <li>
+      <Link
+        href={venueLink(venue)}
+        className="flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 ring-1 ring-line transition-shadow hover:ring-ink/40"
+      >
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-billet-soft text-billet">
+          <IconTicket size={18} />
+        </span>
+        <b className="mt-1 text-[15px] leading-snug text-ink">{venue.name}</b>
+        {venue.address && <span className="text-[13px] text-slate-500">{venue.address}</span>}
+        {venue.dateLabel && <span className="text-[13px] font-semibold text-slate-600">{venue.dateLabel}</span>}
+        <span className="mt-auto flex items-center gap-1.5 pt-3 text-[14px] font-bold text-ink">
+          Organiser mon voyage <IconArrow size={14} />
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
+  const [city, setCity] = useState(ALL_CITIES);
+  const dates = useEventDateFilter();
+  const { dateWindow, period } = dates;
+  const [found, setFound] = useState<Record<string, Venue[]>>({});
+  const requested = useRef(new Set<string>());
+  const shown = city === ALL_CITIES ? groups : groups.filter((g) => g.city === city);
+
+  useEffect(() => {
+    if (!dateWindow) return;
+    const cities = city === ALL_CITIES ? groups.map((g) => g.city) : [city];
+    for (const c of cities) {
+      const key = `${c}|${dateWindow.from}|${dateWindow.to}`;
+      if (requested.current.has(key)) continue;
+      requested.current.add(key);
+      searchEventIdeas([c], undefined, dateWindow)
+        .catch(() => [] as Venue[])
+        .then((venues) => setFound((prev) => ({ ...prev, [key]: venues.filter((v) => isInDateWindow(v, dateWindow)) })));
+    }
+  }, [city, dateWindow, groups]);
+
+  const eventsOf = (g: CityGroup): Venue[] | undefined => (dateWindow ? found[`${g.city}|${dateWindow.from}|${dateWindow.to}`] : g.events);
+  const lists = shown.map(eventsOf);
+  const nothingAtAll = !!dateWindow && lists.every((l) => l !== undefined && l.length === 0);
+
+  if (groups.length === 0) return null;
+
+  return (
+    <>
+      <div role="group" aria-label="Filtrer les événements" className="mt-6 flex flex-wrap items-center gap-2">
+        <Dropdown
+          label="Ville"
+          value={city}
+          options={[ALL_CITIES, ...groups.map((g) => g.city)].map((c) => ({ value: c, label: c }))}
+          onChange={setCity}
+        />
+        <EventDateFilter filter={dates} />
+      </div>
+
+      {nothingAtAll && (
+        <p className="mt-8 text-[15px] text-slate-500">
+          {`Aucun événement trouvé${city === ALL_CITIES ? "" : ` à ${city}`} ${period}. Essaie une autre date ou `}
+          <Link href="/" className="font-semibold text-ink underline hover:text-billet">
+            cherche directement ta salle
+          </Link>
+          .
+        </p>
+      )}
+
+      {!nothingAtAll &&
+        shown.map((g, i) => {
+          const events = lists[i];
+          const anchor = cityAnchor(g.city);
+          return (
+            <section key={g.city} id={anchor} aria-labelledby={`titre-${anchor}`} className="mt-10 scroll-mt-24">
+              <h2 id={`titre-${anchor}`} className="font-display text-[24px] font-extrabold text-ink md:text-[28px]">
+                Événements à {g.city}
+              </h2>
+              {events === undefined && (
+                <div aria-busy="true" className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {[0, 1, 2].map((n) => (
+                    <div key={n} className="h-36 animate-pulse rounded-2xl bg-mist" />
+                  ))}
+                </div>
+              )}
+              {events !== undefined && events.length === 0 && (
+                <p className="mt-4 text-[14px] text-slate-500">{`Rien de prévu à ${g.city} ${period} pour l'instant.`}</p>
+              )}
+              {events !== undefined && events.length > 0 && (
+                <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {events.map((v) => (
+                    <EventCard key={v.id} venue={v} />
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+    </>
+  );
+}

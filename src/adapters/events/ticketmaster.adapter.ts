@@ -1,5 +1,6 @@
 import { EventDetails, EventProvider, EventSearchCriteria, EventStatus, Venue } from "@/src/types";
 import { eventsConfig } from "@/src/config";
+import { parseDateWindow } from "@/src/utils/event-dates";
 import { compactEventDetails, EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
 
@@ -128,13 +129,18 @@ export class TicketmasterEventAdapter implements EventProvider {
     return data._embedded?.events ?? [];
   }
 
-  async searchEvents({ query, city, limit = eventsConfig.defaultLimit, ticketmasterClassification }: EventSearchCriteria): Promise<Venue[]> {
+  async searchEvents({ query, city, limit = eventsConfig.defaultLimit, ticketmasterClassification, from, to }: EventSearchCriteria): Promise<Venue[]> {
     const q = query.trim();
     if (!q || !eventsConfig.ticketmaster.apiKey) return [];
     const size = String(limit);
     if (city) {
       const params: Record<string, string> = { city, size };
       if (ticketmasterClassification) params.classificationName = ticketmasterClassification;
+      const window = parseDateWindow(from ?? null, to ?? null);
+      if (window) {
+        params.startDateTime = `${window.from}T00:00:00Z`;
+        params.endDateTime = `${window.to}T23:59:59Z`;
+      }
       return mapTicketmasterEvents(await this.fetchEvents(params));
     }
     const byKeyword = await this.fetchEvents({ keyword: q, size });

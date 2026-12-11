@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { findEventCategory, searchEventIdeas, searchEventsAndVenues } from "@/src/services/event-search";
+import { parseDateWindow, type EventDateWindow } from "@/src/utils/event-dates";
 
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
@@ -10,7 +11,15 @@ export async function GET(request: NextRequest) {
     .slice(0, 10);
   if (cities.length > 0) {
     const category = findEventCategory(sp.get("category"));
-    return Response.json({ venues: await searchEventIdeas(cities, category), eventSource: null });
+    const from = sp.get("from");
+    const to = sp.get("to");
+    let window: EventDateWindow | undefined;
+    if (from !== null || to !== null) {
+      const parsed = parseDateWindow(from, to);
+      if (!parsed) return Response.json({ error: "Invalid date window" }, { status: 400 });
+      window = parsed;
+    }
+    return Response.json({ venues: await searchEventIdeas(cities, category, window), eventSource: null });
   }
 
   const q = sp.get("q")?.trim() ?? "";
