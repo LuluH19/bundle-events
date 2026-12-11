@@ -1,4 +1,4 @@
-import { Location, LatLng, RouteOption, RouteSegment, TransportMode } from "@/src/types";
+import { Location, LatLng, RouteOption, RouteSegment, TransportMode, TripSummary } from "@/src/types";
 import { airports } from "@/src/utils/constants/airports";
 import { findNearest } from "@/src/utils/travel";
 import { haversineDistance } from "@/src/utils/algorithms/geodesic";
@@ -144,6 +144,45 @@ export function getBookingLinks(
   }
 
   return links;
+}
+
+export interface TripBookingLinks {
+  outbound: BookingLink[];
+  ret: BookingLink[];
+  /** Modes booked once as a round trip from the outbound card. */
+  roundTripModes: Set<string>;
+}
+
+/**
+ * Booking links of both legs. A mode present on the outbound and the return
+ * is booked once, as a round trip, from the outbound card.
+ */
+export function tripBookingLinks(trip: TripSummary): TripBookingLinks {
+  const { outbound, ret, departure, venue, checkin, returnDate, roundTrip } = trip;
+  if (!outbound) return { outbound: [], ret: [], roundTripModes: new Set() };
+  const retLinks = roundTrip && ret ? getBookingLinks(ret, venue, departure, returnDate) : [];
+  const retModes = new Set(retLinks.map((l) => l.mode));
+  const combined =
+    roundTrip && ret ? getBookingLinks(outbound, departure, venue, checkin, { returnDateISO: returnDate }).filter((l) => l.roundTrip && retModes.has(l.mode)) : [];
+  const roundTripModes = new Set<string>(combined.map((l) => l.mode));
+  const single = getBookingLinks(outbound, departure, venue, checkin).filter((l) => !roundTripModes.has(l.mode));
+  return {
+    outbound: [...combined, ...single],
+    ret: retLinks.filter((l) => !roundTripModes.has(l.mode)),
+    roundTripModes,
+  };
+}
+
+const TICKETED = new Set<TransportMode>(["plane", "train", "bus"]);
+
+/** Price shown on a ticketed booking button, doubled for a round-trip link. */
+export function bookingLinkPrice(option: RouteOption, link: BookingLink): string | null {
+  if (!TICKETED.has(link.mode)) return null;
+  const part = option.modeQuotes?.[link.mode as "plane" | "train" | "bus"];
+  if (!part) return null;
+  const approx = part.source !== "live" ? "≈ " : "";
+  if (link.roundTrip) return `${approx}${part.amount * 2} € A/R`;
+  return `${approx}${part.amount} €`;
 }
 
 function setBookingDate(p: URLSearchParams, kind: "checkin" | "checkout", iso: string) {

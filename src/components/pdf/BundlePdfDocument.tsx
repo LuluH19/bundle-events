@@ -6,6 +6,19 @@ import { pdfSafe } from "@/src/utils/bundle-pdf";
 
 Font.registerHyphenationCallback((word) => [word]);
 
+const PDF_FONT = "DejaVu Sans";
+
+/** `base` is the site origin in the browser, or the `public` folder path when rendering in Node. */
+export function registerPdfFonts(base: string): void {
+  Font.register({
+    family: PDF_FONT,
+    fonts: [
+      { src: `${base}/fonts/pdf/DejaVuSans.ttf` },
+      { src: `${base}/fonts/pdf/DejaVuSans-Bold.ttf`, fontWeight: "bold" },
+    ],
+  });
+}
+
 const NUIT = "#16153a";
 const BILLET = "#d23f24";
 const MUTED = "#5a5b78";
@@ -24,7 +37,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     paddingBottom: 46,
     backgroundColor: PAGE,
-    fontFamily: "Helvetica",
+    fontFamily: PDF_FONT,
     fontSize: 10,
     color: NUIT,
   },
@@ -51,7 +64,8 @@ const styles = StyleSheet.create({
   },
   event: {
     fontSize: 16,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     lineHeight: 1.25,
   },
   headerMeta: {
@@ -68,7 +82,8 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     paddingHorizontal: 6,
     fontSize: 8,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     letterSpacing: 0.4,
     textTransform: "uppercase",
     color: "#ffffff",
@@ -83,7 +98,8 @@ const styles = StyleSheet.create({
   },
   totalAmount: {
     marginTop: 2,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 20,
     color: "#ffffff",
   },
@@ -109,7 +125,8 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   cardTitle: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 13,
   },
   day: {
@@ -119,7 +136,8 @@ const styles = StyleSheet.create({
   booked: {
     marginTop: 3,
     fontSize: 8,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     color: OK,
     textTransform: "uppercase",
   },
@@ -131,18 +149,21 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     paddingHorizontal: 6,
     fontSize: 7,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     letterSpacing: 0.6,
     textTransform: "uppercase",
   },
   clock: {
     marginTop: 8,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 20,
   },
   factStrong: {
     marginTop: 4,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 10,
   },
   fact: {
@@ -163,7 +184,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 5,
     fontSize: 8,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
   },
   priceRow: {
     marginTop: 10,
@@ -172,7 +194,8 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   price: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 18,
   },
   caption: {
@@ -207,13 +230,15 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 8,
     paddingHorizontal: 10,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 10,
     textDecoration: "none",
   },
   hotelName: {
     marginTop: 4,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 14,
   },
   whenRow: {
@@ -236,7 +261,8 @@ const styles = StyleSheet.create({
   },
   whenDay: {
     marginTop: 2,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 10,
   },
   whenTime: {
@@ -252,7 +278,8 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   sectionTitle: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 14,
   },
   roadDay: {
@@ -261,11 +288,13 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textTransform: "uppercase",
     color: MUTED,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
   },
   roadPlaces: {
     marginTop: 6,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     fontSize: 10,
   },
   estimate: {
@@ -285,7 +314,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 5,
     fontSize: 8,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
   },
   stepBody: {
     flexGrow: 1,
@@ -311,7 +341,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     paddingHorizontal: 5,
     fontSize: 8,
-    fontFamily: "Helvetica-Bold",
+    fontFamily: PDF_FONT,
+    fontWeight: "bold",
     marginRight: 6,
   },
   hotelStopLabel: {
@@ -351,7 +382,7 @@ function BookingButton({ link }: { link: PdfLink }) {
 }
 
 function LegBlock({ leg, badge }: { leg: PdfLeg; badge: string }) {
-  const clock = leg.departure && leg.arrival ? `${leg.departure} - ${leg.arrival}` : leg.duration;
+  const clock = leg.departure && leg.arrival ? `${leg.departure} → ${leg.arrival}` : leg.duration;
   const train = leg.trainBanner ? siteImage("/images/tgv.jpg") : null;
   return (
     <View style={[styles.card, { borderTopWidth: 4, borderTopColor: leg.modeColor }]} wrap={false}>
@@ -459,19 +490,19 @@ function RoadmapBlock({ block }: { block: PdfRoadmapBlock }) {
       </View>
     );
   }
-  const times = block.departure && block.arrival ? `${block.departure} - ${block.arrival} · ${block.duration}` : block.duration;
+  const times = block.departure && block.arrival ? `${block.departure} → ${block.arrival} · ${block.duration}` : block.duration;
   return (
     <View>
       <Text style={styles.roadPlaces}>{pdfSafe(`${block.title} · ${times}`)}</Text>
       {block.indicative ? <Text style={styles.estimate}>Horaires estimés, en attendant ceux du jour.</Text> : null}
       {block.steps.map((step, index) => {
-        const when = step.departure && step.arrival ? `${step.departure} - ${step.arrival}` : step.departure;
-        const detail = [when, step.duration, step.wait].filter(Boolean).join(" · ");
+        const when = step.departure && step.arrival ? `${step.departure} → ${step.arrival}` : step.departure;
+        const detail = [when, step.duration, step.platform, step.wait].filter(Boolean).join(" · ");
         return (
           <View key={`${step.mode}-${index}`} style={styles.step} wrap={false}>
             <Text style={[styles.chip, { backgroundColor: step.color, marginRight: 6 }]}>{pdfSafe(step.mode)}</Text>
             <View style={styles.stepBody}>
-              <Text style={styles.stepPlaces}>{pdfSafe(`${step.from} - ${step.to}`)}</Text>
+              <Text style={styles.stepPlaces}>{pdfSafe(`${step.from} → ${step.to}`)}</Text>
               {detail ? <Text style={styles.stepTimes}>{pdfSafe(detail)}</Text> : null}
             </View>
           </View>
@@ -534,6 +565,7 @@ export function BundlePdfDocument({ model }: { model: BundlePdfModel }) {
 }
 
 export async function downloadBundlePdf(model: BundlePdfModel): Promise<void> {
+  registerPdfFonts(window.location.origin);
   const blob = await pdf(<BundlePdfDocument model={model} />).toBlob();
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

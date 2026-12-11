@@ -1,13 +1,14 @@
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import type { BookedState, FlightInfo, HotelMapItem, Location, RouteOption, RouteSegment, TrainJourney, TransportMode, TripSummary } from "@/src/types";
-import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/utils/booking";
+import { bookingLinkPrice, getHotelBookingLink, tripBookingLinks, type BookingLink } from "@/src/utils/booking";
 import { MODE_COLOR, MODE_META, MODE_SHORT } from "@/src/utils/constants/transport";
 import { formatDay } from "@/src/utils/date";
 import { hotelConditions, transportConditions } from "@/src/utils/fare-conditions";
 import { formatDistance, formatDuration, legCost, spanMinutes, timeOf } from "@/src/utils/format";
-import { getHotelDistance } from "@/src/utils/hotel";
+import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
 import { priceAmountLabel, priceCaption } from "@/src/utils/price-label";
 import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
+import { formatTransferPlatforms } from "@/src/utils/sncf-display";
 import { modeSummary, transferLabel } from "@/src/utils/trip";
 
 const TICKETED = new Set(["plane", "train", "bus"]);
@@ -82,6 +83,7 @@ export interface PdfRoadmapStep {
   departure: string;
   arrival: string;
   duration: string;
+  platform: string | null;
   wait: string | null;
 }
 
@@ -124,15 +126,8 @@ export interface BundlePdfModel {
   roadmap: PdfRoadmapBlock[];
 }
 
-/** Helvetica ne dessine pas la flèche, le « environ » ni l'indice de CO₂. */
 export function pdfSafe(value: string): string {
-  return value
-    .replace(/→/g, " - ")
-    .replace(/≈/g, "env. ")
-    .replace(/—/g, "-")
-    .replace(/CO₂/g, "CO2")
-    .replace(/[ \t]{2,}/g, " ")
-    .trim();
+  return value.replace(/[ \t]{2,}/g, " ").trim();
 }
 
 export function bundlePdfFileName(eventName: string): string {
@@ -171,33 +166,6 @@ function formatGeneratedAt(date: Date): string {
   }).format(date);
 }
 
-function legLinks(trip: TripSummary): { outbound: BookingLink[]; ret: BookingLink[]; roundTripModes: Set<string> } {
-  const { outbound, ret, departure, venue, checkin, returnDate, roundTrip } = trip;
-  if (!outbound) return { outbound: [], ret: [], roundTripModes: new Set() };
-  const retLinks = roundTrip && ret ? getBookingLinks(ret, venue, departure, returnDate) : [];
-  const retModes = new Set(retLinks.map((l) => l.mode));
-  const combined =
-    roundTrip && ret
-      ? getBookingLinks(outbound, departure, venue, checkin, { returnDateISO: returnDate }).filter((l) => l.roundTrip && retModes.has(l.mode))
-      : [];
-  const roundTripModes = new Set<string>(combined.map((l) => l.mode));
-  const single = getBookingLinks(outbound, departure, venue, checkin).filter((l) => !roundTripModes.has(l.mode));
-  return {
-    outbound: [...combined, ...single],
-    ret: retLinks.filter((l) => !roundTripModes.has(l.mode)),
-    roundTripModes,
-  };
-}
-
-function linkPrice(option: RouteOption, link: BookingLink): string | null {
-  if (!TICKETED.has(link.mode)) return null;
-  const part = option.modeQuotes?.[link.mode as "plane" | "train" | "bus"];
-  if (!part) return null;
-  const approx = part.source !== "live" ? "≈ " : "";
-  if (link.roundTrip) return `${approx}${part.amount * 2} € A/R`;
-  return `${approx}${part.amount} €`;
-}
-
 function linkLabel(link: BookingLink, booked: boolean): string {
   const ticketed = TICKETED.has(link.mode);
   const verb = ticketed ? (booked ? "Revoir sur" : "Réserver sur") : "Itinéraire sur";
@@ -222,7 +190,13 @@ function timedSegments(option: RouteOption, trains: TrainJourney[], flights: Fli
   return segments.length > 0 ? segments : option.route.segments;
 }
 
-function stepOf(seg: RouteSegment, minutes: number, toName: string): PdfRoadmapStep {
+function waitLabel(seg: RouteSegment, next: RouteSegment | undefined): string | null {
+  if (seg.waitTimeMinutes == null || seg.waitTimeMinutes <= 0) return null;
+  const platforms = formatTransferPlatforms(seg.arrivalPlatform, next?.departurePlatform);
+  return `Correspondance · ${formatDuration(seg.waitTimeMinutes)} d'attente${platforms ? ` · ${platforms}` : ""}`;
+}
+
+function stepOf(seg: RouteSegment, minutes: number, toName: string, next: RouteSegment | undefined): PdfRoadmapStep {
   return {
     mode: seg.label || MODE_SHORT[seg.mode],
     color: MODE_COLOR[seg.mode],
@@ -231,7 +205,8 @@ function stepOf(seg: RouteSegment, minutes: number, toName: string): PdfRoadmapS
     departure: timeOf(seg.departureTime ?? ""),
     arrival: timeOf(seg.arrivalTime ?? ""),
     duration: formatDuration(minutes),
-    wait: seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0 ? `Correspondance · ${formatDuration(seg.waitTimeMinutes)} d'attente` : null,
+    platform: seg.departurePlatform ? `Voie ${seg.departurePlatform}` : null,
+    wait: waitLabel(seg, next),
   };
 }
 
@@ -248,7 +223,7 @@ function roadmapSteps(segments: RouteSegment[], main: TransportMode): PdfRoadmap
   while (index < segments.length) {
     if (!isAccess(segments[index], main)) {
       const seg = segments[index];
-      steps.push(stepOf(seg, seg.durationMinutes, seg.to.name));
+      steps.push(stepOf(seg, seg.durationMinutes, seg.to.name, segments[index + 1]));
       index += 1;
       continue;
     }
@@ -264,10 +239,11 @@ function roadmapSteps(segments: RouteSegment[], main: TransportMode): PdfRoadmap
       end += 1;
     }
     const last = segments[end - 1];
-    const step = stepOf(segments[index], minutes, last.to.name);
+    const step = stepOf(segments[index], minutes, last.to.name, segments[end]);
     step.mode = "Accès";
     step.color = MODE_COLOR.walking;
     step.arrival = timeOf(last.arrivalTime ?? "");
+    step.platform = null;
     step.wait = wait;
     steps.push(step);
     index = end;
@@ -317,7 +293,7 @@ function buildLeg(
     summary: `${modes} · ${transfers}`,
     modes,
     transfers,
-    co2: `CO2 ${MODE_META[option.mode].co2.toLowerCase()}`,
+    co2: `CO₂ ${MODE_META[option.mode].co2.toLowerCase()}`,
     departLabel: hasClock ? `Départ le ${formatDay(date)} à ${departure}` : "",
     departure,
     arrival,
@@ -339,7 +315,7 @@ function buildLeg(
       : links.map((l) => ({
           label: linkLabel(l, booked),
           href: absolute(origin, l.href),
-          price: linkPrice(option, l),
+          price: bookingLinkPrice(option, l),
         })),
     conditions,
     planeNote: plane ? `selon la compagnie aérienne, affichées sur ${plane.provider}` : null,
@@ -366,7 +342,7 @@ function buildLeg(
 function hotelDistanceLabel(hotel: HotelMapItem, venue: Location | null): string | null {
   const km = getHotelDistance(hotel, venue);
   if (km == null) return null;
-  const near = km <= 2.5 ? `${Math.max(1, Math.round((km / 4.8) * 60))} min à pied` : formatDistance(km);
+  const near = km <= 2.5 ? `${walkingMinutes(km)} min à pied` : formatDistance(km);
   return `${near} de la salle`;
 }
 
@@ -404,7 +380,7 @@ function buildHotel(trip: TripSummary, booked: boolean, origin: string): PdfHote
 
 export function buildBundlePdfModel(trip: TripSummary, booked: BookedState, tripLink: string, generatedAt: Date = new Date()): BundlePdfModel {
   const origin = originOf(tripLink);
-  const links = legLinks(trip);
+  const links = tripBookingLinks(trip);
   const home = trip.departure?.name ?? "Départ";
   const venueName = trip.venue?.name ?? "Événement";
   const legs: PdfLeg[] = [];

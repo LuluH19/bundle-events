@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { join } from "node:path";
 import { createElement } from "react";
 import { pdf } from "@react-pdf/renderer";
 import type { BundleSnapshot, TrainJourney, TripSummary } from "@/src/types";
 import { RECAP_EMAIL_SAMPLE } from "@/src/utils/constants/recap-email-sample";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip } from "@/src/utils/date";
 import { buildBundlePdfModel, pdfSafe } from "@/src/utils/bundle-pdf";
-import { BundlePdfDocument } from "@/src/components/pdf/BundlePdfDocument";
+import { BundlePdfDocument, registerPdfFonts } from "@/src/components/pdf/BundlePdfDocument";
 import { stayNights, tripTotal } from "@/src/utils/trip";
 
 const SITE = "https://bundleevent.me";
 const UUID = "11111111-2222-4333-8444-555555555555";
 const LINK = `${SITE}/${UUID}/reserver`;
 const GENERATED_AT = new Date("2026-12-11T09:00:00Z");
+const PUBLIC_DIR = join(process.cwd(), "public");
 
 function tripFrom(snap: BundleSnapshot = RECAP_EMAIL_SAMPLE, extra: Partial<TripSummary> = {}): TripSummary {
   const sameDay = isSameDayTrip(snap.roundTrip, snap.checkin, snap.checkout);
@@ -161,7 +163,7 @@ describe("buildBundlePdfModel", () => {
     expect(outbound.departure).toBe("");
     expect(outbound.departLabel).toBe("");
     expect(outbound.modes).toMatch(/Train/);
-    expect(outbound.co2).toBe("CO2 bas");
+    expect(outbound.co2).toBe("CO₂ bas");
     expect(outbound.soldBy).toBe("Vendu par Trainline");
     expect(outbound.price).toBe("49 €");
     expect(outbound.priceCaption).toBe("Prix Trainline du jour");
@@ -246,16 +248,28 @@ describe("buildBundlePdfModel", () => {
     expect(car.legs[1].indicative).toBe(true);
   });
 
-  it("rewrites glyphs Helvetica cannot draw", () => {
-    expect(pdfSafe("≈ 56 €")).toBe("env. 56 €");
-    expect(pdfSafe("12:11 → 18:54")).toBe("12:11 - 18:54");
-    expect(pdfSafe("CO₂ bas")).toBe("CO2 bas");
+  it("shows the departure platform like the Réserver roadmap", () => {
+    const option = RECAP_EMAIL_SAMPLE.outboundOption!;
+    const segments = option.route.segments.map((seg) => (seg.mode === "train" ? { ...seg, departurePlatform: "7" } : seg));
+    const withPlatform = modelOf(tripFrom(RECAP_EMAIL_SAMPLE, { outbound: { ...option, route: { ...option.route, segments } } }));
+    const steps = withPlatform.roadmap.flatMap((block) => (block.kind === "leg" ? block.steps : []));
+    expect(steps.some((step) => step.platform === "Voie 7")).toBe(true);
+    expect(steps.filter((step) => step.mode === "Accès").every((step) => step.platform === null)).toBe(true);
   });
 
-  it("renders a PDF file", async () => {
-    const blob = await pdf(createElement(BundlePdfDocument, { model }) as Parameters<typeof pdf>[0]).toBlob();
-    const header = new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()).slice(0, 5));
-    expect(header.startsWith("%PDF")).toBe(true);
-    expect(blob.size).toBeGreaterThan(1000);
+  it("keeps the arrow and only tidies the spaces", () => {
+    expect(pdfSafe("  12:11 →   18:54 ")).toBe("12:11 → 18:54");
+  });
+
+  it("renders a PDF file with the embedded font", async () => {
+    registerPdfFonts(PUBLIC_DIR);
+    const named = { ...model, eventName: "Кино · Łódź Śląsk", hotel: model.hotel && { ...model.hotel, name: "Гостиница Ωmega" } };
+    const blob = await pdf(createElement(BundlePdfDocument, { model: named }) as Parameters<typeof pdf>[0]).toBlob();
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const text = new TextDecoder("latin1").decode(bytes);
+    expect(text.startsWith("%PDF")).toBe(true);
+    expect(text).toMatch(/\/FontName \/[A-Z]{6}\+DejaVuSans\b/);
+    expect(text).toMatch(/\/FontName \/[A-Z]{6}\+DejaVuSans-Bold\b/);
+    expect(text).not.toContain("/Helvetica");
   });
 });
