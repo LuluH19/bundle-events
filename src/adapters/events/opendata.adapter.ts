@@ -63,6 +63,8 @@ function mapOpenDataDetails(r: OpenDataEventRecord): EventDetails | undefined {
 }
 
 const DAY_MS = 86400000;
+const DATED_ROWS_FACTOR = 5;
+const MAX_ROWS = 100;
 
 export function isShortEvent(first?: string | null, last?: string | null, maxDays = eventsConfig.maxEventSpanDays): boolean {
   if (!first || !last) return true;
@@ -89,9 +91,10 @@ export class OpenDataEventAdapter implements EventProvider {
     const recent = `firstdate_begin >= now(days=-${eventsConfig.maxEventSpanDays})`;
     const ideas = (keywords?.length ? keywords : eventsConfig.ideaKeywords).map((k) => `search(keywords_fr, "${k}") OR search(title_fr, "${k}")`).join(" OR ");
     const window = parseDateWindow(from ?? null, to ?? null);
+    const startsToday = !!window && window.from <= (parisIsoDate(new Date().toISOString()) ?? "");
     const upcoming = window
       ? [
-          `lastdate_end >= date'${window.from}'`,
+          startsToday ? "lastdate_end >= now()" : `lastdate_end >= date'${window.from}'`,
           `firstdate_begin < date'${addDaysIso(window.to, 1)}'`,
           `firstdate_begin >= date'${addDaysIso(window.from, -eventsConfig.maxEventSpanDays)}'`,
           `lastdate_end < date'${addDaysIso(window.to, eventsConfig.maxEventSpanDays + 1)}'`,
@@ -110,7 +113,7 @@ export class OpenDataEventAdapter implements EventProvider {
     const params = new URLSearchParams({
       where: filters.filter(Boolean).join(" AND "),
       order_by: "firstdate_begin",
-      limit: String(limit * 2),
+      limit: String(window ? Math.min(limit * DATED_ROWS_FACTOR, MAX_ROWS) : limit * 2),
       select:
         "uid,title_fr,daterange_fr,location_name,location_address,location_city,location_coordinates,firstdate_begin,lastdate_end,description_fr,image,status,attendancemode",
     });

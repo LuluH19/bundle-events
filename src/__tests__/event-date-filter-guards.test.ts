@@ -53,12 +53,15 @@ describe("OpenData filtré par date", () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T10:00:00Z"));
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ results: [] }) });
     vi.stubGlobal("fetch", fetchMock);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -68,5 +71,49 @@ describe("OpenData filtré par date", () => {
     const where = new URL(String(fetchMock.mock.calls[0][0])).searchParams.get("where") ?? "";
     expect(where).toContain("firstdate_begin >= date'2026-11-11'");
     expect(where).toContain("lastdate_end < date'2027-01-14'");
+  });
+});
+
+describe("période qui commence aujourd'hui", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T20:00:00Z"));
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const calledUrl = () => new URL(String(fetchMock.mock.calls[0][0]));
+
+  it("OpenData ne garde que les événements pas encore terminés et demande plus de lignes", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ results: [] }) });
+    const { OpenDataEventAdapter } = await import("@/src/adapters/events/opendata.adapter");
+    await new OpenDataEventAdapter().searchEvents({ query: "Paris", city: "Paris", limit: 8, from: "2026-12-12", to: "2026-12-12" });
+    const sp = calledUrl().searchParams;
+    expect(sp.get("where")).toContain("lastdate_end >= now()");
+    expect(sp.get("where")).not.toContain("lastdate_end >= date'2026-12-12'");
+    expect(sp.get("limit")).toBe("40");
+  });
+
+  it("Ticketmaster part de maintenant pour ne pas lister les séances passées", async () => {
+    vi.doMock("@/src/config", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("@/src/config")>();
+      return {
+        ...actual,
+        eventsConfig: { ...actual.eventsConfig, ticketmaster: { ...actual.eventsConfig.ticketmaster, apiKey: "test-key" } },
+      };
+    });
+    vi.resetModules();
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
+    const { TicketmasterEventAdapter } = await import("@/src/adapters/events/ticketmaster.adapter");
+    await new TicketmasterEventAdapter().searchEvents({ query: "Paris", city: "Paris", from: "2026-12-12", to: "2026-12-13" });
+    expect(calledUrl().searchParams.get("startDateTime")).toBe("2026-12-12T20:00:00Z");
+    vi.doUnmock("@/src/config");
   });
 });

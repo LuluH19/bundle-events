@@ -1,5 +1,6 @@
 import { EventDetails, EventProvider, EventSearchCriteria, EventStatus, Venue } from "@/src/types";
 import { eventsConfig } from "@/src/config";
+import { parisIsoDate } from "@/src/utils/date";
 import { parseDateWindow } from "@/src/utils/event-dates";
 import { compactEventDetails, EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
@@ -138,7 +139,9 @@ export class TicketmasterEventAdapter implements EventProvider {
       if (ticketmasterClassification) params.classificationName = ticketmasterClassification;
       const window = parseDateWindow(from ?? null, to ?? null);
       if (window) {
-        params.startDateTime = `${window.from}T00:00:00Z`;
+        const now = new Date();
+        const startsToday = window.from <= (parisIsoDate(now.toISOString()) ?? "");
+        params.startDateTime = startsToday ? `${now.toISOString().slice(0, 19)}Z` : `${window.from}T00:00:00Z`;
         params.endDateTime = `${window.to}T23:59:59Z`;
       }
       return mapTicketmasterEvents(await this.fetchEvents(params));

@@ -92,12 +92,15 @@ describe("fournisseurs filtrés par date", () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T10:00:00Z"));
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
     vi.stubGlobal("fetch", fetchMock);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -141,6 +144,8 @@ describe("GET /api/events/search avec une fenêtre de dates", () => {
   const searchEventIdeas = vi.fn();
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T10:00:00Z"));
     vi.resetModules();
     searchEventIdeas.mockReset();
     searchEventIdeas.mockResolvedValue([]);
@@ -152,6 +157,7 @@ describe("GET /api/events/search avec une fenêtre de dates", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.doUnmock("@/src/services/event-search");
   });
 

@@ -31,9 +31,9 @@ export function useEventDateFilter(): EventDateFilterState {
   };
 
   const setPreset = (next: EventDatePreset) => {
-    if (next === "day" && !day) {
-      setDayState(today);
-      setInput(today);
+    if (next === "day") {
+      if (!day) setDayState(today);
+      setInput(day || today);
     }
     setPresetState(next);
   };
