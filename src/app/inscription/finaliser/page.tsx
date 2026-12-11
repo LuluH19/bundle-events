@@ -3,10 +3,11 @@ import { AuthPageShell } from "@/src/components/auth/AuthPageShell";
 import { LinkExpired } from "@/src/components/auth/LinkExpired";
 import { SignupCompleteForm } from "@/src/components/auth/SignupCompleteForm";
 import { isLoginToken, normalizeEmail } from "@/src/utils/auth";
+import { NOINDEX_ROBOTS } from "@/src/utils/seo";
 
 export const metadata: Metadata = {
-  title: "Finaliser mon inscription — Bundle Events",
-  robots: { index: false, follow: false },
+  title: "Finaliser mon inscription",
+  robots: NOINDEX_ROBOTS,
   referrer: "same-origin",
 };
 

@@ -1,7 +1,10 @@
 import { EventDetails, EventProvider, EventSearchCriteria, EventStatus, Venue } from "@/src/types";
 import { eventsConfig } from "@/src/config";
+import { parisIsoDate } from "@/src/utils/date";
+import { parseDateWindow } from "@/src/utils/event-dates";
 import { compactEventDetails, EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
+import { hourMinute } from "@/src/utils/date";
 
 interface TicketmasterVenue {
   name?: string;
@@ -102,6 +105,7 @@ export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
     const lng = Number(v?.location?.longitude);
     if (!v || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return [];
     const details = mapTicketmasterDetails(e, v);
+    const startTime = hourMinute(e.dates?.start?.localTime);
     return [
       {
         id: `tm-${e.id}`,
@@ -111,6 +115,7 @@ export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
         city: v.city?.name ?? "",
         dateLabel: formatTicketmasterDate(e.dates?.start?.localDate, e.dates?.start?.localTime),
         startDate: e.dates?.start?.localDate,
+        ...(startTime ? { startTime } : {}),
         endDate: e.dates?.start?.localDate,
         ...(details ? { details } : {}),
       },
@@ -128,13 +133,20 @@ export class TicketmasterEventAdapter implements EventProvider {
     return data._embedded?.events ?? [];
   }
 
-  async searchEvents({ query, city, limit = eventsConfig.defaultLimit, ticketmasterClassification }: EventSearchCriteria): Promise<Venue[]> {
+  async searchEvents({ query, city, limit = eventsConfig.defaultLimit, ticketmasterClassification, from, to }: EventSearchCriteria): Promise<Venue[]> {
     const q = query.trim();
     if (!q || !eventsConfig.ticketmaster.apiKey) return [];
     const size = String(limit);
     if (city) {
       const params: Record<string, string> = { city, size };
       if (ticketmasterClassification) params.classificationName = ticketmasterClassification;
+      const window = parseDateWindow(from ?? null, to ?? null);
+      if (window) {
+        const now = new Date();
+        const startsToday = window.from <= (parisIsoDate(now.toISOString()) ?? "");
+        params.startDateTime = startsToday ? `${now.toISOString().slice(0, 19)}Z` : `${window.from}T00:00:00Z`;
+        params.endDateTime = `${window.to}T23:59:59Z`;
+      }
       return mapTicketmasterEvents(await this.fetchEvents(params));
     }
     const byKeyword = await this.fetchEvents({ keyword: q, size });

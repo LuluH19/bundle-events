@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { FlightInfo, HomeAddress, HotelMapItem, LatLng, Location, RouteOption, TrainJourney, Venue } from "./index";
 import type { BookedState, BookingKey, TripPreference, TripTotal } from "./trip";
 import type { Step } from "./step";
@@ -5,7 +6,7 @@ import type { Step } from "./step";
 export type PanelKind = "outbound" | "return" | "hotel" | "dates";
 
 /** Where a venue was picked from, sent as `source` on the `venue_selected` analytics event. */
-export type VenuePickSource = "search" | "home_ideas" | "events_page";
+export type VenuePickSource = "search" | "manual" | "home_ideas" | "events_page";
 
 export interface DepartureSuggestion {
   displayName: string;
@@ -48,6 +49,7 @@ export interface TripViewProps {
   onPreference: (p: TripPreference) => void;
   onAddHotel: () => void;
   onRemoveHotel: () => void;
+  onShare?: () => void;
 }
 
 export interface BookViewProps {
@@ -79,6 +81,8 @@ export interface HomeViewProps {
   setVenueSearch: (v: string) => void;
   venueResults: Venue[];
   venueSearching: boolean;
+  venueManual: boolean;
+  onVenueManual: (manual: boolean) => void;
   onPickVenue: (v: Venue, source: VenuePickSource) => void;
   onClearVenue: () => void;
   dateLabel: string;
@@ -86,4 +90,6 @@ export interface HomeViewProps {
   canCompose: boolean;
   composing: boolean;
   onCompose: () => void;
+  initialIdeas?: Venue[];
+  heroBackground?: ReactNode;
 }

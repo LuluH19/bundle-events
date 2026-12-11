@@ -1,0 +1,63 @@
+{
+  "slug": "marches-de-noel-2026-france-en-train",
+  "title": "Marchés de Noël 2026 : dates, horaires et trains depuis Paris",
+  "description": "Marchés de Noël 2026 à Strasbourg, Colmar, Lille, Reims et Metz : les dates, les horaires et les trajets en train depuis Paris pour une journée ou un week-end.",
+  "publishedAt": "2026-12-08",
+  "author": "Équipe Bundle Events",
+  "tags": ["marchés de Noël 2026", "marché de Noël de Strasbourg", "marché de Noël de Colmar", "marché de Noël de Lille", "marché de Noël en train"],
+  "lead": "À Strasbourg, les chalets ferment le 24 décembre 2026 à 18 h. Pour une sortie après Noël, regarde du côté de Colmar, Lille, Reims ou Metz. Voici leurs horaires, vérifiés au 8 décembre, et les temps de trajet en train depuis Paris.",
+  "blocks": [
+    { "type": "h2", "text": "Quand visiter le marché de Noël de Strasbourg en 2026 ?" },
+    {
+      "type": "p",
+      "text": "Le marché se tient du 27 novembre au 24 décembre 2026. Les chalets ouvrent de 11 h 30 à 21 h, sauf le 27 novembre, de 14 h à 21 h. Nocturnes jusqu'à 22 h les 11, 12, 18 et 19 décembre. Le 24, les chalets ouvrent de 11 h 30 à 18 h."
+    },
+    {
+      "type": "p",
+      "text": "Depuis la gare de Strasbourg, compte environ 10 minutes à pied jusqu'aux premiers chalets. Passe par la place Kléber pour voir le grand sapin."
+    },
+    { "type": "h2", "text": "Quelles dates pour les marchés de Colmar, Lille, Reims et Metz ?" },
+    {
+      "type": "ul",
+      "items": [
+        "Colmar, du 23 novembre au 29 décembre 2026. De 11 h à 19 h du lundi au jeudi et de 10 h à 20 h du vendredi au dimanche. Le 24 décembre, ouverture de 11 h à 17 h. Les chalets restent ouverts le 25, de 10 h à 20 h.",
+        "Lille, du 18 novembre au 30 décembre 2026, place Rihour. Ouverture à 11 h, fermeture à 20 h 30 du dimanche au jeudi et à 22 h les vendredi et samedi. Fermeture à 18 h le 24 décembre. Marché fermé le 25.",
+        "Reims, du 25 novembre au 27 décembre 2026, sur les hautes Promenades Jean-Louis Schneiter. Jusqu'au 20 décembre, ouverture à 14 h le lundi, à 11 h 30 du mardi au vendredi et à 10 h le week-end. Fermeture à 20 h les dimanche et lundi, à 21 h les mardi et mercredi, à 22 h du jeudi au samedi. Du 21 au 24, ouverture à 11 h et fermeture à 20 h le 21, à 21 h les 22 et 23, à 18 h le 24. Fermé le 25. Le 26, de 10 h à 22 h. Le 27, de 10 h à 18 h.",
+        "Metz, du 20 novembre au 30 décembre 2026. Sur quatre places, ouverture de 11 h à 21 h du dimanche au jeudi et jusqu'à 22 h les vendredi et samedi. Le 24 décembre, fermeture à 16 h. Place de la Comédie, de 17 h à 23 h en semaine et de 11 h à 23 h le week-end, avec fermeture le 24. Tout le marché est fermé le 25 et ferme à 20 h le 30."
+      ]
+    },
+    { "type": "h2", "text": "Comment aller aux marchés de Noël en train depuis Paris ?" },
+    {
+      "type": "p",
+      "text": "Depuis Paris-Est, les TGV directs les plus rapides mettent environ 1 h 45 pour Strasbourg, 45 min pour Reims-Centre et 1 h 25 pour Metz-Ville. Pour Colmar, certains directs mettent environ 2 h 25. Depuis Paris-Nord, compte un peu plus d'une heure jusqu'à Lille-Flandres. Vérifie les horaires du jour choisi sur SNCF Connect."
+    },
+    {
+      "type": "p",
+      "text": "Pour un aller-retour dans la journée, Reims est pratique. Le marché est à une minute à pied de la gare Reims-Centre. Pour un week-end en Alsace, passe la soirée à Strasbourg et rejoins Colmar le lendemain. Le TER direct prend une trentaine de minutes."
+    },
+    { "type": "h2", "text": "Quel jour partir pour éviter la foule avant Noël ?" },
+    {
+      "type": "p",
+      "text": "À Strasbourg, la Ville signale des lundis et mardis plus calmes. Si tu viens un samedi avant Noël, vise l'ouverture pour éviter la foule de l'après-midi. Réserve tôt l'aller et le retour. Pour une nocturne, vérifie l'heure du dernier train ou prévois de dormir sur place."
+    },
+    { "type": "h2", "text": "Préparer ton voyage avec Bundle Events" },
+    {
+      "type": "p",
+      "text": "Indique ton point de départ, ta destination et tes dates. Prépare ton aller-retour dans la journée ou ajoute un hôtel à proximité pour prolonger la visite. Tu peux partager le voyage par lien."
+    }
+  ],
+  "sources": [
+    { "title": "FAQ Marché de Noël Strasbourg 2026 : horaires, accès, tarifs", "publisher": "Ville de Strasbourg", "url": "https://noel.strasbourg.eu/foire-aux-questions/" },
+    { "title": "Se déplacer dans Strasbourg", "publisher": "Ville et Eurométropole de Strasbourg", "url": "https://www.strasbourg.eu/fr/web/noel/se-deplacer-dans-strasbourg" },
+    { "title": "La Magie de Noël à Colmar : infos pratiques", "publisher": "Office de tourisme de Colmar et sa région", "url": "https://www.noel-colmar.com/fr/marches-de-noel-de-colmar/pratique/horaires" },
+    { "title": "Village de Noël de Lille 2026", "publisher": "Ville de Lille", "url": "https://www.lille.fr/Noel-a-Lille/Actualites/Village-de-Noel-de-Lille-2026" },
+    { "title": "Marché de Noël de Reims : dates, activités et horaires (2026)", "publisher": "Explore Grand Est", "url": "https://www.explore-grandest.com/visitez-reims-et-son-marche-de-noel/" },
+    { "title": "Le Marché de Noël à Metz 2026", "publisher": "Ville de Metz", "url": "https://metz.fr/decouvrir-partager/evenements/marches-noel.php" },
+    { "title": "Train Paris Strasbourg", "publisher": "SNCF Connect", "url": "https://www.sncf-connect.com/train/trajet/paris/strasbourg" },
+    { "title": "Train Paris Colmar", "publisher": "SNCF Connect", "url": "https://www.sncf-connect.com/train/trajet/paris/colmar" },
+    { "title": "Train Paris Lille", "publisher": "SNCF Connect", "url": "https://www.sncf-connect.com/train/trajet/paris/lille" },
+    { "title": "Train Paris Reims", "publisher": "SNCF Connect", "url": "https://www.sncf-connect.com/train/trajet/paris/reims" },
+    { "title": "Train Paris Metz", "publisher": "SNCF Connect", "url": "https://www.sncf-connect.com/train/trajet/paris/metz" },
+    { "title": "Train Strasbourg Colmar", "publisher": "SNCF Connect", "url": "https://www.sncf-connect.com/train/trajet/strasbourg/colmar" }
+  ]
+}

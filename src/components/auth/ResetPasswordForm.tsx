@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { authConfig } from "@/src/config/auth";
 import { Button } from "@/src/components/ui";
 import { useSignedInRedirect } from "@/src/components/auth/useSignedInRedirect";
@@ -27,7 +27,7 @@ export function ResetPasswordForm({ jeton }: { jeton: string }) {
     setError("");
     try {
       await resetPassword({ jeton, password, remember });
-      posthog.capture("password_reset_completed");
+      captureEvent("password_reset_completed");
       await done();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue.");

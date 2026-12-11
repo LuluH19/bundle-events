@@ -1,6 +1,7 @@
 import type { Venue } from "@/src/types";
 import { searchLocation } from "@/src/services/geocoding";
 import { addressVenue } from "@/src/utils/venue-suggestions";
+import type { EventDateWindow } from "@/src/utils/event-dates";
 
 const RECENT_SEARCHES_MAX = 50;
 const recentSearches = new Map<string, Venue[]>();
@@ -39,8 +40,14 @@ export async function searchAddresses(query: string): Promise<Venue[]> {
   return venues;
 }
 
-export async function searchEventIdeas(cities: string[], category?: string): Promise<Venue[]> {
-  return fetchVenues(category ? { cities: cities.join(","), category } : { cities: cities.join(",") });
+export async function searchEventIdeas(cities: string[], category?: string, window?: EventDateWindow | null): Promise<Venue[]> {
+  const params: Record<string, string> = { cities: cities.join(",") };
+  if (category) params.category = category;
+  if (window) {
+    params.from = window.from;
+    params.to = window.to;
+  }
+  return fetchVenues(params);
 }
 
 async function fetchVenues(params: Record<string, string>, signal?: AbortSignal): Promise<Venue[]> {

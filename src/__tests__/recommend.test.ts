@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { HotelMapItem, RouteOption, TransportMode } from "@/src/types";
-import { pickOption, pickHotel, optionBadges, optionCo2Kg } from "@/src/utils/algorithms/recommend";
+import { pickOption, pickHotel, optionBadges, optionCo2Kg, followPreference } from "@/src/utils/algorithms/recommend";
 
 function option(id: string, mode: TransportMode, durationMin: number, price: number, km = 500): RouteOption {
   return {
@@ -80,39 +80,56 @@ describe("pickHotel", () => {
     hotel("walk-closest", 0.3, 120, 6),
   ];
 
-  it("prefers the best rated hotel within walking distance", () => {
-    expect(pickHotel(hotels, VENUE, "fast")?.id).toBe("walk-good");
+  it("picks the cheapest hotel for the cheap preference", () => {
+    expect(pickHotel(hotels, VENUE, "cheap")?.id).toBe("far-cheap");
   });
 
-  it("prefers the cheapest walkable hotel when nothing cheaper is nearby", () => {
-    expect(pickHotel(hotels, VENUE, "cheap")?.id).toBe("walk-cheap");
-  });
-
-  it("picks a cheaper hotel beyond walking distance for the cheap preference (issue #178)", () => {
-    const withRide = [...hotels, hotel("ride-cheaper", 3.5, 55, 7)];
-    expect(pickHotel(withRide, VENUE, "cheap")?.id).toBe("ride-cheaper");
-    // The other preferences still stay within walking distance.
-    expect(pickHotel(withRide, VENUE, "fast")?.id).toBe("walk-good");
-    expect(pickHotel(withRide, VENUE, "green")?.id).toBe("walk-closest");
-  });
-
-  it("keeps the cheap pick within 5 km when such hotels exist", () => {
-    expect(pickHotel([hotel("near", 4, 90), hotel("far", 8, 40)], VENUE, "cheap")?.id).toBe("near");
-  });
-
-  it("prefers the closest hotel for the green preference", () => {
+  it("picks the closest hotel for the green preference", () => {
     expect(pickHotel(hotels, VENUE, "green")?.id).toBe("walk-closest");
   });
 
-  it("falls back to farther hotels when none is walkable", () => {
-    expect(pickHotel([hotel("a", 12, 60, 8), hotel("b", 20, 50, 9)], VENUE, "fast")?.id).toBe("b");
+  it("picks the closest hotel for the fast preference", () => {
+    expect(pickHotel(hotels, VENUE, "fast")?.id).toBe("walk-closest");
+  });
+
+  it("stays within the radius when hotels are inside it", () => {
+    expect(pickHotel(hotels, VENUE, "cheap", 5)?.id).toBe("walk-cheap");
+    expect(pickHotel([hotel("a", 12, 60), hotel("b", 20, 50)], VENUE, "cheap", 5)?.id).toBe("b");
+  });
+
+  it("breaks a distance tie with the rating", () => {
+    expect(pickHotel([hotel("low", 1, 80, 6), hotel("high", 1, 90, 9)], VENUE, "fast")?.id).toBe("high");
   });
 
   it("ignores hotels without a price when priced ones exist", () => {
-    expect(pickHotel([hotel("no-price", 0.2, undefined, 10), hotel("priced", 0.5, 80, 7)], VENUE, "fast")?.id).toBe("priced");
+    expect(pickHotel([hotel("no-price", 0.2, undefined, 10), hotel("priced", 0.5, 80, 7)], VENUE, "green")?.id).toBe("priced");
+    expect(pickHotel([hotel("no-price", 0.2, undefined, 10), hotel("priced", 0.5, 80, 7)], VENUE, "cheap")?.id).toBe("priced");
   });
 
   it("returns null without hotels", () => {
     expect(pickHotel([], VENUE, "fast")).toBeNull();
+  });
+});
+
+describe("followPreference", () => {
+  const estimated = [option("train", "train", 120, 95), option("bus", "bus", 300, 35), option("car", "car", 280, 70)];
+  const quoted = [option("train", "train", 120, 25), option("bus", "bus", 300, 40), option("car", "car", 280, 70)];
+
+  it("re-picks the cheapest outbound once the live fares replace the estimates", () => {
+    const beforeQuotes = followPreference(estimated, null, "cheap");
+    expect(beforeQuotes).toBe("bus");
+    expect(followPreference(quoted, beforeQuotes, "cheap")).toBe("train");
+  });
+
+  it("keeps a manual choice when no preference is active", () => {
+    expect(followPreference(quoted, "car", null)).toBe("car");
+  });
+
+  it("falls back to the fastest option when the manual choice is gone", () => {
+    expect(followPreference(quoted, "plane", null)).toBe("train");
+  });
+
+  it("returns null without options", () => {
+    expect(followPreference([], "train", "cheap")).toBeNull();
   });
 });
