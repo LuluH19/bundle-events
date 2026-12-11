@@ -62,6 +62,7 @@ async function stubNetwork(page: Page) {
             geometry: { coordinates: [2.3786, 48.8388] },
             properties: {
               mapbox_id: "accor-arena",
+              poi_category_ids: ["arena"],
               name: "Accor Arena",
               full_address: "8 Bd de Bercy, 75012 Paris",
               context: { place: { name: "Paris" } },
@@ -76,6 +77,25 @@ async function stubNetwork(page: Page) {
   );
   await page.route("**/nominatim.openstreetmap.org/**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
+  );
+
+  await page.route("**/api/events/search**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        venues: [
+          {
+            id: "accor-arena",
+            name: "Accor Arena",
+            address: "8 Bd de Bercy, 75012 Paris",
+            coords: { lat: 48.8388, lng: 2.3786 },
+            city: "Paris",
+          },
+        ],
+        eventSource: null,
+      }),
+    })
   );
 
   // 3) Geocodage direct Mapbox (ajoute apres => priorite plus haute)
@@ -115,6 +135,26 @@ async function stubNetwork(page: Page) {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SAVED_BUNDLE) });
     }
     return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+
+  await page.route("**/api/events/search**", (route) => {
+    const url = new URL(route.request().url());
+    const venues = url.searchParams.get("q")
+      ? [
+          {
+            id: "poi-accor-arena",
+            name: "Accor Arena",
+            address: "8 Bd de Bercy, 75012 Paris",
+            coords: { lat: 48.8388, lng: 2.3786 },
+            city: "Paris",
+          },
+        ]
+      : [];
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ venues }),
+    });
   });
 
   await page.route("**/api/hotels/search**", (route) =>
@@ -185,7 +225,7 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await expect(depOption.first()).toBeVisible();
     await depOption.first().click();
 
-    await page.getByPlaceholder("Salle, festival, adresse…").fill("Accor");
+    await page.getByPlaceholder("Artiste, festival, salle, ville…").fill("Accor");
     const venueOption = page.getByRole("option", { name: /Accor Arena/i });
     await expect(venueOption.first()).toBeVisible();
     await venueOption.first().click();

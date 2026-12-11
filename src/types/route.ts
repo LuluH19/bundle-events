@@ -14,6 +14,8 @@ export interface RouteSegment {
   access?: boolean;
   departureTime?: string;
   arrivalTime?: string;
+  departurePlatform?: string;
+  arrivalPlatform?: string;
   waitTimeMinutes?: number;
 }
 
@@ -72,6 +74,8 @@ export interface TrainJourney {
     arrivalStation: string;
     departureTime: string;
     arrivalTime: string;
+    departurePlatform?: string;
+    arrivalPlatform?: string;
     waitTimeAfterMinutes?: number;
   }[];
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUrbanLine, railProfiles, sncfFare, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
+import { formatTransferPlatforms, isUrbanLine, railProfiles, sncfFare, sncfPlatform, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
 
 const pm = (mode: string) => [{ type: "physical_mode", id: `physical_mode:${mode}` }];
 
@@ -55,5 +55,42 @@ describe("rail routing profiles", () => {
     expect(isUrbanLine("RER")).toBe(true);
     expect(isUrbanLine("Métro")).toBe(true);
     expect(isUrbanLine("TGV")).toBe(false);
+  });
+});
+
+describe("SNCF platform extraction and transfer formatting", () => {
+  it("extracts platform_code from from/to stop_point", () => {
+    const section = {
+      from: { stop_point: { platform_code: " 3 " } },
+      to: { stop_point: { platform_code: "A" } },
+    };
+    expect(sncfPlatform(section, "from")).toBe("3");
+    expect(sncfPlatform(section, "to")).toBe("A");
+  });
+
+  it("falls back to first/last stop_date_times when from/to stop_point lacks platform_code", () => {
+    const section = {
+      from: { stop_point: { platform_code: "" } },
+      to: {},
+      stop_date_times: [
+        { stop_point: { platform_code: "12" } },
+        { stop_point: { platform_code: "5" } },
+        { stop_point: { platform_code: "B" } },
+      ],
+    };
+    expect(sncfPlatform(section, "from")).toBe("12");
+    expect(sncfPlatform(section, "to")).toBe("B");
+  });
+
+  it("returns undefined when platform_code is missing or blank", () => {
+    expect(sncfPlatform(undefined, "from")).toBeUndefined();
+    expect(sncfPlatform({ from: { stop_point: { platform_code: "   " } } }, "from")).toBeUndefined();
+  });
+
+  it("formats transfer platforms for both, one, or neither side", () => {
+    expect(formatTransferPlatforms("A", "3")).toBe("Arrivée voie A → Départ voie 3");
+    expect(formatTransferPlatforms("A", undefined)).toBe("Arrivée voie A");
+    expect(formatTransferPlatforms(undefined, "3")).toBe("Départ voie 3");
+    expect(formatTransferPlatforms("", "  ")).toBeNull();
   });
 });

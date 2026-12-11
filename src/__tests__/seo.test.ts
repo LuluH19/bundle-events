@@ -1,14 +1,61 @@
 import { describe, expect, it } from "vitest";
-import { AI_CRAWLERS, buildEventsJsonLd, buildJsonLd, buildLlmsTxt, buildManifest, buildRobots, buildSitemap, serializeJsonLd } from "@/src/utils/seo";
+import { resolveSiteUrl } from "@/src/config/site";
+import {
+  AI_CRAWLERS,
+  buildEventsJsonLd,
+  buildJsonLd,
+  buildLlmsTxt,
+  buildManifest,
+  buildPageMetadata,
+  buildRobots,
+  buildSitemap,
+  DEFAULT_OG_IMAGE,
+  serializeJsonLd,
+} from "@/src/utils/seo";
 import type { Venue } from "@/src/types";
 
 const BASE = "https://bundleevent.me";
+
+describe("siteUrl", () => {
+  it("normalise l'URL du site avec protocole et sans slash final", () => {
+    expect(resolveSiteUrl("https://bundleevent.me/")).toBe(BASE);
+    expect(resolveSiteUrl(" bundleevent.me/ ")).toBe(BASE);
+    expect(resolveSiteUrl(undefined, "bundleevent.me")).toBe(BASE);
+    expect(resolveSiteUrl(undefined, undefined)).toBe("http://localhost:3000");
+  });
+});
+
+describe("pageMetadata", () => {
+  it("conserve locale, siteName, image OG et carte Twitter propres à chaque page", () => {
+    const meta = buildPageMetadata({
+      title: "Événements",
+      description: "Les concerts à venir.",
+      path: "/evenements",
+    });
+    expect(meta.alternates).toEqual({ canonical: "/evenements" });
+    expect(meta.openGraph).toMatchObject({
+      type: "website",
+      locale: "fr_FR",
+      siteName: "Bundle Events",
+      url: "/evenements",
+      title: "Événements",
+      description: "Les concerts à venir.",
+      images: [DEFAULT_OG_IMAGE],
+    });
+    expect(meta.twitter).toMatchObject({
+      card: "summary_large_image",
+      title: "Événements",
+      description: "Les concerts à venir.",
+      images: [DEFAULT_OG_IMAGE],
+    });
+  });
+});
 
 describe("robots", () => {
   it("ouvre le site, ferme les routes internes et pointe vers le sitemap", () => {
     const robots = buildRobots(BASE);
     const rules = Array.isArray(robots.rules) ? robots.rules : [robots.rules];
-    expect(rules[0]).toMatchObject({ userAgent: "*", allow: "/", disallow: ["/api/", "/connexion", "/inscription/", "/compte"] });
+    expect(rules[0]).toMatchObject({ userAgent: "*", allow: "/", disallow: ["/api/", "/ingest/", "/connexion", "/inscription/", "/compte", "/admin"] });
     expect(robots.sitemap).toBe(`${BASE}/sitemap.xml`);
   });
 
@@ -45,10 +92,12 @@ describe("manifest", () => {
     const manifest = buildManifest();
     expect(manifest.name).toBe("Bundle Events");
     expect(manifest.lang).toBe("fr");
-    expect(manifest.icons?.map((i) => i.src)).toEqual([
-      "/favicon/web-app-manifest-192x192.png",
-      "/favicon/web-app-manifest-512x512.png",
-      "/favicon/logo-star.svg",
+    expect(manifest.icons).toEqual([
+      { src: "/favicon/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/favicon/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+      { src: "/favicon/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/favicon/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/favicon/logo-star.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ]);
   });
 });
@@ -72,7 +121,9 @@ describe("llms.txt", () => {
     expect(txt).toContain(`[Accueil et recherche](${BASE}/)`);
     expect(txt).toContain(`[Événements à venir](${BASE}/evenements)`);
     expect(txt).toContain(`[Actualités](${BASE}/actualites)`);
+    expect(txt).toContain(`[Confidentialité](${BASE}/confidentialite)`);
     expect(txt).toContain("## Questions fréquentes");
+    expect(txt).toContain("Faut-il un compte ?");
   });
 });
 

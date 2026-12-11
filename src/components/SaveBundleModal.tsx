@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { saveBundleEmail } from "@/src/services/bundles";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
-import { Button, IconCheck, IconClose, IconCopy, IconDownload, IconShare } from "@/src/components/ui";
+import { Button, IconCheck, IconClose, IconCopy, IconDownload, IconQr, IconShare } from "@/src/components/ui";
+import { siteConfig } from "@/src/config/site";
 import { buildBundlePdfModel } from "@/src/utils/bundle-pdf";
+import { shareBaseUrl, tripShareLink } from "@/src/utils/share-link";
 import type { BookedState, TripSummary } from "@/src/types";
 
 interface SaveBundleModalProps {
   bundleId: string;
+  step: "trip" | "book";
   trip: TripSummary;
   booked: BookedState;
   onClose: () => void;
@@ -19,7 +22,7 @@ type Status = "idle" | "sending" | "sent" | "error";
 
 const emptySubscribe = () => () => { };
 
-export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleModalProps) {
+export function SaveBundleModal({ bundleId, step, trip, booked, onClose }: SaveBundleModalProps) {
   const user = useCurrentUser();
   const [typedEmail, setEmail] = useState<string | null>(null);
   const email = typedEmail ?? user?.email ?? "";
@@ -36,7 +39,7 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
   const [copied, setCopied] = useState<"" | "ok" | "failed">("");
   const [showQr, setShowQr] = useState(false);
   const [pdfStatus, setPdfStatus] = useState<"idle" | "preparing" | "error">("idle");
-  const link = origin ? `${origin}/${bundleId}/reserver` : "";
+  const link = origin ? tripShareLink(bundleId, shareBaseUrl(siteConfig.url, origin)) : "";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -47,7 +50,7 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
-      posthog.capture("bundle_link_copied");
+      captureEvent("bundle_link_copied", { step });
       setCopied("ok");
     } catch {
       setCopied("failed");
@@ -62,7 +65,7 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
       const model = buildBundlePdfModel(trip, booked, link);
       const { downloadBundlePdf } = await import("@/src/components/pdf/BundlePdfDocument");
       await downloadBundlePdf(model);
-      posthog.capture("bundle_pdf_downloaded");
+      captureEvent("bundle_pdf_downloaded", { step });
       setPdfStatus("idle");
     } catch {
       setPdfStatus("error");
@@ -72,10 +75,15 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
   const share = async () => {
     try {
       await navigator.share({ title: "Mon voyage Bundle Events", url: link });
-      posthog.capture("bundle_shared");
+      captureEvent("bundle_shared", { step });
     } catch {
       /* empty */
     }
+  };
+
+  const toggleQr = () => {
+    if (!showQr) captureEvent("bundle_qr_shown", { step });
+    setShowQr(!showQr);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -84,7 +92,7 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
     setError("");
     try {
       const res = await saveBundleEmail(bundleId, email.trim());
-      posthog.capture("bundle_email_saved", { email_sent: res.sent });
+      captureEvent("bundle_email_saved", { email_sent: res.sent, step });
       if (res.failed) {
         setError("L'e-mail n'est pas parti. Vérifie l'adresse puis réessaie : ton voyage reste disponible avec le lien ci-dessus.");
         setStatus("error");
@@ -120,9 +128,9 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
         </button>
 
         <div className="space-y-2">
-          <h2 id="share-dialog-title" className="font-display text-[26px] font-extrabold leading-tight text-ink">Partager ton voyage</h2>
+          <h2 id="share-dialog-title" className="font-display text-[26px] font-extrabold leading-tight text-ink">Partager mon voyage</h2>
           <p className="text-[14px] text-slate-500">
-            Envoie ce lien à ta bande ou garde-le pour retrouver ton voyage sur n&apos;importe quel appareil.
+            Copie le lien, montre le QR code ou envoie le voyage par e-mail : chacun voit le même plan, sur n&apos;importe quel appareil.
           </p>
         </div>
 
@@ -137,7 +145,7 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
             className="flex shrink-0 items-center gap-1.5 rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-navy-700 disabled:opacity-40"
           >
             {copied === "ok" ? <IconCheck size={14} /> : <IconCopy size={14} />}
-            {copied === "ok" ? "Copié !" : "Copier"}
+            {copied === "ok" ? "Copié !" : "Copier le lien"}
           </button>
         </div>
         {copied === "failed" && (
@@ -158,10 +166,12 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
           )}
           <button
             type="button"
-            onClick={() => setShowQr((v) => !v)}
-            className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-mist"
+            onClick={toggleQr}
+            disabled={!link}
+            aria-expanded={showQr}
+            className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-mist disabled:opacity-40"
           >
-            {showQr ? "Masquer le QR" : "QR code"}
+            <IconQr size={14} /> {showQr ? "Masquer le QR code" : "Afficher le QR code"}
           </button>
           <button
             type="button"
@@ -180,7 +190,7 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
         )}
 
         {showQr && link && (
-          <div className="mt-4 flex justify-center">
+          <div className="mt-4 flex flex-col items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=${encodeURIComponent(link)}`}
@@ -189,10 +199,11 @@ export function SaveBundleModal({ bundleId, trip, booked, onClose }: SaveBundleM
               height={180}
               className="rounded-xl ring-1 ring-line"
             />
+            <p className="text-[13px] text-slate-500">Scanne-le avec l&apos;appareil photo du téléphone pour ouvrir le voyage.</p>
           </div>
         )}
 
-        <div className="my-6 flex items-center gap-3 text-[12px] font-semibold uppercase tracking-widest text-slate-300">
+        <div className="my-6 flex items-center gap-3 text-[12px] font-semibold uppercase tracking-widest text-slate-400">
           <span className="h-px flex-1 bg-line" /> ou par e-mail <span className="h-px flex-1 bg-line" />
         </div>
 

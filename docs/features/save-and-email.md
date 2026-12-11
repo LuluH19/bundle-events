@@ -6,9 +6,11 @@ Le voyage est déjà une URL permanente Supabase (`/{uuid}/reserver` ; l'ancien 
 
 ## UI — `src/components/SaveBundleModal.tsx`
 
-Popup « Partager ton voyage », ouverte par le **bouton flottant « Partager »** de l'écran Réserver. Elle ne s'ouvre plus toute seule : quelqu'un qui ouvre un lien partagé voit directement le voyage (ticket #141).
-- **Lien copiable** (construit côté client depuis `window.location.origin` + uuid) + **Partager** (`navigator.share`, mobile) + **QR code** à la demande (image `api.qrserver.com`, `<img>` simple, sans dépendance).
-- **Télécharger le PDF** (ticket #150) : au clic, le navigateur génère un PDF A4 du voyage affiché et le télécharge (`voyage-<événement>.pdf`). `@react-pdf/renderer` n'est chargé qu'à ce moment-là. Pendant la génération le bouton affiche « Préparation… » ; en cas d'échec, une ligne sous les boutons, le lien et l'e-mail restent utilisables. PostHog : `bundle_pdf_downloaded`, sans propriété.
+Popup « Partager mon voyage », ouverte par le bouton **« Partager mon voyage »** (`trip/ShareTripButton.tsx`) placé en haut de Ton voyage (à côté de « Modifier la recherche ») et en haut de Réserver (issue #267 ; il remplace l'ancien bouton flottant « Partager » en bas de Réserver). Elle ne s'ouvre plus toute seule : quelqu'un qui ouvre un lien partagé voit directement le voyage (ticket #141).
+- **Lien copiable** (« Copier le lien ») + **Partager** (`navigator.share`, mobile) + **QR code** à la demande (« Afficher le QR code », image `api.qrserver.com`, `<img>` simple, sans dépendance, avec la consigne « Scanne-le avec l'appareil photo du téléphone… »).
+- Le lien et le QR code encodent la même adresse publique : `{base}/{uuid}/reserver` (`tripShareLink`, `src/utils/share-link.ts`). `base` est `siteConfig.url` (`NEXT_PUBLIC_SITE_URL`) quand elle est configurée et n'est pas une adresse locale, sinon `window.location.origin` (`shareBaseUrl`). Avant l'issue #267, le lien venait toujours de `window.location.origin` : partagé depuis une preview Vercel protégée ou depuis `localhost`, le QR code scanné sur un autre téléphone ne s'ouvrait pas (« le QR code n'est plus valide »). L'e-mail utilise déjà `NEXT_PUBLIC_SITE_URL`.
+- **Télécharger le PDF** (ticket #150) : au clic, le navigateur génère un PDF A4 du voyage affiché et le télécharge (`voyage-<événement>.pdf`), depuis Ton voyage comme depuis Réserver. `@react-pdf/renderer` n'est chargé qu'à ce moment-là. Pendant la génération le bouton affiche « Préparation… » ; en cas d'échec, une ligne sous les boutons, le lien et l'e-mail restent utilisables.
+- Chaque action est mesurée dans PostHog avec l'étape (`step`) : ouverture, copie, partage natif, QR code affiché, PDF téléchargé, e-mail (voir [analytics.md](./analytics.md)).
 - Champ **email** optionnel → `saveBundleEmail` → `/api/bundles/{uuid}/save`.
 - `sent` (retourné par l'API) pilote un message honnête : « email envoyé » vs « email enregistré, utilisez le lien ci-dessus ».
 
@@ -44,7 +46,7 @@ Fonctions pures, testées dans `src/__tests__/trip-recap-email.test.ts` :
 ## Tester l'e-mail (TASK-03, #49)
 
 1. **Rendu** : `npm run dev`, puis ouvrir `/api/dev/recap-email` (HTML) et `/api/dev/recap-email?format=text`. `?uuid=<uuid>` affiche un vrai voyage. Vérifier à 375 px et en largeur bureau (DevTools).
-2. **Envoi réel** : sur une preview Vercel avec `BREVO_API_KEY` et `EMAIL_FROM`, créer un voyage, « Partager » → saisir son adresse. Faire l'essai avec une adresse **Gmail** et une adresse **Outlook / Hotmail**.
+2. **Envoi réel** : sur une preview Vercel avec `BREVO_API_KEY` et `EMAIL_FROM`, créer un voyage, « Partager mon voyage » → saisir son adresse. Faire l'essai avec une adresse **Gmail** et une adresse **Outlook / Hotmail**.
 3. **Délivrabilité** : noter si le message arrive en boîte de réception, en Promotions ou en spam. Dans Gmail, « Afficher l'original » doit montrer `SPF: PASS`, `DKIM: PASS` et `DMARC: PASS` ; sinon, authentifier le domaine d'envoi dans Brevo (enregistrements DNS) avant la mise en production.
 4. **Rendu clients** : ouvrir le même message sur Gmail web, Gmail mobile, Outlook web et l'app mail du téléphone ; vérifier les boutons, les liens « Réserver sur … » et « Voir mon voyage ».
 5. **Échec** : avec une clé Brevo invalide sur une preview, l'envoi doit afficher « L'e-mail n'est pas parti… » et « Réessayer l'envoi », et les logs Vercel la ligne `[email] Trip recap … not sent`.

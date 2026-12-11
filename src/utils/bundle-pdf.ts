@@ -7,7 +7,8 @@ import { hotelConditions, transportConditions } from "@/src/utils/fare-condition
 import { formatDistance, formatDuration, legCost, spanMinutes, timeOf } from "@/src/utils/format";
 import { getHotelDistance } from "@/src/utils/hotel";
 import { priceAmountLabel, priceCaption } from "@/src/utils/price-label";
-import { modeSummary, resolveTimedSegments, transferLabel } from "@/src/utils/trip";
+import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
+import { modeSummary, transferLabel } from "@/src/utils/trip";
 
 const TICKETED = new Set(["plane", "train", "bus"]);
 const SCHEDULE_NOTE = "Horaires indicatifs : les trains et les vols du jour ne sont pas encore chargés.";

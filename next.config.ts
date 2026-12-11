@@ -4,9 +4,22 @@ import type { NextConfig } from "next";
 const posthogHost = process.env.POSTHOG_HOST?.replace(/\/$/, "");
 const posthogAssetsHost = posthogHost?.replace(".i.posthog.com", "-assets.i.posthog.com");
 
+// Article images uploaded from the admin live in the public `news-images` bucket of our Supabase project.
+const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseHost = supabaseUrl ? new URL(supabaseUrl).hostname : null;
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   // PostHog API paths rely on trailing slashes.
   skipTrailingSlashRedirect: true,
+  async headers() {
+    return [
+      {
+        source: "/(favicon|images)/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
+    ];
+  },
   async rewrites() {
     if (!posthogHost || !posthogAssetsHost) return [];
     return [
@@ -21,12 +34,18 @@ const nextConfig: NextConfig = {
     POSTHOG_HOST: process.env.POSTHOG_HOST,
   },
   images: {
+    formats: ["image/avif", "image/webp"],
+    qualities: [65, 75],
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       {
         protocol: "https",
         hostname: "static.cupid.travel",
         pathname: "/hotels/**",
       },
+      ...(supabaseHost
+        ? [{ protocol: "https" as const, hostname: supabaseHost, pathname: "/storage/v1/object/public/news-images/**" }]
+        : []),
     ],
   },
 };

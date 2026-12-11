@@ -22,6 +22,7 @@ npm run dev               # http://localhost:3000
 | `npm run test` / `test:watch` | Vitest |
 | `npm run test:coverage` | Vitest + couverture (`coverage/`) |
 | `npm run test:e2e` | Playwright (`E2E_PROD=1` : contre `next start`, après un `next build`) |
+| `npm run admin -- grant <e-mail>` | donne le rôle admin (crée le compte s'il n'existe pas) ; aussi `revoke <e-mail>` et `list`, voir [Administration](../features/admin.md) |
 
 ## Maintenance des dépendances
 

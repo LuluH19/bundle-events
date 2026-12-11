@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { outboundSearch, returnSearch, isPastTime, formatDay, isSameDayTrip, parisIsoDate, eventDays, MAX_EVENT_DAYS } from "@/src/utils/date";
+import { outboundSearch, returnSearch, isPastTime, formatDay, isSameDayTrip, parisIsoDate, parisHourMinute, hourMinute, eventDays, MAX_EVENT_DAYS } from "@/src/utils/date";
 
 const NOW = new Date(2026, 10, 11, 14, 20);
 
@@ -68,6 +68,29 @@ describe("returnSearch", () => {
 describe("formatDay", () => {
   it("formats a French short day", () => {
     expect(formatDay("2026-12-12")).toBe("sam. 12 déc.");
+  });
+});
+
+describe("parisHourMinute", () => {
+  it("donne l'heure de début à Paris", () => {
+    expect(parisHourMinute("2026-12-09T19:30:00+00:00")).toBe("20:30");
+    expect(parisHourMinute("2026-07-09T18:00:00+00:00")).toBe("20:00");
+  });
+
+  it("ignore minuit, une date seule ou une valeur invalide", () => {
+    expect(parisHourMinute("2026-12-09T23:00:00+00:00")).toBeUndefined();
+    expect(parisHourMinute("2026-12-09")).toBeUndefined();
+    expect(parisHourMinute("pas une date")).toBeUndefined();
+    expect(parisHourMinute(null)).toBeUndefined();
+  });
+});
+
+describe("hourMinute", () => {
+  it("garde HH:MM et refuse le reste", () => {
+    expect(hourMinute("20:00:00")).toBe("20:00");
+    expect(hourMinute("9:00")).toBeUndefined();
+    expect(hourMinute("25:00")).toBeUndefined();
+    expect(hourMinute(undefined)).toBeUndefined();
   });
 });
 
