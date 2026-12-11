@@ -22,7 +22,7 @@ export default function NewsIndexPage() {
   return (
     <PageShell crumbs={[{ href: "/", label: "Accueil" }, { label: "Actualités" }]}>
       <section className="mx-auto max-w-6xl px-4 pb-16 pt-6 md:px-8">
-        <span className="eyebrow text-billet">Le journal de la route</span>
+        <span className="eyebrow text-ember-ink">Le journal de la route</span>
         <h1 className="mt-2 font-display text-[34px] font-extrabold leading-tight text-ink md:text-[48px]">Actualités</h1>
         <p className="mt-3 max-w-2xl text-[16px] text-slate-500">
           Dates de festivals, billets de train, grèves : ce qu&apos;il faut savoir pour aller à ton concert, ton match ou ton festival.

@@ -3,7 +3,8 @@ import type { BundleSnapshot, Location, PriceQuote, RouteOption } from "@/src/ty
 import { getBookingLinks, getHotelBookingLink } from "@/src/utils/booking";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip } from "@/src/utils/date";
 import { escapeHtml, formatDuration, spanMinutes, timeOf } from "@/src/utils/format";
-import { modeSummary, resolveTimedSegments, stayNights, transferLabel, tripTotal } from "@/src/utils/trip";
+import { modeSummary, stayNights, transferLabel, tripTotal } from "@/src/utils/trip";
+import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
 
 const FONT = "Figtree,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif";
 const NUIT = "#16153a";

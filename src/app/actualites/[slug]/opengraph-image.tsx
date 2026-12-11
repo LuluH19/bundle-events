@@ -32,7 +32,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={starSrc} width={84} height={84} alt="" />
           <div style={{ fontSize: 30, fontWeight: 700, color: "#F96C1A", letterSpacing: 4, textTransform: "uppercase" }}>Actualités</div>
         </div>

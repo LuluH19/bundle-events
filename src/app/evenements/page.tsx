@@ -32,7 +32,7 @@ export default async function EventsPage() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       )}
       <section className="mx-auto max-w-6xl px-4 pb-16 pt-6 md:px-8">
-        <span className="eyebrow text-billet">Concerts · matchs · festivals</span>
+        <span className="eyebrow text-ember-ink">Concerts · matchs · festivals</span>
         <h1 className="mt-2 font-display text-[34px] font-extrabold leading-tight text-ink md:text-[48px]">Les événements à venir</h1>
         <p className="mt-3 max-w-2xl text-[16px] text-slate-500">
           Choisis un événement : on te propose le trajet de porte à porte, un hôtel près de la salle et le retour.
@@ -72,6 +72,7 @@ export default async function EventsPage() {
                 <li key={v.id}>
                   <Link
                     href={venueLink(v)}
+                    prefetch={false}
                     className="flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 ring-1 ring-line transition-shadow hover:ring-ink/40"
                   >
                     <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-billet-soft text-billet">

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { authConfig } from "@/src/config/auth";
 import { Button } from "@/src/components/ui";
 import { useSignedInRedirect } from "@/src/components/auth/useSignedInRedirect";
@@ -33,7 +33,7 @@ export function SignupCompleteForm({ jeton, email }: { jeton: string; email: str
     setError("");
     try {
       await completeSignup({ jeton, email, pseudo: pseudo.trim(), password, remember });
-      posthog.capture("signup_completed", { remember });
+      captureEvent("signup_completed", { remember });
       await done();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue.");

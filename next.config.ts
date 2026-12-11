@@ -5,8 +5,17 @@ const posthogHost = process.env.POSTHOG_HOST?.replace(/\/$/, "");
 const posthogAssetsHost = posthogHost?.replace(".i.posthog.com", "-assets.i.posthog.com");
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   // PostHog API paths rely on trailing slashes.
   skipTrailingSlashRedirect: true,
+  async headers() {
+    return [
+      {
+        source: "/(favicon|images)/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
+    ];
+  },
   async rewrites() {
     if (!posthogHost || !posthogAssetsHost) return [];
     return [
@@ -21,6 +30,9 @@ const nextConfig: NextConfig = {
     POSTHOG_HOST: process.env.POSTHOG_HOST,
   },
   images: {
+    formats: ["image/avif", "image/webp"],
+    qualities: [65, 75],
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       {
         protocol: "https",
