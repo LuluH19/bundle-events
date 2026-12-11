@@ -11,7 +11,7 @@ import {
 import { firstNonEmpty, firstNonEmptyParallel, withBudget } from "@/src/utils/fallback";
 import { capitalizeFirst } from "@/src/utils/format";
 import { dedupeVenues, isInCity, rankVenues } from "@/src/utils/algorithms/venue-dedupe";
-import { isInDateWindow, type EventDateWindow } from "@/src/utils/event-dates";
+import { isDatedEvent, isInDateWindow, type EventDateWindow } from "@/src/utils/event-dates";
 
 interface Source {
   name: ApiProvider;
@@ -106,7 +106,9 @@ async function eventsInCity(city: string, limit: number, category?: EventCategor
   const { value } = await firstNonEmptyParallel(
     eventChain.map((source) => ({
       name: source.name,
-      run: async () => (await searchSource(source, criteria)).filter((v) => isInCity(v, city) && isInDateWindow(v, window ?? null)),
+      run: async () => (await searchSource(source, criteria)).filter(
+          (v) => isInCity(v, city) && isDatedEvent(v, eventsConfig.maxEventSpanDays) && isInDateWindow(v, window ?? null)
+        ),
     }))
   );
   return value;

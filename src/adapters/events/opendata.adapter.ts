@@ -67,7 +67,7 @@ const DATED_ROWS_FACTOR = 5;
 const MAX_ROWS = 100;
 
 export function isShortEvent(first?: string | null, last?: string | null, maxDays = eventsConfig.maxEventSpanDays): boolean {
-  if (!first || !last) return true;
+  if (!first || !last) return false;
   const span = (Date.parse(last) - Date.parse(first)) / DAY_MS;
   return !Number.isFinite(span) || span <= maxDays;
 }
