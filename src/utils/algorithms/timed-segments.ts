@@ -101,6 +101,8 @@ export function resolveTimedSegments(params: TimedSegmentsParams): RouteSegment[
         label: `${t.name} ${t.number}`.trim() || existingSeg?.label || "Train SNCF",
         departureTime: t.departureTime,
         arrivalTime: t.arrivalTime,
+        departurePlatform: t.departurePlatform,
+        arrivalPlatform: t.arrivalPlatform,
         waitTimeMinutes: waitTime,
       };
     });

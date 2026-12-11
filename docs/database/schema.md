@@ -2,7 +2,7 @@
 
 [← Sommaire](../README.md)
 
-Persistance via **Supabase** (PostgreSQL). Tables : **`bundles`**, plus **`api_cache`** et **`api_usage`** pour le [cache des APIs](../architecture/api-cache.md). Tout l'accès passe par le **client service-role serveur** (`src/lib/supabase/server.ts` → `getSupabaseAdmin`, mémoïsé), jamais depuis le navigateur.
+Persistance via **Supabase** (PostgreSQL). Tables : **`bundles`**, **`news_articles`** (actualités publiées depuis l'admin), plus **`api_cache`** et **`api_usage`** pour le [cache des APIs](../architecture/api-cache.md). Tout l'accès passe par le **client service-role serveur** (`src/lib/supabase/server.ts` → `getSupabaseAdmin`, mémoïsé), jamais depuis le navigateur.
 
 > `bundles` n'a pas de migration (schéma créé à la main). Le cache des APIs a la sienne : `supabase/migrations/20261112000000_api_cache.sql`, à exécuter une fois dans l'éditeur SQL Supabase. Sans elle, le cache fonctionne en mémoire seule.
 
@@ -36,6 +36,22 @@ Persistance via **Supabase** (PostgreSQL). Tables : **`bundles`**, plus **`api_c
 
 Le snapshot ne stocke **que** des noms de lieux + coordonnées + mode. Il ne persiste **pas** les codes IATA, IDs de gare SNCF, ni horaires — récupérés en live à l'étape trajets puis abandonnés. Les liens de réservation sont reconstruits à partir des noms/coords + dates ([../features/booking-links.md](../features/booking-links.md)).
 
+## Table `news_articles`
+
+Migration : `supabase/migrations/002_news_articles.sql`. Sans elle, le site n'affiche que les articles en fichier et l'admin affiche un avertissement.
+
+| Colonne | Type | Rôle |
+|---|---|---|
+| `slug` | text (PK) | adresse de l'article (`/actualites/<slug>`), minuscules, chiffres et tirets, 80 caractères max |
+| `data` | jsonb | `NewsArticle` complet, validé par `parseNewsArticle` avant écriture et relu avec le même validateur |
+| `published_at` | date | copie de `data.publishedAt`, pour le tri |
+| `created_by` / `updated_by` | uuid → `auth.users(id)` | admin auteur de la création / dernière modification (`on delete set null`) |
+| `created_at` / `updated_at` | timestamptz | dates techniques |
+
+### Stockage des images : bucket `news-images`
+
+Bucket **public** de Supabase Storage pour les images des actualités, créé par le premier envoi (`lib/news-images.ts`) : 4 Mo par fichier, JPEG, PNG et WebP seulement. Lecture publique par l'URL `…/storage/v1/object/public/news-images/AAAA/MM/<uuid>.<ext>` ; écriture uniquement par la clé service-role, via `POST /api/admin/news/images`.
+
 ## Table `api_cache`
 
 | Colonne | Type | Rôle |
@@ -61,7 +77,7 @@ Clé primaire `(provider, day)`. Incrémentée par `increment_api_usage(p_provid
 ## Accès & sécurité
 
 - Écriture/lecture uniquement via `/api/bundles/*` ([../api/internal-routes.md](../api/internal-routes.md)).
-- **RLS activé sans policy** sur les trois tables → clés anon/publiques verrouillées ; seule la clé service-role (serveur) lit/écrit. Les deux fonctions ne sont exécutables que par `service_role`.
+- **RLS activé sans policy** sur toutes les tables → clés anon/publiques verrouillées ; seule la clé service-role (serveur) lit/écrit. Les deux fonctions ne sont exécutables que par `service_role`.
 - `SUPABASE_SERVICE_ROLE_KEY` ne doit jamais porter le préfixe `NEXT_PUBLIC_`.
 
 Cycle de persistance : voir [../architecture/state-and-persistence.md](../architecture/state-and-persistence.md).

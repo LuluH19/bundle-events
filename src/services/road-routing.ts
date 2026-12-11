@@ -1,5 +1,6 @@
 import type { LatLng } from "@/src/types";
-import { mapboxConfig, osrmConfig } from "@/src/config";
+import { mapboxConfig } from "@/src/config/mapbox";
+import { osrmConfig } from "@/src/config/osrm";
 import { firstSuccess } from "@/src/utils/fallback";
 
 export type RoadProfile = "car" | "walking";

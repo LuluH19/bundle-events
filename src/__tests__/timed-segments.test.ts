@@ -237,6 +237,66 @@ describe("resolveTimedSegments & getLegTiming", () => {
     expect(timeOf(segments[1].departureTime!)).toBe("09:35");
     expect(timeOf(segments[1].arrivalTime!)).toBe("11:00");
   });
+
+  it("propage les voies de départ et d'arrivée sur les segments de train", () => {
+    const trainOption: RouteOption = {
+      id: "train-plat",
+      mode: "train",
+      durationMin: 180,
+      distanceKm: 400,
+      price: 55,
+      route: {
+        totalDistanceKm: 400,
+        totalDurationMinutes: 180,
+        isMultimodal: false,
+        segments: [
+          {
+            from: { name: "Paris Gare de Lyon", coords: dummyCoords },
+            to: { name: "Lyon Part-Dieu", coords: dummyCoords },
+            mode: "train",
+            coordinates: [],
+            distanceKm: 400,
+            durationMinutes: 120,
+          },
+        ],
+      },
+    };
+
+    const journey: TrainJourney = {
+      departureAt: "2026-11-20T08:00:00",
+      arrivalAt: "2026-11-20T11:00:00",
+      transfers: 1,
+      trains: [
+        {
+          name: "TGV",
+          number: "6608",
+          departureStation: "Paris Gare de Lyon",
+          arrivalStation: "Lyon Part-Dieu",
+          departureTime: "2026-11-20T08:00:00",
+          arrivalTime: "2026-11-20T10:00:00",
+          departurePlatform: "M",
+          arrivalPlatform: "G",
+          waitTimeAfterMinutes: 20,
+        },
+        {
+          name: "TER",
+          number: "17609",
+          departureStation: "Lyon Part-Dieu",
+          arrivalStation: "Grenoble",
+          departureTime: "2026-11-20T10:20:00",
+          arrivalTime: "2026-11-20T11:00:00",
+          departurePlatform: "C",
+        },
+      ],
+    };
+
+    const segments = resolveTimedSegments({ option: trainOption, journey });
+    expect(segments).toHaveLength(2);
+    expect(segments[0].departurePlatform).toBe("M");
+    expect(segments[0].arrivalPlatform).toBe("G");
+    expect(segments[1].departurePlatform).toBe("C");
+    expect(segments[1].arrivalPlatform).toBeUndefined();
+  });
 });
 
 

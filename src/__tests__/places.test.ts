@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cityFromQuery, eventTripDates, looksLikeAddress, nearestCity } from "@/src/utils/places";
+import { cityFromQuery, eventArriveBy, eventTripDates, looksLikeAddress, nearestCity } from "@/src/utils/places";
 import { EVENT_CITIES } from "@/src/utils/constants/cities";
 
 describe("looksLikeAddress", () => {
@@ -56,5 +56,23 @@ describe("cityFromQuery", () => {
     expect(cityFromQuery("Olivia Rodrigo")).toBe("Olivia Rodrigo");
     expect(cityFromQuery("Lens")).toBe("Lens");
     expect(cityFromQuery("Nancy")).toBe("Nancy");
+  });
+});
+
+describe("eventArriveBy", () => {
+  const now = new Date(2026, 10, 29, 14, 20);
+
+  it("arrives before the event starts on its first day", () => {
+    expect(eventArriveBy("2026-12-12", "20:00", "2026-12-12", now)).toBe("20:00");
+  });
+
+  it("leaves the time empty without a start time or on another day", () => {
+    expect(eventArriveBy("2026-12-12", undefined, "2026-12-12", now)).toBe("");
+    expect(eventArriveBy("2026-11-20", "20:00", "2026-11-29", now)).toBe("");
+  });
+
+  it("skips a start time already past today", () => {
+    expect(eventArriveBy("2026-11-29", "12:00", "2026-11-29", now)).toBe("");
+    expect(eventArriveBy("2026-11-29", "20:00", "2026-11-29", now)).toBe("20:00");
   });
 });

@@ -62,6 +62,7 @@ async function stubNetwork(page: Page) {
             geometry: { coordinates: [2.3786, 48.8388] },
             properties: {
               mapbox_id: "accor-arena",
+              poi_category_ids: ["arena"],
               name: "Accor Arena",
               full_address: "8 Bd de Bercy, 75012 Paris",
               context: { place: { name: "Paris" } },
@@ -134,6 +135,26 @@ async function stubNetwork(page: Page) {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SAVED_BUNDLE) });
     }
     return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+
+  await page.route("**/api/events/search**", (route) => {
+    const url = new URL(route.request().url());
+    const venues = url.searchParams.get("q")
+      ? [
+          {
+            id: "poi-accor-arena",
+            name: "Accor Arena",
+            address: "8 Bd de Bercy, 75012 Paris",
+            coords: { lat: 48.8388, lng: 2.3786 },
+            city: "Paris",
+          },
+        ]
+      : [];
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ venues }),
+    });
   });
 
   await page.route("**/api/hotels/search**", (route) =>

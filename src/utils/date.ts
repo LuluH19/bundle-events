@@ -76,6 +76,21 @@ export function parisIsoDate(iso: string | null | undefined): string | undefined
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
 
+const HOUR_MINUTE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function hourMinute(value: string | null | undefined): string | undefined {
+  const t = (value ?? "").trim().slice(0, 5);
+  return HOUR_MINUTE.test(t) ? t : undefined;
+}
+
+export function parisHourMinute(iso: string | null | undefined): string | undefined {
+  if (!iso || !iso.includes("T")) return undefined;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return undefined;
+  const t = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  return t === "00:00" ? undefined : hourMinute(t);
+}
+
 export const MAX_EVENT_DAYS = 31;
 
 export function eventDays(start?: string, end?: string): string[] {
