@@ -8,7 +8,7 @@ import { formatDistance, timeOf, legCost } from "@/src/utils/format";
 import { dateOnly, formatDay } from "@/src/utils/date";
 import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
 import { LegFacts, SegmentList } from "@/src/components/trip/Leg";
-import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
+import { StepBar } from "@/src/components/trip/Steps";
 import { TripMap, TripMapDialog } from "@/src/components/trip/TripMap";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
@@ -194,55 +194,47 @@ function DayTripNote({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-function TotalCard({ trip, onBook }: { trip: TripViewProps["trip"]; onBook: () => void }) {
+function NextAction({ trip, onBook }: { trip: TripViewProps["trip"]; onBook: () => void }) {
   const parts = [`Aller ${legCost(trip.total.outbound, trip.outbound?.mode)}`];
-  if (trip.withHotel && trip.hotel) parts.push(`Hôtel ${trip.total.hotel} €`);
+  if (trip.withHotel && trip.hotel) parts.push(`Hôtel ${trip.total.hotel} €`);
   if (trip.roundTrip) parts.push(`Retour ${legCost(trip.total.ret, trip.ret?.mode)}`);
-  const totalLabel = trip.total.allLive ? "Total" : "Total estimé";
   return (
-    <div className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-line">
-      <div className="flex items-center gap-4">
-        <div className="grid min-w-0 flex-1 gap-0.5">
-          <span className="text-[12px] text-slate-500">{totalLabel}</span>
-          <span className="font-display text-[28px] font-extrabold leading-none text-ink">{trip.total.total}&nbsp;€</span>
-        </div>
-        <button
-          type="button"
-          onClick={onBook}
-          className="flex h-12 items-center gap-2 rounded-xl bg-billet px-6 text-[16px] font-bold text-white transition-colors hover:bg-billet-600"
-        >
-          Réserver <IconArrow size={16} />
-        </button>
+    <>
+      <div className="grid min-w-0 gap-0.5">
+        <span className="text-[12px] text-slate-500">{trip.total.allLive ? "Total" : "Total estimé"}</span>
+        <span className="font-display text-[24px] font-extrabold leading-none text-ink lg:text-[26px]">{trip.total.total}&nbsp;€</span>
+        <span className="hidden flex-wrap gap-x-1.5 text-[12px] text-slate-500 lg:flex">
+          {parts.map((p, i) => (
+            <span key={p} className="whitespace-nowrap">
+              {i > 0 && "· "}
+              {p}
+            </span>
+          ))}
+        </span>
       </div>
-      <p className="flex flex-wrap gap-x-1.5 border-t border-line pt-2.5 text-[13px] text-slate-500">
-        {parts.map((p, i) => (
-          <span key={p} className="whitespace-nowrap">
-            {i > 0 && "· "}
-            {p}
-          </span>
-        ))}
-      </p>
-    </div>
+      <button
+        type="button"
+        onClick={onBook}
+        className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-billet px-6 text-[16px] font-bold text-white transition-colors hover:bg-billet-600 lg:flex-none"
+      >
+        Réserver mon voyage <IconArrow size={16} />
+      </button>
+    </>
   );
 }
 
 export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, onRemoveHotel, onShare }: TripViewProps) {
   const title = `${trip.departure?.name ?? "Départ"} → ${trip.venue?.name ?? "Événement"}`;
-  const subtitles = {
-    home: title,
-    trip: trip.withHotel ? (trip.roundTrip ? "Hôtel, aller et retour" : "Hôtel et aller") : "Aller et retour",
-    book: `${1 + (trip.withHotel ? 1 : 0) + (trip.roundTrip ? 1 : 0)} réservations`,
-  };
   const [mapOpen, setMapOpen] = useState(false);
   const closeMap = useCallback(() => setMapOpen(false), []);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-5 md:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 lg:pb-12 lg:pt-8">
-      <div className="grid content-start gap-4">
-        <div className="lg:hidden">
-          <StepsInline current="trip" onGo={onGo} />
-        </div>
+    <div className="mx-auto grid w-full max-w-6xl gap-4 px-4 pb-28 pt-5 md:px-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-x-8 lg:gap-y-6 lg:pb-12 lg:pt-8">
+      <StepBar current="trip" onGo={onGo}>
+        <NextAction trip={trip} onBook={() => onGo("book")} />
+      </StepBar>
 
+      <div className="grid content-start gap-4">
         <div className="grid gap-1">
           <h1 className="font-display text-[26px] font-extrabold leading-tight text-ink md:text-[34px]">{title}</h1>
           <p className="text-[14px] text-slate-500">{trip.dateLabel} · 1 voyageur</p>
@@ -314,26 +306,9 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, on
       </div>
 
       <aside className="hidden lg:grid lg:sticky lg:top-24 lg:content-start lg:gap-4 lg:self-start">
-        <StepsColumn current="trip" onGo={onGo} subtitles={subtitles} />
-        <TotalCard trip={trip} onBook={() => onGo("book")} />
         <TripMap trip={trip} onExpand={() => setMapOpen(true)} />
       </aside>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white px-4 py-3 lg:hidden">
-        <div className="mx-auto flex max-w-xl items-center gap-4">
-          <div className="grid">
-            <span className="text-[12px] text-slate-500">{trip.total.allLive ? "Total" : "Total estimé"}</span>
-            <span className="font-display text-[24px] font-extrabold leading-none text-ink">{trip.total.total} €</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onGo("book")}
-            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-billet text-[16px] font-bold text-white"
-          >
-            Réserver <IconArrow size={16} />
-          </button>
-        </div>
-      </div>
       {mapOpen && <TripMapDialog trip={trip} onClose={closeMap} />}
     </div>
   );
