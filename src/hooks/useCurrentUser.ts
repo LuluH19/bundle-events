@@ -9,6 +9,7 @@ export interface SessionUser {
   pseudo?: string | null;
   home?: HomeAddress | null;
   hasPassword?: boolean;
+  isAdmin?: boolean;
 }
 
 let state: SessionInfo | undefined;

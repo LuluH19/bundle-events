@@ -20,7 +20,7 @@ Route Handlers Next.js sous `src/app/api/**` (exportent `GET`/`POST`/`PATCH`).
 - **`api/auth/login/route.ts`** — `POST` `{ email, password, remember }`. `signInWithPassword` ; 401 `invalid_credentials` pour toute erreur d'identifiants ; 10 / 10 min par IP, 5 / 15 min par adresse.
 - **`api/auth/password/forgot/route.ts`** — `POST` `{ email }`. `generateLink({ type: "recovery" })` puis e-mail `reset` (lien `/connexion/nouveau-mot-de-passe?jeton=…`). Toujours `{ ok: true }`, que l'adresse ait un compte ou non.
 - **`api/auth/password/reset/route.ts`** — `POST` `{ jeton, password, remember }`. Mot de passe vérifié avant le lien, `verifyOtp({ type: "recovery" })` (400 `link`), nouveau mot de passe enregistré, session posée.
-- **`api/auth/session/route.ts`** — `GET`. `{ available, user: { email, pseudo, home, hasPassword } | null }` (`home` : adresse de domicile ou `null`), `no-store`.
+- **`api/auth/session/route.ts`** — `GET`. `{ available, user: { email, pseudo, home, hasPassword, isAdmin } | null }` (`home` : adresse de domicile ou `null`), `no-store`.
 - **`api/me/profile/route.ts`** — `PATCH` `{ pseudo }`. Origine vérifiée, session requise (401), 10 / 10 min par compte, pseudo invalide → 400 `invalid_pseudo`. → `{ pseudo }`.
 - **`api/me/password/route.ts`** — `POST` `{ current, password }`. Origine vérifiée, session requise, mot de passe actuel vérifié par une connexion jetable si le compte en a un (400 `wrong_password`), nouveau mot de passe conforme (400 `weak_password`).
 - **`api/me/home/route.ts`** — `PUT` `{ label, address, coords }` / `DELETE`. Origine vérifiée (403), session requise (401), 10 modifications / 10 min par compte (429), corps de 1 Ko max (413), adresse invalide → `invalid_home` (400). Enregistre l'adresse de domicile dans `user_metadata.home` → `{ home }`. `{ error: "failed" }` (500) si le fournisseur refuse.
@@ -29,6 +29,19 @@ Route Handlers Next.js sous `src/app/api/**` (exportent `GET`/`POST`/`PATCH`).
 - **`api/me/bundles/route.ts`** — `GET`. 401 sans session. Voyages du compte (par `user_id` puis par e-mail, fusionnés, 100 max) → `{ bundles }`. `{ error: "Database error" }` (500) en cas d'erreur.
 
 Détails : [../features/account.md](../features/account.md).
+
+## Administration
+
+Toutes ces routes passent par `requireAdminWrite` (`lib/admin-route.ts`) : origine vérifiée (403 `forbidden`), compte admin requis (403 `forbidden`, même réponse pour un visiteur déconnecté ou un compte non admin), 30 écritures / 10 min par admin (429 `too_many`, `adminConfig.newsWritesPerUser`), corps de 100 Ko max (413 `too_large`). L'article est validé par `parseNewsArticle` : 400 `invalid_article` avec le message de validation dans `message`.
+
+- **`api/admin/news/route.ts`** — `POST` (corps `NewsArticle`). Publie un article dans `news_articles` → `{ slug }` (201). 409 `exists` si le slug est déjà pris (base ou fichier du dépôt).
+- **`api/admin/news/[slug]/route.ts`** — `PUT` (corps `NewsArticle`, même slug que l'URL, sinon 400 `slug_mismatch`) et `DELETE`. 404 `not_found` si l'article n'est pas en base, 409 `read_only` pour un article en fichier.
+
+- **`api/admin/news/images/route.ts`** — `POST` multipart (champ `file`). 60 envois / 10 min par admin, 4 Mo max (413 `too_large`, aussi au-delà de 40 mégapixels), fichier qui n'est pas un vrai JPEG, PNG ou WebP → 400 `invalid_image`. Envoie dans le bucket `news-images` → `{ src, width, height }` (201), 500 `failed` si le stockage refuse.
+
+Un article dont une image n'est ni dans `public/` ni dans le bucket de notre projet Supabase est refusé (400 `invalid_article`).
+
+Après chaque écriture, `revalidateNews` (`services/news-admin.ts`) invalide le tag `news`, `/actualites`, la page de l'article et `/sitemap.xml`. Détails : [../features/admin.md](../features/admin.md).
 
 ## Recherche
 

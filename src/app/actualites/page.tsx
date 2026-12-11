@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/src/components/layout/PageShell";
+import Image from "next/image";
 import { IconArrow } from "@/src/components/ui";
 import { getAllNews } from "@/src/services/news";
 import { formatNewsDate, NEWS_PATH, readingMinutes } from "@/src/utils/news";
@@ -16,8 +17,11 @@ export const metadata: Metadata = {
   openGraph: { type: "website", url: NEWS_PATH, title: TITLE, description: DESCRIPTION },
 };
 
-export default function NewsIndexPage() {
-  const articles = getAllNews();
+// Admin changes revalidate on demand; this is only a safety net.
+export const revalidate = 3600;
+
+export default async function NewsIndexPage() {
+  const articles = await getAllNews();
 
   return (
     <PageShell crumbs={[{ href: "/", label: "Accueil" }, { label: "Actualités" }]}>
@@ -34,7 +38,18 @@ export default function NewsIndexPage() {
           <ul className="mt-8 grid gap-4 md:grid-cols-2">
             {articles.map((a) => (
               <li key={a.slug}>
-                <article className="flex h-full flex-col rounded-2xl bg-white p-5 ring-1 ring-line transition-shadow hover:ring-ink/40">
+                <article className="flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-line transition-shadow hover:ring-ink/40">
+                  {a.cover && (
+                    <Image
+                      src={a.cover.src}
+                      alt=""
+                      width={a.cover.width}
+                      height={a.cover.height}
+                      sizes="(min-width: 768px) 560px, 100vw"
+                      className="aspect-[16/9] w-full bg-mist object-cover"
+                    />
+                  )}
+                  <div className="flex flex-1 flex-col p-5">
                   <p className="text-[13px] text-slate-500">
                     <time dateTime={a.publishedAt}>{formatNewsDate(a.publishedAt)}</time> · {readingMinutes(a)} min de lecture
                   </p>
@@ -51,6 +66,7 @@ export default function NewsIndexPage() {
                   >
                     Lire l&apos;article <IconArrow size={14} />
                   </Link>
+                  </div>
                 </article>
               </li>
             ))}

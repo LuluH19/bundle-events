@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/src/components/layout/PageShell";
+import { NewsFigure } from "@/src/components/news/NewsFigure";
 import { IconArrow, IconExternal } from "@/src/components/ui";
 import { getAllNews, getNewsBySlug } from "@/src/services/news";
 import { serializeJsonLd } from "@/src/utils/seo";
@@ -10,14 +11,16 @@ import type { NewsBlock } from "@/src/types";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
+// Articles published from the admin after the build are rendered on first visit, then cached.
+export const dynamicParams = true;
+export const revalidate = 3600;
 
-export function generateStaticParams() {
-  return getAllNews().map((a) => ({ slug: a.slug }));
+export async function generateStaticParams() {
+  return (await getAllNews()).map((a) => ({ slug: a.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const article = getNewsBySlug((await params).slug);
+  const article = await getNewsBySlug((await params).slug);
   if (!article) return {};
   const url = `${NEWS_PATH}/${article.slug}`;
   return {
@@ -27,6 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: url },
     openGraph: {
       type: "article",
+      // The share image itself comes from opengraph-image.tsx, which uses the cover when there is one.
       url,
       title: article.title,
       description: article.description,
@@ -39,7 +43,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+const ARTICLE_SIZES = "(min-width: 768px) 720px, 100vw";
+
 function Block({ block }: { block: NewsBlock }) {
+  if (block.type === "img") return <NewsFigure image={block.image} sizes={ARTICLE_SIZES} className="mt-6" />;
   if (block.type === "h2") return <h2 className="mt-8 font-display text-[24px] font-extrabold leading-snug text-ink">{block.text}</h2>;
   if (block.type === "ul") {
     return (
@@ -54,9 +61,9 @@ function Block({ block }: { block: NewsBlock }) {
 }
 
 export default async function NewsArticlePage({ params }: Props) {
-  const article = getNewsBySlug((await params).slug);
+  const article = await getNewsBySlug((await params).slug);
   if (!article) notFound();
-  const others = getAllNews()
+  const others = (await getAllNews())
     .filter((a) => a.slug !== article.slug)
     .slice(0, 3);
 
@@ -77,6 +84,8 @@ export default async function NewsArticlePage({ params }: Props) {
           <h1 className="mt-3 font-display text-[32px] font-extrabold leading-tight text-ink md:text-[44px]">{article.title}</h1>
           <p className="mt-4 text-[18px] font-semibold leading-relaxed text-slate-600">{article.lead}</p>
         </header>
+
+        {article.cover && <NewsFigure image={article.cover} sizes={ARTICLE_SIZES} eager className="mt-6" />}
 
         <div className="mt-2">
           {article.blocks.map((b, i) => (
