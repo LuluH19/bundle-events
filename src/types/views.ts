@@ -49,6 +49,7 @@ export interface TripViewProps {
   onPreference: (p: TripPreference) => void;
   onAddHotel: () => void;
   onRemoveHotel: () => void;
+  onShare?: () => void;
 }
 
 export interface BookViewProps {

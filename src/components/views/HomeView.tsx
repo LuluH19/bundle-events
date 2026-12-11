@@ -8,9 +8,9 @@ import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
 import { nearestCity } from "@/src/utils/places";
 import { ideaPickedMessage } from "@/src/utils/idea-pick";
-import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
-import { Dropdown } from "@/src/components/Dropdown";
-import { EventDateFilter } from "@/src/components/EventDateFilter";
+import { Chip, IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
+import { ALL_CATEGORIES, ALL_CITIES, EventFilters } from "@/src/components/EventFilters";
+import { featureMajorEvents } from "@/src/utils/algorithms/event-prominence";
 import { useEventDateFilter } from "@/src/hooks/useEventDateFilter";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 
@@ -209,8 +209,6 @@ const MY_POSITION = "my-position";
 const HOME = "home";
 
 const CITIES = EVENT_CITIES;
-const ALL_CITIES = "Toutes";
-const ALL_CATEGORIES = { id: "", label: "Tout" };
 
 export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) => void; near: LatLng | null; initialIdeas?: Venue[] }) {
   const [chosenCity, setCity] = useState<string | null | undefined>(undefined);
@@ -226,6 +224,8 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
   const results = ideas[key];
   const loading = results === undefined;
   const categoryLabel = EVENT_CATEGORIES.find((c) => c.id === category)?.label.toLowerCase();
+  const { featured, rest } = featureMajorEvents(results ?? []);
+  const ordered = [...featured.map((v) => ({ v, featured: true })), ...rest.map((v) => ({ v, featured: false }))];
 
   useEffect(() => {
     if (ideas[key] !== undefined) return;
@@ -256,33 +256,25 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
           Voir tous les événements <IconArrow size={14} />
         </Link>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Dropdown
-          label="Type"
-          value={category}
-          options={[ALL_CATEGORIES, ...EVENT_CATEGORIES].map((c) => ({ value: c.id, label: c.label }))}
-          onChange={(next) => {
-            captureEvent("event_ideas_filtered", { city: city ?? ALL_CITIES, category: next || ALL_CATEGORIES.label, date: dates.preset });
-            setCategory(next);
-          }}
-        />
-        <Dropdown
-          label="Ville"
-          value={city ?? ALL_CITIES}
-          options={[ALL_CITIES, ...CITIES].map((c) => ({ value: c, label: c }))}
-          onChange={(value) => {
-            const next = value === ALL_CITIES ? null : value;
-            captureEvent("event_ideas_filtered", { city: next ?? ALL_CITIES, category: category || ALL_CATEGORIES.label, date: dates.preset });
-            setCity(next);
-          }}
-        />
-        <EventDateFilter
-          filter={dates}
-          onPresetChange={(next) =>
-            captureEvent("event_ideas_filtered", { city: city ?? ALL_CITIES, category: category || ALL_CATEGORIES.label, date: next })
-          }
-        />
-      </div>
+      <EventFilters
+        className="mt-4"
+        category={category}
+        onCategoryChange={(next) => {
+          captureEvent("event_ideas_filtered", { city: city ?? ALL_CITIES, category: next || ALL_CATEGORIES.label, date: dates.preset });
+          setCategory(next);
+        }}
+        city={city ?? ALL_CITIES}
+        cities={CITIES}
+        onCityChange={(value) => {
+          const next = value === ALL_CITIES ? null : value;
+          captureEvent("event_ideas_filtered", { city: next ?? ALL_CITIES, category: category || ALL_CATEGORIES.label, date: dates.preset });
+          setCity(next);
+        }}
+        dates={dates}
+        onPresetChange={(next) =>
+          captureEvent("event_ideas_filtered", { city: city ?? ALL_CITIES, category: category || ALL_CATEGORIES.label, date: next })
+        }
+      />
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {loading && [0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-mist" />)}
         {!loading && results.length === 0 && (
@@ -291,15 +283,18 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
           </p>
         )}
         {!loading &&
-          results.map((v) => (
+          ordered.map(({ v, featured }) => (
             <button
               key={v.id}
               type="button"
               onClick={() => onPick(v)}
-              className="flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left ring-1 ring-line transition-shadow hover:ring-ink/40"
+              className={`flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left transition-shadow ${featured ? "ring-2 ring-billet hover:ring-ink" : "ring-1 ring-line hover:ring-ink/40"}`}
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-billet-soft text-billet">
-                <IconTicket size={18} />
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-billet-soft text-billet">
+                  <IconTicket size={18} />
+                </span>
+                {featured && <Chip>À la une</Chip>}
               </span>
               <b className="mt-1 text-[15px] leading-snug text-ink">{v.name}</b>
               <span className="mt-auto pt-2 text-[13px] text-slate-500">

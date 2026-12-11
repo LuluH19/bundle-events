@@ -54,7 +54,7 @@ Pseudo : 3 à 24 caractères, lettres, chiffres, espace, point, tiret ou tiret b
 
 Côté serveur, `getCurrentUser()` renvoie `{ id, email, pseudo, home, hasPassword, isAdmin } | null` (`isAdmin` : voir [Administration](./admin.md)). Côté client, `hooks/useCurrentUser.ts` lit `GET /api/auth/session` une fois pour toute la page (`useSession()` : `undefined` pendant le chargement, `{ available, user }` ensuite) ; `refreshSession()`, `setSessionPseudo()` et `setSessionHome()` la mettent à jour sans recharger. Si l'auth n'est pas configurée, `available` vaut `false` et le bouton de connexion est masqué.
 
-Partager un voyage en étant connecté : la fenêtre « Partager ton voyage » préremplit l'e-mail du compte.
+Partager un voyage en étant connecté : la fenêtre « Partager mon voyage » préremplit l'e-mail du compte.
 
 ## Rattachement des voyages
 

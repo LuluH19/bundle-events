@@ -177,6 +177,6 @@ describe("isShortEvent", () => {
     const { isShortEvent } = await import("@/src/adapters/events/opendata.adapter");
     expect(isShortEvent("2021-06-20T08:00:00+00:00", "2027-12-30T18:00:00+00:00")).toBe(false);
     expect(isShortEvent("2026-12-09T18:00:00+00:00", "2026-12-13T23:00:00+00:00")).toBe(true);
-    expect(isShortEvent(null, null)).toBe(true);
+    expect(isShortEvent(null, null)).toBe(false);
   });
 });
