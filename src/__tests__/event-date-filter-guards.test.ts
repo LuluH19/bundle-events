@@ -67,5 +67,6 @@ describe("OpenData filtré par date", () => {
     await new OpenDataEventAdapter().searchEvents({ query: "Paris", city: "Paris", from: "2026-12-12", to: "2026-12-13" });
     const where = new URL(String(fetchMock.mock.calls[0][0])).searchParams.get("where") ?? "";
     expect(where).toContain("firstdate_begin >= date'2026-11-11'");
+    expect(where).toContain("lastdate_end < date'2027-01-14'");
   });
 });

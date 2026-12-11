@@ -26,7 +26,8 @@ export function EventDateFilter({ filter, onPresetChange }: EventDateFilterProps
           type="date"
           aria-label="Jour choisi"
           min={filter.today}
-          value={filter.day}
+          max={filter.lastDay}
+          value={filter.input}
           onChange={(e) => filter.setDay(e.target.value)}
           className="rounded-full bg-white px-3 py-2 text-[13px] font-semibold text-ink ring-1 ring-line transition-colors hover:ring-ink/30"
         />

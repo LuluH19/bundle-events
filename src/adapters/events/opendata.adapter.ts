@@ -94,6 +94,7 @@ export class OpenDataEventAdapter implements EventProvider {
           `lastdate_end >= date'${window.from}'`,
           `firstdate_begin < date'${addDaysIso(window.to, 1)}'`,
           `firstdate_begin >= date'${addDaysIso(window.from, -eventsConfig.maxEventSpanDays)}'`,
+          `lastdate_end < date'${addDaysIso(window.to, eventsConfig.maxEventSpanDays + 1)}'`,
         ]
       : ["firstdate_begin >= now()"];
     const filters = c
