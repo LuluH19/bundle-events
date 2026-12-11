@@ -510,6 +510,10 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     setGeoError("");
     setDepSearch(val);
     if (val.length < 3) setDepResults([]);
+    if (departure) {
+      setDeparture(null);
+      resetRoutes();
+    }
   };
 
   const handleUseMyPosition = async (source: "button" | "auto" = "button") => {

@@ -33,16 +33,22 @@ interface SearchFieldProps {
   onPick: (key: string) => void;
   onClear: () => void;
   loading?: boolean;
+  editable?: boolean;
 }
 
-export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false }: SearchFieldProps) {
+export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, editable = false }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const open = focus && !selected && (suggestions.length > 0 || loading);
+  const [editing, setEditing] = useState(false);
+  const showValue = selected && !(editable && editing);
+  const open = focus && !showValue && (suggestions.length > 0 || loading);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open) return;
+    if (!open) {
+      if (e.key === "Escape") setEditing(false);
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, suggestions.length - 1));
@@ -54,6 +60,7 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
       onPick(suggestions[active]?.key ?? suggestions[0].key);
     } else if (e.key === "Escape") {
       setFocus(false);
+      setEditing(false);
     }
   };
 
@@ -61,7 +68,7 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
     <div className="relative min-w-0">
       <div
         onClick={() => inputRef.current?.focus()}
-        className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 ${selected ? "" : "cursor-text hover:bg-page"} ${divided ? "md:border-l md:border-line" : ""}`}
+        className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 ${showValue ? "" : "cursor-text hover:bg-page"} ${divided ? "md:border-l md:border-line" : ""}`}
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-within:bg-ink group-focus-within:text-white">
           {icon}
@@ -70,9 +77,20 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
           <label htmlFor={id} className="block text-[12px] font-semibold text-slate-500">
             {label}
           </label>
-          {selected ? (
+          {showValue ? (
             <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{selected}</span>
+              {editable ? (
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  aria-label={`Modifier : ${label} ${selected}`}
+                  className="min-w-0 flex-1 cursor-text truncate text-left text-[16px] font-semibold text-ink"
+                >
+                  {selected}
+                </button>
+              ) : (
+                <span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{selected}</span>
+              )}
               <button type="button" onClick={onClear} aria-label={`Effacer : ${label}`} className="text-slate-400 hover:text-billet">
                 <IconClose size={16} />
               </button>
@@ -90,8 +108,17 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
                 onQuery(e.target.value);
                 setActive(0);
               }}
-              onFocus={() => setFocus(true)}
-              onBlur={() => setTimeout(() => setFocus(false), 150)}
+              autoFocus={editing}
+              onFocus={(e) => {
+                setFocus(true);
+                if (editing) e.currentTarget.select();
+              }}
+              onBlur={() =>
+                setTimeout(() => {
+                  setFocus(false);
+                  setEditing(false);
+                }, 150)
+              }
               onKeyDown={onKeyDown}
               placeholder={placeholder}
               className="w-full bg-transparent text-[16px] font-semibold text-ink outline-none placeholder:font-medium placeholder:text-slate-400"
@@ -305,6 +332,7 @@ export function HomeView(props: HomeViewProps) {
                 ...(homeAddress ? [{ key: HOME, title: "Domicile", subtitle: `${homeAddress.label}, ${homeAddress.address}` }] : []),
                 ...depResults.map((r, i) => ({ key: String(i), title: r.displayName.split(",")[0], subtitle: r.address || r.displayName })),
               ]}
+              editable
               onPick={(k) => {
                 if (k === MY_POSITION) {
                   if (!locating) onUseMyPosition();
