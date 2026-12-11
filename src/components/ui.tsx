@@ -185,6 +185,14 @@ export function IconCheck({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+export function IconClock({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
 export function IconClose({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size, className)}>

@@ -86,6 +86,8 @@ Contrôle d'accès : `GET /api/me/bundles` ne lit que les voyages dont `user_id`
 
 `components/MyBundles.tsx` (hook `useMyBundles`), rendue dans `HomeView` après le hero, seulement si connecté (ancre `#mes-voyages`). Chaque carte mène à `/{uuid}/reserver`.
 
+**Statut de réservation** (issue #277) : sous chaque carte, « Réservé » (`IconCheck`, `ok`) quand tous les éléments du voyage sont marqués « J'ai réservé » sur Réserver, « À finaliser » (`IconClock`, `ink`) quand une partie seulement l'est, rien quand aucun ne l'est. Calculé côté client depuis le snapshot déjà renvoyé par `GET /api/me/bundles` (`bundleBookingStatus`, `utils/account.ts`, testé) : les éléments à réserver sont l'aller (`outboundOption`), l'hôtel (`selectedHotel`) et le retour (`returnOption` d'un aller-retour), comme sur Réserver ; un `booked` resté sur un élément retiré est ignoré. Aucun nouveau champ stocké, aucune migration. Le lien de la carte est décrit par le statut (`aria-describedby`).
+
 ## Mise en place
 
 - Exécuter `supabase/migrations/001_bundles_user_id.sql`.
