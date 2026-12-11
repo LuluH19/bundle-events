@@ -101,6 +101,9 @@ describe("lien événement → voyage", () => {
     coords: { lat: 48.838611, lng: 2.378611 },
     city: "Paris",
     dateLabel: "12 décembre 2026",
+    startDate: "2026-12-12",
+    startTime: "20:00",
+    endDate: "2026-12-13",
   };
 
   it("fait l'aller-retour sans perte", () => {
@@ -114,6 +117,22 @@ describe("lien événement → voyage", () => {
     expect(parseVenueLink("evenement=Zenith&lat=abc&lng=2")).toBeNull();
     expect(parseVenueLink("evenement=Zenith&lat=95&lng=2")).toBeNull();
     expect(parseVenueLink("lat=48&lng=2")).toBeNull();
+  });
+
+  it("garde les dates de l'événement pour préremplir le calendrier", () => {
+    const v = parseVenueLink(venueLink(venue).slice(1));
+    expect(v?.startDate).toBe("2026-12-12");
+    expect(v?.endDate).toBe("2026-12-13");
+    expect(v?.startTime).toBe("20:00");
+  });
+
+  it("ignore une date mal formée", () => {
+    const v = parseVenueLink("evenement=Zenith&lat=48&lng=2&debut=12/12/2026&fin=2026-12-13");
+    expect(v?.startDate).toBeUndefined();
+    expect(v?.endDate).toBeUndefined();
+    expect(parseVenueLink("evenement=Zenith&lat=48&lng=2&debut=2026-12-12&fin=demain")?.endDate).toBeUndefined();
+    expect(parseVenueLink("evenement=Zenith&lat=48&lng=2&debut=2026-12-12&heure=20h")?.startTime).toBeUndefined();
+    expect(parseVenueLink("evenement=Zenith&lat=48&lng=2&heure=20:00")?.startTime).toBeUndefined();
   });
 
   it("tronque les textes trop longs", () => {

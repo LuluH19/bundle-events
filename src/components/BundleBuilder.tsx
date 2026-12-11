@@ -22,7 +22,7 @@ import type {
 } from "@/src/types";
 import { STEPS } from "@/src/types";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip, localIsoDate, outboundSearch, returnSearch } from "@/src/utils/date";
-import { eventTripDates } from "@/src/utils/places";
+import { eventArriveBy, eventTripDates } from "@/src/utils/places";
 import { pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
 import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
 import { venueProvider } from "@/src/utils/analytics";
@@ -584,10 +584,11 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     venueMetaRef.current = { city: v.city, provider };
     captureEvent("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
     setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address, startDate: v.startDate, endDate: v.endDate });
-    const eventDates = eventTripDates(v.startDate, v.endDate, localIsoDate(new Date()));
+    const now = new Date();
+    const eventDates = eventTripDates(v.startDate, v.endDate, localIsoDate(now));
     if (eventDates) {
       setRoundTrip(true);
-      handleDates({ ...eventDates, arriveBy: "", leaveAfter: "" }, false);
+      handleDates({ ...eventDates, arriveBy: eventArriveBy(v.startDate, v.startTime, eventDates.checkin, now), leaveAfter: "" }, false);
     }
     setVenueSearch("");
     setVenueSearching(false);
