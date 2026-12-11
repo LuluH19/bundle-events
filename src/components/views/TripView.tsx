@@ -12,6 +12,7 @@ import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap, TripMapDialog } from "@/src/components/trip/TripMap";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
+import { ShareTripButton } from "@/src/components/trip/ShareTripButton";
 import { IconArrow, IconBed, IconInfo, IconMap, IconStar } from "@/src/components/ui";
 
 const PREFERENCES: TripPreference[] = ["fast", "cheap", "green"];
@@ -225,7 +226,7 @@ function TotalCard({ trip, onBook }: { trip: TripViewProps["trip"]; onBook: () =
   );
 }
 
-export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, onRemoveHotel }: TripViewProps) {
+export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, onRemoveHotel, onShare }: TripViewProps) {
   const title = `${trip.departure?.name ?? "Départ"} → ${trip.venue?.name ?? "Événement"}`;
   const subtitles = {
     home: title,
@@ -245,9 +246,12 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, on
         <div className="grid gap-1">
           <h1 className="font-display text-[26px] font-extrabold leading-tight text-ink md:text-[34px]">{title}</h1>
           <p className="text-[14px] text-slate-500">{trip.dateLabel} · 1 voyageur</p>
-          <button type="button" onClick={() => onGo("home")} className="w-fit text-[14px] font-semibold text-ink underline underline-offset-4">
-            Modifier la recherche
-          </button>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {onShare && <ShareTripButton onShare={onShare} />}
+            <button type="button" onClick={() => onGo("home")} className="w-fit text-[14px] font-semibold text-ink underline underline-offset-4">
+              Modifier la recherche
+            </button>
+          </div>
         </div>
 
         <div className="no-scrollbar flex gap-1.5 overflow-x-auto" role="group" aria-label="Priorité">
