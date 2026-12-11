@@ -45,6 +45,7 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
   const dates = useEventDateFilter();
   const { dateWindow, period } = dates;
   const [found, setFound] = useState<Record<string, Venue[]>>({});
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
   const requested = useRef(new Set<string>());
   const shown = city === ALL_CITIES ? groups : groups.filter((g) => g.city === city);
 
@@ -56,14 +57,16 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
       if (requested.current.has(key)) continue;
       requested.current.add(key);
       searchEventIdeas([c], undefined, dateWindow)
-        .catch(() => [] as Venue[])
-        .then((venues) => setFound((prev) => ({ ...prev, [key]: venues.filter((v) => isInDateWindow(v, dateWindow)) })));
+        .then((venues) => setFound((prev) => ({ ...prev, [key]: venues.filter((v) => isInDateWindow(v, dateWindow)) })))
+        .catch(() => setFailed((prev) => ({ ...prev, [key]: true })));
     }
-  }, [city, dateWindow, groups]);
+  }, [city, dateWindow, groups, failed]);
 
-  const eventsOf = (g: CityGroup): Venue[] | undefined => (dateWindow ? found[`${g.city}|${dateWindow.from}|${dateWindow.to}`] : g.events);
+  const keyOf = (g: CityGroup) => (dateWindow ? `${g.city}|${dateWindow.from}|${dateWindow.to}` : "");
+  const eventsOf = (g: CityGroup): Venue[] | undefined => (dateWindow ? found[keyOf(g)] : g.events);
   const lists = shown.map(eventsOf);
-  const nothingAtAll = !!dateWindow && lists.every((l) => l !== undefined && l.length === 0);
+  const failures = shown.map((g) => !!dateWindow && failed[keyOf(g)] === true);
+  const nothingAtAll = !!dateWindow && lists.every((l, i) => !failures[i] && l !== undefined && l.length === 0);
 
   if (groups.length === 0) return null;
 
@@ -92,13 +95,29 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
       {!nothingAtAll &&
         shown.map((g, i) => {
           const events = lists[i];
+          const error = failures[i];
           const anchor = cityAnchor(g.city);
           return (
             <section key={g.city} id={anchor} aria-labelledby={`titre-${anchor}`} className="mt-10 scroll-mt-24">
               <h2 id={`titre-${anchor}`} className="font-display text-[24px] font-extrabold text-ink md:text-[28px]">
                 Événements à {g.city}
               </h2>
-              {events === undefined && (
+              {error && (
+                <p role="alert" className="mt-4 text-[14px] text-slate-500">
+                  {`On n'a pas pu charger les événements à ${g.city}. `}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      requested.current.delete(keyOf(g));
+                      setFailed((prev) => ({ ...prev, [keyOf(g)]: false }));
+                    }}
+                    className="font-semibold text-ink underline hover:text-billet"
+                  >
+                    Réessayer
+                  </button>
+                </p>
+              )}
+              {!error && events === undefined && (
                 <div aria-busy="true" className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {[0, 1, 2].map((n) => (
                     <div key={n} className="h-36 animate-pulse rounded-2xl bg-mist" />
@@ -106,7 +125,7 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
                 </div>
               )}
               {events !== undefined && events.length === 0 && (
-                <p className="mt-4 text-[14px] text-slate-500">{`Rien de prévu à ${g.city} ${period} pour l'instant.`}</p>
+                <p className="mt-4 text-[14px] text-slate-500">{`Rien de prévu à ${g.city} ${period}.`}</p>
               )}
               {events !== undefined && events.length > 0 && (
                 <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

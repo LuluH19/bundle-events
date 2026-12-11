@@ -8,6 +8,7 @@ export interface EventDateWindow {
 }
 
 export const MAX_DATE_WINDOW_DAYS = 62;
+export const MAX_DATE_HORIZON_DAYS = 400;
 
 export const EVENT_DATE_PRESETS: { value: EventDatePreset; label: string }[] = [
   { value: "all", label: "Toutes les dates" },
@@ -71,6 +72,10 @@ export function isInDateWindow(v: { startDate?: string; endDate?: string }, w: E
 export function parseDateWindow(from: string | null, to: string | null): EventDateWindow | null {
   if (!isIsoDate(from) || !isIsoDate(to) || from > to) return null;
   return daysBetween(from, to) < MAX_DATE_WINDOW_DAYS ? { from, to } : null;
+}
+
+export function isWithinHorizon(w: EventDateWindow, today: string): boolean {
+  return w.from >= addDaysIso(today, -1) && w.to <= addDaysIso(today, MAX_DATE_HORIZON_DAYS);
 }
 
 const DAY_LABEL = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });

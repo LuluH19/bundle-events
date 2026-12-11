@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { findEventCategory, searchEventIdeas, searchEventsAndVenues } from "@/src/services/event-search";
-import { parseDateWindow, type EventDateWindow } from "@/src/utils/event-dates";
+import { parisIsoDate } from "@/src/utils/date";
+import { isWithinHorizon, parseDateWindow, type EventDateWindow } from "@/src/utils/event-dates";
 
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
@@ -16,7 +17,8 @@ export async function GET(request: NextRequest) {
     let window: EventDateWindow | undefined;
     if (from !== null || to !== null) {
       const parsed = parseDateWindow(from, to);
-      if (!parsed) return Response.json({ error: "Invalid date window" }, { status: 400 });
+      const today = parisIsoDate(new Date().toISOString()) ?? "";
+      if (!parsed || !isWithinHorizon(parsed, today)) return Response.json({ error: "Invalid date window" }, { status: 400 });
       window = parsed;
     }
     return Response.json({ venues: await searchEventIdeas(cities, category, window), eventSource: null });

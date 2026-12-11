@@ -36,7 +36,7 @@ Les articles sont créés avec le skill d'équipe `bundle-news` (dépôt bundle-
 
 ## Page Événements
 
-`/evenements` (`src/app/evenements/page.tsx`) liste les événements à venir des villes de `EVENT_CITIES` (`src/utils/constants/cities.ts`, les mêmes que les puces de l'accueil), au plus `eventsConfig.eventsPageLimit` (12) par ville, via `listCityEvents` (`src/services/event-search.ts`) : mêmes sources et même cache partagé que « Des idées de sortie ». Rendu côté serveur et régénéré toutes les 6 h (`revalidate = 21600`), donc lisible par les moteurs. Une ville sans résultat est masquée ; si tout échoue, un message renvoie vers la recherche.
+`/evenements` (`src/app/evenements/page.tsx`) liste les événements à venir des villes de `EVENT_CITIES` (`src/utils/constants/cities.ts`, les mêmes que les puces de l'accueil), au plus `eventsConfig.eventsPageLimit` (12) par ville, via `listCityEvents` (`src/services/event-search.ts`) : mêmes sources et même cache partagé que « Des idées de sortie ». Rendu côté serveur et régénéré toutes les 6 h (`revalidate = 21600`), donc lisible par les moteurs. Une ville sans résultat est masquée dans la liste par défaut (avec un filtre de date, une ville sans résultat sur la période affiche « Rien de prévu à … », et un échec de chargement propose « Réessayer ») ; si tout échoue, un message renvoie vers la recherche.
 
 Les filtres sont dans un composant client, `src/components/EventsBrowser.tsx`, qui reçoit les groupes rendus par le serveur ; la page reste un composant serveur et son rendu par défaut (toutes les villes, toutes les dates) et son JSON-LD ne changent pas (issue #251) :
 

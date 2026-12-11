@@ -90,7 +90,11 @@ export class OpenDataEventAdapter implements EventProvider {
     const ideas = (keywords?.length ? keywords : eventsConfig.ideaKeywords).map((k) => `search(keywords_fr, "${k}") OR search(title_fr, "${k}")`).join(" OR ");
     const window = parseDateWindow(from ?? null, to ?? null);
     const upcoming = window
-      ? [`lastdate_end >= date'${window.from}'`, `firstdate_begin < date'${addDaysIso(window.to, 1)}'`]
+      ? [
+          `lastdate_end >= date'${window.from}'`,
+          `firstdate_begin < date'${addDaysIso(window.to, 1)}'`,
+          `firstdate_begin >= date'${addDaysIso(window.from, -eventsConfig.maxEventSpanDays)}'`,
+        ]
       : ["firstdate_begin >= now()"];
     const filters = c
       ? [`search(location_city, "${c}")`, `(${ideas})`, "location_coordinates IS NOT NULL", ...upcoming, this.source.extraFilter]
