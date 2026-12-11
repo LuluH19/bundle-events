@@ -74,6 +74,8 @@ Source unique : `MODE_COLOR` dans `src/utils/constants/transport.ts`, utilisée 
 
 Toutes les cartes d'une ligne ont la même hauteur. Le titre de la sortie est toujours en haut, sous l'icône. La ville et la date sont toujours collées en bas de la carte (`flex-col` + `mt-auto`), même quand les titres n'ont pas le même nombre de lignes.
 
+Règle générale (issue #263) : un élément qui a l'air cliquable (carte blanche à contour, survol, curseur main) doit réagir au clic. Une carte d'actualité est cliquable en entier (lien du titre étiré sur la carte avec `after:absolute after:inset-0`).
+
 ## Alignement horizontal
 
 Tout le contenu des pages suit le même axe : conteneur `mx-auto max-w-6xl` avec la marge **à l'intérieur** (`px-4 md:px-8`). Les fonds pleine largeur (hero, pied de page) portent la couleur ou l'image, et le conteneur à l'intérieur porte la marge. L'en-tête (logo) garde sa propre marge, sur toute la largeur.
@@ -96,4 +98,4 @@ Tutoiement, phrases courtes, verbes d'action. On nomme les choses comme le voyag
 
 ## Cartes d'arguments de l'accueil
 
-Chaque carte a sa propre icône dans une pastille `bg-ember-soft text-ember` (40 px, coins `rounded-xl`) : `IconSearch` (une seule recherche), `IconSliders` (voyage modifiable), `IconShare` (lien à partager).
+Les arguments ne sont pas cliquables, ils n'en ont donc pas l'air (issue #263) : ni fond blanc, ni contour, ni ombre, ni effet au survol, contrairement aux cartes « Des idées de sortie ». Chaque argument a sa propre icône dans une pastille `bg-ember-soft text-ember` (40 px, coins `rounded-xl`) : `IconSearch` (une seule recherche), `IconSliders` (voyage modifiable), `IconShare` (lien à partager).

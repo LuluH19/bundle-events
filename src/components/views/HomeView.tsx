@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import posthog from "posthog-js";
@@ -9,6 +9,7 @@ import { searchEventIdeas } from "@/src/services/events";
 import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
 import { nearestCity } from "@/src/utils/places";
+import { ideaPickedMessage } from "@/src/utils/idea-pick";
 import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 import { MyBundles } from "@/src/components/MyBundles";
 import { Dropdown } from "@/src/components/Dropdown";
@@ -38,6 +39,7 @@ interface SearchFieldProps {
 function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
   const open = focus && !selected && (suggestions.length > 0 || loading);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -58,7 +60,10 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
 
   return (
     <div className="relative min-w-0">
-      <div className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-page ${divided ? "md:border-l md:border-line" : ""}`}>
+      <div
+        onClick={() => inputRef.current?.focus()}
+        className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 ${selected ? "" : "cursor-text hover:bg-page"} ${divided ? "md:border-l md:border-line" : ""}`}
+      >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-within:bg-ink group-focus-within:text-white">
           {icon}
         </span>
@@ -75,6 +80,7 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
             </div>
           ) : (
             <input
+              ref={inputRef}
               id={id}
               value={query}
               autoComplete="off"
@@ -257,6 +263,7 @@ export function HomeView(props: HomeViewProps) {
     onCompose,
   } = props;
   const user = useCurrentUser();
+  const [pickedIdea, setPickedIdea] = useState<string | null>(null);
 
   return (
     <div>
@@ -354,6 +361,11 @@ export function HomeView(props: HomeViewProps) {
               <IconSearch size={18} /> {composing ? "Préparation…" : "Voir mon voyage"}
             </button>
           </form>
+          {pickedIdea && venue?.name === pickedIdea && !composing && (
+            <p role="status" className="mt-3 text-[14px] font-semibold text-white">
+              {ideaPickedMessage(pickedIdea, Boolean(departure), Boolean(dateLabel))}
+            </p>
+          )}
           {geoError && (
             <p role="status" className="mt-3 text-[14px] text-white/85">
               {geoError}
@@ -367,7 +379,7 @@ export function HomeView(props: HomeViewProps) {
       <section className="mx-auto max-w-6xl px-4 pt-12 md:px-8">
         <div className="grid gap-3 md:grid-cols-3">
           {REASONS.map((r) => (
-            <div key={r.title} className="grid gap-1.5 rounded-2xl bg-white p-5 ring-1 ring-line">
+            <div key={r.title} className="grid gap-1.5 py-2">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ember-soft text-ember">
                 <r.icon size={20} />
               </span>
@@ -382,6 +394,7 @@ export function HomeView(props: HomeViewProps) {
         near={departure?.coords ?? null}
         onPick={(v) => {
           onPickVenue(v, "home_ideas");
+          setPickedIdea(v.name);
           const card = document.getElementById("search-card");
           if (!card) return;
           const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
