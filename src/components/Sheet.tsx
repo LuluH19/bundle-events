@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { IconClose } from "@/src/components/ui";
+import { popoverPlacement } from "@/src/utils/date-picker";
 
 interface SheetProps {
   open: boolean;
@@ -10,14 +11,25 @@ interface SheetProps {
   children: ReactNode;
   footer?: ReactNode;
   variant?: "drawer" | "modal";
+  anchor?: HTMLElement | null;
+  wide?: boolean;
 }
 
-export function Sheet({ open, title, onClose, children, footer, variant = "drawer" }: SheetProps) {
+const DESKTOP = "(min-width: 768px)";
+
+export function Sheet({ open, title, onClose, children, footer, variant = "drawer", anchor = null, wide = false }: SheetProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
     window.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -25,20 +37,46 @@ export function Sheet({ open, title, onClose, children, footer, variant = "drawe
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
+      if (opener?.isConnected) opener.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !anchor) return;
+    const place = () => {
+      const el = panelRef.current;
+      if (!el) return;
+      if (!window.matchMedia(DESKTOP).matches) {
+        el.style.top = "";
+        el.style.left = "";
+        el.style.maxHeight = "";
+        return;
+      }
+      const height = Array.from(el.children).reduce((sum, child) => sum + (child as HTMLElement).scrollHeight, 0);
+      const p = popoverPlacement(anchor.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, { width: el.offsetWidth, height });
+      el.style.top = `${p.top}px`;
+      el.style.left = `${p.left}px`;
+      el.style.maxHeight = `${p.maxHeight}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open, anchor]);
 
   if (!open) return null;
 
-  const panel =
-    variant === "modal"
-      ? "md:m-auto md:max-h-[85dvh] md:w-[460px] md:rounded-3xl md:animate-fade-up"
+  const width = wide ? "md:w-[720px]" : "md:w-[460px]";
+  const panel = anchor
+    ? `md:fixed md:rounded-3xl md:animate-fade-up ${width}`
+    : variant === "modal"
+      ? `md:m-auto md:max-h-[85dvh] md:rounded-3xl md:animate-fade-up ${width}`
       : "md:ml-auto md:h-full md:max-h-none md:w-[460px] md:rounded-none md:rounded-l-3xl md:animate-slide-in";
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end md:items-stretch" role="dialog" aria-modal="true" aria-label={title}>
-      <div onClick={onClose} className="absolute inset-0 bg-nuit/45 animate-fade-in" />
+      <div onClick={onClose} className={`absolute inset-0 bg-nuit/45 animate-fade-in ${anchor ? "md:bg-transparent" : ""}`} />
       <div
+        ref={panelRef}
         className={`relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-page shadow-[0_-12px_48px_-12px_rgba(22,21,58,0.4)] animate-sheet-up ${panel}`}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line md:hidden" />
