@@ -53,6 +53,8 @@ const AUTH_ERRORS: Record<string, string> = {
   invalid_pseudo: "Ton pseudo doit faire de 3 à 24 caractères : lettres, chiffres, espace, point, tiret ou tiret bas.",
   weak_password: "Ton mot de passe ne respecte pas tous les critères.",
   wrong_password: "Ton mot de passe actuel est incorrect.",
+  same_password: "Ton nouveau mot de passe doit être différent de ton mot de passe actuel.",
+  same_password_link: "C'est déjà ton mot de passe actuel : connecte-toi avec lui, ou demande un nouveau lien pour en choisir un autre.",
   link: "Ce lien ne marche plus : il a déjà servi ou il a expiré. Demande-en un nouveau.",
   too_many: "Trop de tentatives. Réessaie dans quelques minutes.",
   unavailable: "Les comptes ne sont pas disponibles pour le moment.",

@@ -19,6 +19,8 @@ const verifyOtp = vi.fn();
 const signInWithPassword = vi.fn();
 const signOut = vi.fn();
 const sendAuthEmail = vi.fn();
+const passwordMatches = vi.fn();
+const currentUser = { id: "u1", email: "lea@exemple.fr", pseudo: "Léa", hasPassword: true };
 const cookieSets: { name: string; value: string; options: Record<string, unknown> }[] = [];
 
 vi.mock("@/src/lib/email", () => ({ sendAuthEmail: (...args: unknown[]) => sendAuthEmail(...args) }));
@@ -29,8 +31,10 @@ vi.mock("@/src/lib/rate-limit", async (orig) => {
 vi.mock("@/src/lib/supabase/server", () => ({
   getSupabaseAdmin: () => ({ auth: { admin: { generateLink, updateUserById } } }),
 }));
+vi.mock("@/src/lib/supabase/password-check", () => ({ passwordMatches: (...args: unknown[]) => passwordMatches(...args) }));
 vi.mock("@/src/lib/supabase/session", () => ({
   authAvailable: () => true,
+  getCurrentUser: async () => currentUser,
   getSupabaseSession: async (remember?: boolean) => {
     cookieSets.push({ name: "be-remember", value: remember === false ? "0" : "1", options: {} });
     return { auth: { verifyOtp, signInWithPassword, signOut } };
@@ -38,12 +42,13 @@ vi.mock("@/src/lib/supabase/session", () => ({
 }));
 
 import { resetRateLimits } from "@/src/lib/rate-limit";
-import { checkPassword, isStrongPassword, passwordScore } from "@/src/utils/password";
+import { checkPassword, isSamePassword, isStrongPassword, passwordScore } from "@/src/utils/password";
 import { POST as signup } from "@/src/app/api/auth/signup/route";
 import { POST as complete } from "@/src/app/api/auth/signup/complete/route";
 import { POST as login } from "@/src/app/api/auth/login/route";
 import { POST as forgot } from "@/src/app/api/auth/password/forgot/route";
 import { POST as reset } from "@/src/app/api/auth/password/reset/route";
+import { POST as changePassword } from "@/src/app/api/me/password/route";
 
 let ip = 0;
 function req(path: string, body: unknown, origin = "http://localhost:3000") {
@@ -62,7 +67,8 @@ beforeEach(() => {
   state.verifyError = false;
   state.signInError = false;
   state.recoveryUserExists = true;
-  for (const m of [generateLink, updateUserById, verifyOtp, signInWithPassword, signOut, sendAuthEmail]) m.mockReset();
+  for (const m of [generateLink, updateUserById, verifyOtp, signInWithPassword, signOut, sendAuthEmail, passwordMatches]) m.mockReset();
+  passwordMatches.mockResolvedValue(false);
   generateLink.mockImplementation(async ({ type }: { type: string }) => {
     if (type === "recovery" && !state.recoveryUserExists) return { data: null, error: { message: "User not found" } };
     return {
@@ -199,5 +205,52 @@ describe("password reset", () => {
   it("rejects a weak password without spending the link", async () => {
     expect((await reset(req("/api/auth/password/reset", { jeton: TOKEN, password: "faible" }))).status).toBe(400);
     expect(verifyOtp).not.toHaveBeenCalled();
+  });
+});
+
+describe("same password", () => {
+  const OTHER = "Festivals-Nantes-2028?";
+
+  it("compares the exact strings only", () => {
+    expect(isSamePassword(STRONG, STRONG)).toBe(true);
+    expect(isSamePassword(STRONG, STRONG.toLowerCase())).toBe(false);
+    expect(isSamePassword("", "")).toBe(false);
+    expect(isSamePassword(undefined, STRONG)).toBe(false);
+  });
+
+  it("refuses a reset to the current password and signs out", async () => {
+    passwordMatches.mockResolvedValue(true);
+    const res = await reset(req("/api/auth/password/reset", { jeton: TOKEN, password: STRONG }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "same_password_link" });
+    expect(passwordMatches).toHaveBeenCalledWith("lea@exemple.fr", STRONG);
+    expect(updateUserById).not.toHaveBeenCalled();
+    expect(signOut).toHaveBeenCalled();
+  });
+
+  it("maps a same_password error from Supabase on reset", async () => {
+    updateUserById.mockResolvedValue({ error: { code: "same_password", message: "New password should be different from the old password." } });
+    const res = await reset(req("/api/auth/password/reset", { jeton: TOKEN, password: STRONG }));
+    expect(await res.json()).toEqual({ error: "same_password_link" });
+  });
+
+  it("refuses a change to the current password before any update", async () => {
+    passwordMatches.mockResolvedValue(true);
+    const res = await changePassword(req("/api/me/password", { current: STRONG, password: STRONG }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "same_password" });
+    expect(updateUserById).not.toHaveBeenCalled();
+  });
+
+  it("still checks the current password first", async () => {
+    const res = await changePassword(req("/api/me/password", { current: STRONG, password: STRONG }));
+    expect(await res.json()).toEqual({ error: "wrong_password" });
+  });
+
+  it("changes to a different password", async () => {
+    passwordMatches.mockResolvedValue(true);
+    const res = await changePassword(req("/api/me/password", { current: STRONG, password: OTHER }));
+    expect(res.status).toBe(200);
+    expect(updateUserById).toHaveBeenCalledWith("u1", { password: OTHER, app_metadata: { password_set: true } });
   });
 });

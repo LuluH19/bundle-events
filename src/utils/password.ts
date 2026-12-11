@@ -81,6 +81,10 @@ export function isStrongPassword(password: unknown, context: { email?: string | 
   return Object.values(checkPassword(password, context)).every(Boolean);
 }
 
+export function isSamePassword(current: unknown, next: unknown): boolean {
+  return typeof current === "string" && typeof next === "string" && current.length > 0 && current === next;
+}
+
 export function passwordScore(password: string, context: { email?: string | null; pseudo?: string | null } = {}): number {
   if (!password) return 0;
   const passed = Object.values(checkPassword(password, context)).filter(Boolean).length;
