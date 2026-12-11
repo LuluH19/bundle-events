@@ -797,11 +797,10 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
   };
 
   const handleToggleBooked = (key: BookingKey) => {
-    setBooked((b) => {
-      const value = !b[key];
-      captureEvent("booking_marked", { item: key, booked: value });
-      return { ...b, [key]: value };
-    });
+    // Lu hors du setBooked : booking_marked ne part qu'une fois, même en StrictMode.
+    const value = !booked[key];
+    captureEvent("booking_marked", { item: key, booked: value });
+    setBooked((b) => ({ ...b, [key]: value }));
   };
 
   const pathFor = useCallback(
@@ -846,13 +845,14 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
   const go = useCallback(
     (s: Step) => {
       if (s !== "home" && !uuid) return;
+      if (s === "book" && stepRef.current === "trip") captureEvent("book_step_opened", { round_trip: roundTrip, with_hotel: withHotel && !!selectedHotel });
       if (uuid && hydrated && !loadFailed) {
         const snapshot = rememberTrip(uuid);
         if (snapshot) updateBundle(uuid, snapshot).catch(() => {});
       }
       router.push(pathFor(s));
     },
-    [uuid, hydrated, loadFailed, rememberTrip, router, pathFor]
+    [uuid, hydrated, loadFailed, rememberTrip, router, pathFor, roundTrip, withHotel, selectedHotel]
   );
 
   const canCompose = !!(departure && venue && checkin && (!roundTrip || checkout));

@@ -601,6 +601,21 @@ export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenP
   const hasHotel = trip.withHotel && !!trip.hotel;
   const keys: BookingKey[] = [...legs.map((l) => l.key), ...(hasHotel ? (["hotel"] as BookingKey[]) : [])];
   const done = keys.filter((k) => booked[k]).length;
+  // Retour ou hôtel encore en chargement : la liste des réservations n'est pas complète.
+  // Un trajet restauré du bundle compte même pendant le recalcul des options.
+  const itemsSettled = !!trip.outbound && (!trip.roundTrip || !!trip.ret || !trip.optionsLoading) && !(trip.withHotel && !trip.hotel && trip.hotelLoading);
+  const toggleBooked = (key: BookingKey) => {
+    onToggleBooked(key);
+    if (itemsSettled && !booked[key] && keys.includes(key) && done === keys.length - 1) {
+      captureEvent("bundle_fully_booked", { items: keys.length, round_trip: trip.roundTrip, with_hotel: hasHotel });
+    }
+  };
+  const removeHotel = () => {
+    onRemoveHotel();
+    if (itemsSettled && hasHotel && !booked.hotel && legs.length > 0 && legs.every((l) => booked[l.key])) {
+      captureEvent("bundle_fully_booked", { items: legs.length, round_trip: trip.roundTrip, with_hotel: false });
+    }
+  };
   const outboundLeg = legs.find((l) => l.key === "outbound");
   const returnLeg = legs.find((l) => l.key === "return");
   const subtitles = {
@@ -616,7 +631,7 @@ export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenP
           item={l}
           trip={trip}
           booked={!!booked[l.key]}
-          onToggle={() => onToggleBooked(l.key)}
+          onToggle={() => toggleBooked(l.key)}
           onEdit={() => onOpenPanel(l.key)}
         />
       </div>
@@ -640,9 +655,9 @@ export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenP
                 hotel={trip.hotel}
                 trip={trip}
                 booked={!!booked.hotel}
-                onToggle={() => onToggleBooked("hotel")}
+                onToggle={() => toggleBooked("hotel")}
                 onEdit={() => onOpenPanel("hotel")}
-                onRemove={trip.sameDay ? onRemoveHotel : undefined}
+                onRemove={trip.sameDay ? removeHotel : undefined}
               />
             </div>
           )}

@@ -40,6 +40,8 @@ Le composant **`BundleBuilder.tsx`** orchestre les pages de voyage (`/[uuid]/**`
 
 PostHog est chargé à la demande via import dynamique (`src/lib/consent.ts`) **uniquement lorsque le visiteur a consenti** (démarré dans `src/instrumentation-client.ts` si le cookie est déjà présent, ou au clic dans le bandeau cookies). Les deux [variables PostHog](../getting-started/environment.md) doivent être renseignées pour activer la collecte. Les requêtes passent par le reverse proxy `/ingest` déclaré dans `next.config.ts`. Les pages vues sont capturées au chargement et lors des changements d'historique (navigation App Router), avec l'autocapture, les heatmaps, les dead clicks et les web vitals. L'intégration suit le [guide Next.js de PostHog](https://posthog.com/docs/libraries/next-js), avec les defaults datés `2026-05-30`. Aucun appel `identify` n'est fait. Les événements métier passent par `captureEvent` / `captureException` (`src/lib/consent.ts`) : voir [Analytics PostHog](../features/analytics.md).
 
+Google Analytics 4 passe par Google Tag Manager (`src/lib/gtm.ts`), démarré par le même `startAnalytics` avec le même accord, si `GTM_ID` est renseignée. Voir [Confidentialité & cookies](../features/privacy-and-cookies.md).
+
 Le layout racine `src/app/layout.tsx` inclut `VercelAnalytics` (`@vercel/analytics/next`) uniquement sur les déploiements Vercel (`process.env.VERCEL`) afin d'éviter un 404 sur `/_vercel/insights/script.js` en local ou en CI.
 
 ## Pour aller plus loin
