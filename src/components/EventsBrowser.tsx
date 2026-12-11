@@ -1,35 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Venue } from "@/src/types";
 import { searchEventIdeas } from "@/src/services/events";
-import { Dropdown } from "@/src/components/Dropdown";
-import { EventDateFilter } from "@/src/components/EventDateFilter";
-import { IconArrow, IconTicket } from "@/src/components/ui";
+import { ALL_CITIES, EventFilters } from "@/src/components/EventFilters";
+import { Chip, IconArrow, IconTicket } from "@/src/components/ui";
 import { useEventDateFilter } from "@/src/hooks/useEventDateFilter";
 import { cityAnchor } from "@/src/utils/constants/cities";
 import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
+import { featureMajorEvents } from "@/src/utils/algorithms/event-prominence";
 import { isInDateWindow } from "@/src/utils/event-dates";
 import { venueLink } from "@/src/utils/venue-link";
-
-const ALL_CITIES = "Toutes";
-const ALL_CATEGORIES = { id: "", label: "Tout" };
 
 interface CityGroup {
   city: string;
   events: Venue[];
 }
 
-function EventCard({ venue }: { venue: Venue }) {
+function EventCard({ venue, featured = false }: { venue: Venue; featured?: boolean }) {
   return (
     <li>
       <Link
         href={venueLink(venue)}
-        className="flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 ring-1 ring-line transition-shadow hover:ring-ink/40"
+        className={`flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 transition-shadow ${featured ? "ring-2 ring-billet hover:ring-ink" : "ring-1 ring-line hover:ring-ink/40"}`}
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-billet-soft text-billet">
-          <IconTicket size={18} />
+        <span className="flex w-full items-center justify-between gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-billet-soft text-billet">
+            <IconTicket size={18} />
+          </span>
+          {featured && <Chip>À la une</Chip>}
         </span>
         <b className="mt-1 text-[15px] leading-snug text-ink">{venue.name}</b>
         {venue.address && <span className="text-[13px] text-slate-500">{venue.address}</span>}
@@ -43,6 +43,7 @@ function EventCard({ venue }: { venue: Venue }) {
 }
 
 export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
+  const cities = useMemo(() => groups.map((g) => g.city), [groups]);
   const [city, setCity] = useState(ALL_CITIES);
   const [category, setCategory] = useState("");
   const categoryLabel = EVENT_CATEGORIES.find((c) => c.id === category)?.label.toLowerCase();
@@ -51,12 +52,11 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
   const [found, setFound] = useState<Record<string, Venue[]>>({});
   const [failed, setFailed] = useState<Record<string, boolean>>({});
   const requested = useRef(new Set<string>());
-  const shown = city === ALL_CITIES ? groups : groups.filter((g) => g.city === city);
 
   useEffect(() => {
     if (!dateWindow && !category) return;
-    const cities = city === ALL_CITIES ? groups.map((g) => g.city) : [city];
-    for (const c of cities) {
+    const targets = city === ALL_CITIES ? cities : [city];
+    for (const c of targets) {
       const key = `${c}|${category}|${dateWindow?.from ?? ""}|${dateWindow?.to ?? ""}`;
       if (requested.current.has(key)) continue;
       requested.current.add(key);
@@ -64,9 +64,10 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
         .then((venues) => setFound((prev) => ({ ...prev, [key]: venues.filter((v) => isInDateWindow(v, dateWindow)) })))
         .catch(() => setFailed((prev) => ({ ...prev, [key]: true })));
     }
-  }, [city, category, dateWindow, groups, failed]);
+  }, [city, category, dateWindow, cities, failed]);
 
   const filtering = !!dateWindow || !!category;
+  const shown = city === ALL_CITIES ? groups.filter((g) => filtering || g.events.length > 0) : groups.filter((g) => g.city === city);
   const keyOf = (g: CityGroup) => (filtering ? `${g.city}|${category}|${dateWindow?.from ?? ""}|${dateWindow?.to ?? ""}` : "");
   const eventsOf = (g: CityGroup): Venue[] | undefined => (filtering ? found[keyOf(g)] : g.events);
   const lists = shown.map(eventsOf);
@@ -79,21 +80,15 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
 
   return (
     <>
-      <div role="group" aria-label="Filtrer les événements" className="mt-6 flex flex-wrap items-center gap-2">
-        <Dropdown
-          label="Type"
-          value={category}
-          options={[ALL_CATEGORIES, ...EVENT_CATEGORIES].map((c) => ({ value: c.id, label: c.label }))}
-          onChange={setCategory}
-        />
-        <Dropdown
-          label="Ville"
-          value={city}
-          options={[ALL_CITIES, ...groups.map((g) => g.city)].map((c) => ({ value: c, label: c }))}
-          onChange={setCity}
-        />
-        <EventDateFilter filter={dates} />
-      </div>
+      <EventFilters
+        className="mt-6"
+        category={category}
+        onCategoryChange={setCategory}
+        city={city}
+        cities={cities}
+        onCityChange={setCity}
+        dates={dates}
+      />
 
       {nothingAtAll && (
         <p className="mt-8 text-[15px] text-slate-500">
@@ -108,6 +103,7 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
       {!nothingAtAll &&
         shown.map((g, i) => {
           const events = lists[i];
+          const { featured, rest } = featureMajorEvents(events ?? []);
           const error = failures[i];
           const anchor = cityAnchor(g.city);
           return (
@@ -142,7 +138,10 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
               )}
               {events !== undefined && events.length > 0 && (
                 <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {events.map((v) => (
+                  {featured.map((v) => (
+                    <EventCard key={v.id} venue={v} featured />
+                  ))}
+                  {rest.map((v) => (
                     <EventCard key={v.id} venue={v} />
                   ))}
                 </ul>

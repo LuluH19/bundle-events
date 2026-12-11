@@ -21,7 +21,8 @@ export const metadata: Metadata = {
 };
 
 export default async function EventsPage() {
-  const groups = (await listCityEvents(EVENT_CITIES, eventsConfig.eventsPageLimit).catch(() => [])).filter((g) => g.events.length > 0);
+  const loaded = await listCityEvents(EVENT_CITIES, eventsConfig.eventsPageLimit).catch(() => []);
+  const groups = loaded.some((g) => g.events.length > 0) ? loaded : [];
 
   const jsonLd = buildEventsJsonLd(groups.flatMap((group) => group.events));
 

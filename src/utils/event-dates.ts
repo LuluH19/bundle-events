@@ -98,3 +98,11 @@ export function eventDatePeriodLabel(preset: EventDatePreset, day?: string): str
       return "";
   }
 }
+
+export function isDatedEvent(v: { startDate?: string; endDate?: string }, maxSpanDays: number): boolean {
+  const start = v.startDate?.slice(0, 10);
+  if (!isIsoDate(start)) return false;
+  const end = v.endDate?.slice(0, 10);
+  if (!isIsoDate(end) || end < start) return true;
+  return daysBetween(start, end) <= maxSpanDays;
+}
