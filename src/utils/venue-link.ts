@@ -1,4 +1,5 @@
 import type { Venue } from "@/src/types";
+import { hourMinute } from "@/src/utils/date";
 
 const MAX_TEXT = 200;
 
@@ -20,6 +21,7 @@ export function venueLink(v: Venue): string {
   if (v.address) params.set("adresse", v.address);
   if (v.dateLabel) params.set("date", v.dateLabel);
   if (v.startDate) params.set("debut", v.startDate);
+  if (v.startTime) params.set("heure", v.startTime);
   if (v.endDate) params.set("fin", v.endDate);
   return `/?${params}`;
 }
@@ -35,6 +37,7 @@ export function parseVenueLink(search: string): Venue | null {
   const dateLabel = clip(sp.get("date"));
   const startDate = isoDate(sp.get("debut"));
   const endDate = startDate ? isoDate(sp.get("fin")) : "";
+  const startTime = startDate ? hourMinute(sp.get("heure")) : undefined;
   return {
     id,
     name,
@@ -43,6 +46,7 @@ export function parseVenueLink(search: string): Venue | null {
     city: clip(sp.get("ville")),
     ...(dateLabel ? { dateLabel } : {}),
     ...(startDate ? { startDate } : {}),
+    ...(startTime ? { startTime } : {}),
     ...(endDate ? { endDate } : {}),
   };
 }

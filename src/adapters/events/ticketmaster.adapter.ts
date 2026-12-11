@@ -2,6 +2,7 @@ import { EventDetails, EventProvider, EventSearchCriteria, EventStatus, Venue } 
 import { eventsConfig } from "@/src/config";
 import { compactEventDetails, EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
+import { hourMinute } from "@/src/utils/date";
 
 interface TicketmasterVenue {
   name?: string;
@@ -102,6 +103,7 @@ export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
     const lng = Number(v?.location?.longitude);
     if (!v || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return [];
     const details = mapTicketmasterDetails(e, v);
+    const startTime = hourMinute(e.dates?.start?.localTime);
     return [
       {
         id: `tm-${e.id}`,
@@ -111,6 +113,7 @@ export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
         city: v.city?.name ?? "",
         dateLabel: formatTicketmasterDate(e.dates?.start?.localDate, e.dates?.start?.localTime),
         startDate: e.dates?.start?.localDate,
+        ...(startTime ? { startTime } : {}),
         endDate: e.dates?.start?.localDate,
         ...(details ? { details } : {}),
       },

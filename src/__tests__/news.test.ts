@@ -102,6 +102,7 @@ describe("lien événement → voyage", () => {
     city: "Paris",
     dateLabel: "12 décembre 2026",
     startDate: "2026-12-12",
+    startTime: "20:00",
     endDate: "2026-12-13",
   };
 
@@ -122,6 +123,7 @@ describe("lien événement → voyage", () => {
     const v = parseVenueLink(venueLink(venue).slice(1));
     expect(v?.startDate).toBe("2026-12-12");
     expect(v?.endDate).toBe("2026-12-13");
+    expect(v?.startTime).toBe("20:00");
   });
 
   it("ignore une date mal formée", () => {
@@ -129,6 +131,8 @@ describe("lien événement → voyage", () => {
     expect(v?.startDate).toBeUndefined();
     expect(v?.endDate).toBeUndefined();
     expect(parseVenueLink("evenement=Zenith&lat=48&lng=2&debut=2026-12-12&fin=demain")?.endDate).toBeUndefined();
+    expect(parseVenueLink("evenement=Zenith&lat=48&lng=2&debut=2026-12-12&heure=20h")?.startTime).toBeUndefined();
+    expect(parseVenueLink("evenement=Zenith&lat=48&lng=2&heure=20:00")?.startTime).toBeUndefined();
   });
 
   it("tronque les textes trop longs", () => {
