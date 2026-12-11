@@ -66,6 +66,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
   const [venueManual, setVenueManual] = useState(false);
 
   const [datesOpen, setDatesOpen] = useState(false);
+  const [dateAnchor, setDateAnchor] = useState<HTMLButtonElement | null>(null);
   const [composing, setComposing] = useState(false);
 
   const outboundOptionsRef = useRef<RouteOption[]>([]);
@@ -531,7 +532,10 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
               }
             />
             <button
+              ref={setDateAnchor}
               type="button"
+              aria-haspopup="dialog"
+              aria-expanded={datesOpen}
               onClick={() => setDatesOpen(true)}
               className="search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line"
             >
@@ -600,6 +604,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
             value={{ checkin, checkout, arriveBy, leaveAfter }}
             onApply={handleDates}
             eventDates={eventDays(venue?.startDate, venue?.endDate)}
+            anchor={dateAnchor}
           />
         </Suspense>
       )}

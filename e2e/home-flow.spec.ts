@@ -233,7 +233,7 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await page.getByRole("button", { name: /Quand \?/ }).click();
     await pickDay(page, 30);
     await pickDay(page, 32);
-    await page.getByRole("button", { name: "Valider les dates" }).click();
+    await page.getByRole("button", { name: "Valider", exact: true }).click();
 
     const cta = page.locator("#search-card").getByRole("button", { name: /Voir mon voyage/i });
     await expect(cta).toBeEnabled();
