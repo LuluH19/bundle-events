@@ -65,7 +65,7 @@ export function authEmailText(kind: AuthEmailKind, link: string): string {
     ...(c.expires ? [`Ce lien est valable ${authConfig.linkValidityLabel} et ne sert qu'une fois.`] : []),
     plain(c.footer),
     "",
-    "Bundle Events — Tu as ton billet ? On s'occupe du reste.",
+    "Bundle Events — Tu veux aller à un évènement ? On t'organise le déplacement.",
   ].join("\n");
 }
 
@@ -105,7 +105,7 @@ export function authEmailHtml(kind: AuthEmailKind, siteUrl: string, link: string
         <tr><td style="padding:20px 40px 28px;border-top:1px solid #e3e4ee">
           <p style="margin:0;font-size:12px;line-height:1.6;color:#5a5b78">
             ${c.footer}<br>
-            <strong style="color:#16153a">Bundle&nbsp;Events</strong> — Tu as ton billet&nbsp;? On s'occupe du reste. · <a href="${site}/confidentialite" target="_blank" style="color:#5a5b78">Confidentialité</a>
+            <strong style="color:#16153a">Bundle&nbsp;Events</strong> — Tu veux aller à un évènement&nbsp;? On t'organise le déplacement. · <a href="${site}/confidentialite" target="_blank" style="color:#5a5b78">Confidentialité</a>
           </p>
         </td></tr>
       </table>

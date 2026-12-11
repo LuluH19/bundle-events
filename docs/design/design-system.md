@@ -96,4 +96,4 @@ Tutoiement, phrases courtes, verbes d'action. On nomme les choses comme le voyag
 
 ## Cartes d'arguments de l'accueil
 
-Chaque carte a sa propre icône dans une pastille `bg-ember-soft text-ember` (40 px, coins `rounded-xl`) : `IconSearch` (une seule recherche), `IconSliders` (voyage modifiable), `IconShare` (lien à partager).
+Les arguments de l'accueil (`REASONS` dans `HomeView.tsx`) ne sont **pas des cartes** : ils doivent se distinguer des cartes d'événements de « Des idées de sortie » (blanches, `ring-line`, cliquables) et ne pas avoir l'air cliquables (issue #265). Liste `ul` sous un sur-titre `eyebrow` « Comment ça marche » (`h2`), sans fond, sans contour, sans ombre ni effet au survol : icône à gauche dans une pastille ronde `bg-ember-soft text-ember` (40 px, `rounded-full`), titre et texte à droite. Icônes : `IconSearch` (une seule recherche), `IconSliders` (voyage modifiable), `IconShare` (lien à partager).

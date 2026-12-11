@@ -3,7 +3,7 @@ import type { AccountBundleStatus } from "@/src/utils/account-bundle";
 
 export interface SessionInfo {
   available: boolean;
-  user: { email: string | null; pseudo?: string | null; home?: HomeAddress | null; hasPassword?: boolean } | null;
+  user: { email: string | null; pseudo?: string | null; home?: HomeAddress | null; hasPassword?: boolean; isAdmin?: boolean } | null;
 }
 
 const HOME_ERRORS: Record<string, string> = {

@@ -3,16 +3,15 @@
 import { useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import type { FlightInfo, RouteOption, TrainJourney, TripPreference, TripViewProps } from "@/src/types";
-import { getHotelDistance } from "@/src/utils/hotel";
+import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
 import { formatDistance, timeOf, legCost } from "@/src/utils/format";
 import { dateOnly, formatDay } from "@/src/utils/date";
-import { resolveTimedSegments } from "@/src/utils/trip";
+import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
 import { LegFacts, SegmentList } from "@/src/components/trip/Leg";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap, TripMapDialog } from "@/src/components/trip/TripMap";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
-import { walkingMinutes } from "@/src/components/trip/HotelPicker";
 import { IconArrow, IconBed, IconInfo, IconMap, IconStar } from "@/src/components/ui";
 
 const PREFERENCES: TripPreference[] = ["fast", "cheap", "green"];
