@@ -8,7 +8,7 @@ describe("robots", () => {
   it("ouvre le site, ferme les routes internes et pointe vers le sitemap", () => {
     const robots = buildRobots(BASE);
     const rules = Array.isArray(robots.rules) ? robots.rules : [robots.rules];
-    expect(rules[0]).toMatchObject({ userAgent: "*", allow: "/", disallow: ["/api/", "/connexion", "/inscription/", "/compte"] });
+    expect(rules[0]).toMatchObject({ userAgent: "*", allow: "/", disallow: ["/api/", "/connexion", "/inscription/", "/compte", "/admin"] });
     expect(robots.sitemap).toBe(`${BASE}/sitemap.xml`);
   });
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { adminConfig } from "@/src/config/admin";
 import { useSession } from "@/src/hooks/useCurrentUser";
 import { AuthModal } from "@/src/components/auth/AuthModal";
 import { IconUser } from "@/src/components/ui";
@@ -83,6 +84,11 @@ export function AccountMenu() {
           <Link href="/#mes-voyages" role="menuitem" onClick={() => setMenuOpen(false)} className={ITEM}>
             Mes voyages
           </Link>
+          {user.isAdmin && (
+            <Link href={adminConfig.newsPath} role="menuitem" onClick={() => setMenuOpen(false)} className={ITEM}>
+              Administration
+            </Link>
+          )}
           <form action="/api/auth/logout" method="post">
             <button type="submit" role="menuitem" className={ITEM}>
               Me déconnecter
