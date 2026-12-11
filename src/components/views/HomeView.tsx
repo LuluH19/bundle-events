@@ -14,6 +14,8 @@ import { MyBundles } from "@/src/components/MyBundles";
 import { Dropdown } from "@/src/components/Dropdown";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 
+const SEARCH_MIN_CHARS = 2;
+
 interface Suggestion {
   key: string;
   title: string;
@@ -33,24 +35,46 @@ interface SearchFieldProps {
   onPick: (key: string) => void;
   onClear: () => void;
   loading?: boolean;
+  emptyText?: string;
+  action?: SearchAction;
 }
 
-function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false }: SearchFieldProps) {
+interface SearchAction {
+  label: string;
+  onSelect: () => void;
+  always?: boolean;
+}
+
+function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, action }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
-  const open = focus && !selected && (suggestions.length > 0 || loading);
+  const typed = query.trim().length >= SEARCH_MIN_CHARS;
+  const showAction = !!action && (action.always || (typed && !loading));
+  const showEmpty = !!emptyText && typed && !loading && suggestions.length === 0;
+  const count = suggestions.length + (showAction ? 1 : 0);
+  const open = focus && !selected && (count > 0 || loading);
+
+  const runAction = () => {
+    setActive(0);
+    action?.onSelect();
+  };
+
+  const choose = (index: number) => {
+    if (index < suggestions.length) onPick(suggestions[index].key);
+    else if (showAction) runAction();
+  };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => Math.min(a + 1, suggestions.length - 1));
+      setActive((a) => Math.min(a + 1, count - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      onPick(suggestions[active]?.key ?? suggestions[0].key);
+      if (count > 0) choose(Math.min(active, count - 1));
     } else if (e.key === "Escape") {
       setFocus(false);
     }
@@ -122,6 +146,25 @@ function SearchField({ id, label, icon, placeholder, selected, query, onQuery, s
               </button>
             </li>
           ))}
+          {showEmpty && (
+            <li role="presentation" className="px-3 py-2 text-[13px] text-slate-500">
+              {emptyText}
+            </li>
+          )}
+          {showAction && (
+            <li role="option" aria-selected={active === suggestions.length}>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  runAction();
+                }}
+                className={`w-full rounded-lg px-3 py-2.5 text-left text-[14px] font-semibold text-billet underline underline-offset-4 ${active === suggestions.length ? "bg-page" : "hover:bg-page"}`}
+              >
+                {action.label}
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>
@@ -248,6 +291,8 @@ export function HomeView(props: HomeViewProps) {
     setVenueSearch,
     venueResults,
     venueSearching,
+    venueManual,
+    onVenueManual,
     onPickVenue,
     onClearVenue,
     dateLabel,
@@ -313,9 +358,9 @@ export function HomeView(props: HomeViewProps) {
             <SearchField
               divided
               id="venue"
-              label="Pour quel événement ?"
-              icon={<IconTicket size={18} />}
-              placeholder="Salle, festival, adresse…"
+              label={venueManual ? "Où a lieu ton événement ?" : "Pour quel événement ?"}
+              icon={venueManual ? <IconPin size={18} /> : <IconTicket size={18} />}
+              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, festival, salle, ville…"}
               selected={venue?.name ?? null}
               query={venueSearch}
               onQuery={setVenueSearch}
@@ -326,10 +371,16 @@ export function HomeView(props: HomeViewProps) {
               }))}
               onPick={(k) => {
                 const v = venueResults.find((x) => x.id === k);
-                if (v) onPickVenue(v, "search");
+                if (v) onPickVenue(v, venueManual ? "manual" : "search");
               }}
               onClear={onClearVenue}
               loading={venueSearching}
+              emptyText={venueManual ? "Aucune adresse trouvée. Essaie avec la ville ou le code postal." : "Aucun événement trouvé pour cette recherche."}
+              action={
+                venueManual
+                  ? { label: "Revenir à la recherche d'événement", onSelect: () => onVenueManual(false), always: true }
+                  : { label: "Tu ne trouves pas ton événement ? Saisis son adresse", onSelect: () => onVenueManual(true) }
+              }
             />
             <button
               type="button"
