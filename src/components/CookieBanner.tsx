@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Sheet } from "@/src/components/Sheet";
 import { Button } from "@/src/components/ui";
 import { getConsent, OPEN_CONSENT_EVENT, setConsent, subscribeConsent } from "@/src/lib/consent";
 import type { StoredConsent } from "@/src/utils/consent";
+
+const Sheet = lazy(() => import("@/src/components/Sheet").then((m) => ({ default: m.Sheet })));
 
 const UNKNOWN = "unknown" as const;
 
@@ -38,8 +39,11 @@ export function CookieBanner() {
           <p className="font-display text-[18px] font-extrabold text-ink">Un petit mot sur les cookies</p>
           <p className="mt-2 text-[14px] leading-relaxed text-slate-500">
             Certains cookies sont nécessaires au site : ta connexion et ce choix. Avec ton accord, on mesure aussi l&apos;audience pour
-            améliorer l&apos;app. Tu peux changer d&apos;avis à tout moment depuis « Gérer les cookies ».{" "}
-            <Link href="/cookies" className="font-semibold text-ink underline hover:text-billet">
+            améliorer l&apos;app.
+          </p>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-slate-500">
+            Tu peux changer d&apos;avis à tout moment depuis « Gérer les cookies ».{" "}
+            <Link href="/cookies" prefetch={false} className="font-semibold text-ink underline hover:text-billet">
               En savoir plus
             </Link>
           </p>
@@ -64,7 +68,9 @@ export function CookieBanner() {
         </section>
       )}
 
-      <Sheet open={settingsOpen} title="Gérer les cookies" onClose={() => setSettingsOpen(false)} variant="modal">
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <Sheet open={settingsOpen} title="Gérer les cookies" onClose={() => setSettingsOpen(false)} variant="modal">
         <div className="grid gap-3">
           <div className="rounded-xl bg-page p-4">
             <div className="flex items-center justify-between gap-3">
@@ -98,7 +104,9 @@ export function CookieBanner() {
           </Link>
           .
         </p>
-      </Sheet>
+          </Sheet>
+        </Suspense>
+      )}
     </>
   );
 }

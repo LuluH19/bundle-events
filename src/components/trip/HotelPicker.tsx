@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import type { HotelMapItem, Location, TripPreference } from "@/src/types";
-import { getHotelDistance } from "@/src/utils/hotel";
+import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
 import { formatDistance } from "@/src/utils/format";
-import { hotelConditions } from "@/src/utils/fare-conditions";
+import { HotelConditionsLine } from "@/src/components/trip/HotelConditionsLine";
 import { pickHotel } from "@/src/utils/algorithms/recommend";
 import { Dropdown } from "@/src/components/Dropdown";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { getHotelBookingLink } from "@/src/utils/booking";
 import { IconBed, IconCheck, IconExternal, IconMap, IconStar } from "@/src/components/ui";
 
@@ -40,21 +40,6 @@ interface HotelPickerProps {
   checkin: string;
   checkout: string;
   onChoose: (h: HotelMapItem) => void;
-}
-
-export function HotelConditionsLine({ hotel }: { hotel: HotelMapItem }) {
-  const { cancellation, board } = hotelConditions(hotel);
-  if (!cancellation && !board) return null;
-  return (
-    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px]">
-      {cancellation && <span className={`font-semibold ${cancellation.free ? "text-ok" : "text-slate-500"}`}>{cancellation.label}</span>}
-      {board && <span className="text-slate-500">{board}</span>}
-    </p>
-  );
-}
-
-export function walkingMinutes(km: number) {
-  return Math.max(1, Math.round((km / 4.8) * 60));
 }
 
 export function HotelPicker({ hotels, venue, selected, preference, radius, onRadius, loading, error, checkin, checkout, onChoose }: HotelPickerProps) {
@@ -185,7 +170,7 @@ export function HotelPicker({ hotels, venue, selected, preference, radius, onRad
                       target="_blank"
                       rel="noopener noreferrer"
                       title="Vérifier la disponibilité sur Booking.com"
-                      onClick={() => posthog.capture("hotel_availability_opened", { provider: "Booking.com" })}
+                      onClick={() => captureEvent("hotel_availability_opened", { provider: "Booking.com" })}
                       className="flex items-center gap-1 rounded-full px-3 py-2 text-[13px] font-semibold text-ink ring-1 ring-inset ring-line transition-colors hover:bg-mist"
                     >
                       Voir sur Booking <IconExternal size={13} />

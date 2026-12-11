@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import posthog from "posthog-js";
+import { captureEvent } from "@/src/lib/consent";
 import { authConfig } from "@/src/config/auth";
 import { setSessionPseudo, useSession, type SessionUser } from "@/src/hooks/useCurrentUser";
 import { changePassword, updatePseudo } from "@/src/services/account";
@@ -53,7 +53,7 @@ function ProfileSection({ user }: { user: SessionUser }) {
       setSessionPseudo(next);
       setPseudo(next);
       setSaved(true);
-      posthog.capture("profile_updated");
+      captureEvent("profile_updated");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue.");
     } finally {
@@ -140,7 +140,7 @@ function PasswordSection({ user }: { user: SessionUser }) {
       setCurrent("");
       setPassword("");
       setDone(true);
-      posthog.capture("password_changed");
+      captureEvent("password_changed");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue.");
     } finally {

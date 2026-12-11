@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { FlightInfo, HomeAddress, HotelMapItem, LatLng, Location, RouteOption, TrainJourney, Venue } from "./index";
 import type { BookedState, BookingKey, TripPreference, TripTotal } from "./trip";
 import type { Step } from "./step";
@@ -86,4 +87,6 @@ export interface HomeViewProps {
   canCompose: boolean;
   composing: boolean;
   onCompose: () => void;
+  initialIdeas?: Venue[];
+  heroBackground?: ReactNode;
 }

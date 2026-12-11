@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/src/components/layout/PageShell";
+import { NewsFigure } from "@/src/components/news/NewsFigure";
 import { IconArrow, IconExternal } from "@/src/components/ui";
 import { getAllNews, getNewsBySlug } from "@/src/services/news";
 import { serializeJsonLd } from "@/src/utils/seo";
@@ -10,14 +11,16 @@ import type { NewsBlock } from "@/src/types";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
+// Articles published from the admin after the build are rendered on first visit, then cached.
+export const dynamicParams = true;
+export const revalidate = 3600;
 
-export function generateStaticParams() {
-  return getAllNews().map((a) => ({ slug: a.slug }));
+export async function generateStaticParams() {
+  return (await getAllNews()).map((a) => ({ slug: a.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const article = getNewsBySlug((await params).slug);
+  const article = await getNewsBySlug((await params).slug);
   if (!article) return {};
   const url = `${NEWS_PATH}/${article.slug}`;
   return {
@@ -27,6 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: url },
     openGraph: {
       type: "article",
+      // The share image itself comes from opengraph-image.tsx, which uses the cover when there is one.
       url,
       title: article.title,
       description: article.description,
@@ -39,7 +43,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+const ARTICLE_SIZES = "(min-width: 768px) 720px, 100vw";
+
 function Block({ block }: { block: NewsBlock }) {
+  if (block.type === "img") return <NewsFigure image={block.image} sizes={ARTICLE_SIZES} className="mt-6" />;
   if (block.type === "h2") return <h2 className="mt-8 font-display text-[24px] font-extrabold leading-snug text-ink">{block.text}</h2>;
   if (block.type === "ul") {
     return (
@@ -54,9 +61,9 @@ function Block({ block }: { block: NewsBlock }) {
 }
 
 export default async function NewsArticlePage({ params }: Props) {
-  const article = getNewsBySlug((await params).slug);
+  const article = await getNewsBySlug((await params).slug);
   if (!article) notFound();
-  const others = getAllNews()
+  const others = (await getAllNews())
     .filter((a) => a.slug !== article.slug)
     .slice(0, 3);
 
@@ -78,6 +85,8 @@ export default async function NewsArticlePage({ params }: Props) {
           <p className="mt-4 text-[18px] font-semibold leading-relaxed text-slate-600">{article.lead}</p>
         </header>
 
+        {article.cover && <NewsFigure image={article.cover} sizes={ARTICLE_SIZES} eager className="mt-6" />}
+
         <div className="mt-2">
           {article.blocks.map((b, i) => (
             <Block key={i} block={b} />
@@ -86,7 +95,7 @@ export default async function NewsArticlePage({ params }: Props) {
 
         <div className="mt-10 flex flex-col gap-3 rounded-2xl bg-nuit p-6 text-white sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-display text-[20px] font-extrabold">Tu as ton billet ? On s&apos;occupe du reste.</p>
+            <p className="font-display text-[20px] font-extrabold">Tu veux aller à un évènement&nbsp;? On t&apos;organise le déplacement.</p>
             <p className="mt-1 text-[14px] text-white/80">Trajet, hôtel près de la salle et retour, en une seule recherche.</p>
           </div>
           <Link href="/" className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-billet px-5 text-[15px] font-bold text-white hover:bg-billet-600">

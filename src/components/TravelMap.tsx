@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as EngineMap, MapGeoJSONFeature, MapMouseEvent, Marker } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-import "mapbox-gl/dist/mapbox-gl.css";
 import type { Location, TravelMapProps } from "@/src/types";
 import { MODE_COLOR } from "@/src/utils/constants/transport";
 import { loadMapEngine, type MapEngine } from "@/src/lib/map-engine";
