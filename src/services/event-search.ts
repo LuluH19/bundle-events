@@ -10,6 +10,7 @@ import {
 } from "@/src/adapters/events";
 import { firstNonEmpty, firstNonEmptyParallel, withBudget } from "@/src/utils/fallback";
 import { capitalizeFirst } from "@/src/utils/format";
+import { cityFromQuery } from "@/src/utils/places";
 import { dedupeVenues, isInCity, rankVenues } from "@/src/utils/algorithms/venue-dedupe";
 import { isDatedEvent, isInDateWindow, type EventDateWindow } from "@/src/utils/event-dates";
 
@@ -69,7 +70,7 @@ const NO_RESULT = { source: null, value: [] as Venue[] };
 export async function searchEventsAndVenues(query: string): Promise<EventSearchResult> {
   const { events: eventBudget, venues: venueBudget } = eventsConfig.searchBudgetMs;
   const [inCity, eventResult, placeResult] = await Promise.all([
-    withBudget(eventsInCity(query.trim(), eventsConfig.defaultLimit), eventBudget, [] as Venue[]),
+    withBudget(eventsInCity(cityFromQuery(query), eventsConfig.defaultLimit), eventBudget, [] as Venue[]),
     withBudget(
       firstNonEmptyParallel(eventChain.map((source) => ({ name: source.name, run: () => searchSource(source, { query }) }))),
       eventBudget,

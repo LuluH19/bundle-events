@@ -225,7 +225,7 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await expect(depOption.first()).toBeVisible();
     await depOption.first().click();
 
-    await page.getByPlaceholder("Salle, festival, adresse…").fill("Accor");
+    await page.getByPlaceholder("Artiste, festival, salle, ville…").fill("Accor");
     const venueOption = page.getByRole("option", { name: /Accor Arena/i });
     await expect(venueOption.first()).toBeVisible();
     await venueOption.first().click();

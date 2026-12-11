@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventArriveBy, eventTripDates, looksLikeAddress, nearestCity } from "@/src/utils/places";
+import { cityFromQuery, eventArriveBy, eventTripDates, looksLikeAddress, nearestCity } from "@/src/utils/places";
 import { EVENT_CITIES } from "@/src/utils/constants/cities";
 
 describe("looksLikeAddress", () => {
@@ -41,6 +41,21 @@ describe("eventTripDates", () => {
     expect(eventTripDates("2026-11-20", "2026-11-30", today)).toEqual({ checkin: "2026-11-29", checkout: "2026-11-30" });
     expect(eventTripDates("2026-11-01", "2026-11-28", today)).toBeNull();
     expect(eventTripDates(undefined, undefined, today)).toBeNull();
+  });
+});
+
+describe("cityFromQuery", () => {
+  it("fixes a common typo in a known city name", () => {
+    expect(cityFromQuery("Marseile")).toBe("Marseille");
+    expect(cityFromQuery("bordeau")).toBe("Bordeaux");
+    expect(cityFromQuery("Toulouze")).toBe("Toulouse");
+    expect(cityFromQuery("  lyon ")).toBe("Lyon");
+  });
+
+  it("keeps any other query as typed", () => {
+    expect(cityFromQuery("Olivia Rodrigo")).toBe("Olivia Rodrigo");
+    expect(cityFromQuery("Lens")).toBe("Lens");
+    expect(cityFromQuery("Nancy")).toBe("Nancy");
   });
 });
 

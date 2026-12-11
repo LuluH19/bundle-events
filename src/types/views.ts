@@ -6,7 +6,7 @@ import type { Step } from "./step";
 export type PanelKind = "outbound" | "return" | "hotel" | "dates";
 
 /** Where a venue was picked from, sent as `source` on the `venue_selected` analytics event. */
-export type VenuePickSource = "search" | "home_ideas" | "events_page";
+export type VenuePickSource = "search" | "manual" | "home_ideas" | "events_page";
 
 export interface DepartureSuggestion {
   displayName: string;
@@ -81,6 +81,8 @@ export interface HomeViewProps {
   setVenueSearch: (v: string) => void;
   venueResults: Venue[];
   venueSearching: boolean;
+  venueManual: boolean;
+  onVenueManual: (manual: boolean) => void;
   onPickVenue: (v: Venue, source: VenuePickSource) => void;
   onClearVenue: () => void;
   dateLabel: string;

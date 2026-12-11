@@ -63,6 +63,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
   const [venueSearch, setVenueSearch] = useState("");
   const [venueResults, setVenueResults] = useState<Venue[]>([]);
   const [venueSearching, setVenueSearching] = useState(false);
+  const [venueManual, setVenueManual] = useState(false);
 
   const [datesOpen, setDatesOpen] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -125,6 +126,22 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
         import("@/src/utils/venue-suggestions"),
       ]);
       if (!live()) return;
+      if (venueManual) {
+        const cached = cachedAddressSearch(q);
+        if (cached) {
+          setVenueResults(cached);
+          setVenueSearching(false);
+          return;
+        }
+        searchAddresses(q)
+          .catch(() => [] as Venue[])
+          .then((r) => {
+            if (!live()) return;
+            setVenueResults(r);
+            setVenueSearching(false);
+          });
+        return;
+      }
       let events = cachedEventSearch(q) ?? [];
       let addresses = cachedAddressSearch(q) ?? [];
       if (events.length || addresses.length) setVenueResults(mergeVenueSuggestions(events, addresses, q));
@@ -155,7 +172,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
       controller.abort();
       clearTimeout(t);
     };
-  }, [venueSearch]);
+  }, [venueSearch, venueManual]);
 
   useEffect(() => {
     if (!departure || !venue) return;
@@ -305,6 +322,13 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
       hotelResultsRef.current = [];
       hotelsKeyRef.current = "";
     }
+  };
+
+  const handleVenueManual = (manual: boolean) => {
+    setVenueManual(manual);
+    setVenueSearch("");
+    setVenueResults([]);
+    setVenueSearching(false);
   };
 
   const handlePickVenue = (v: Venue, source: VenuePickSource) => {
@@ -464,9 +488,9 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
             <SearchField
               divided
               id="venue"
-              label="Pour quel événement ?"
-              icon={<IconTicket size={18} />}
-              placeholder="Salle, festival, adresse…"
+              label={venueManual ? "Où a lieu ton événement ?" : "Pour quel événement ?"}
+              icon={venueManual ? <IconPin size={18} /> : <IconTicket size={18} />}
+              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, festival, salle, ville…"}
               selected={venue?.name ?? null}
               query={venueSearch}
               onQuery={(val) => {
@@ -485,11 +509,12 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
               }))}
               onPick={(k) => {
                 const v = venueResults.find((x) => x.id === k);
-                if (v) handlePickVenue(v, "search");
+                if (v) handlePickVenue(v, venueManual ? "manual" : "search");
               }}
               onClear={() => {
                 venueMetaRef.current = null;
                 setVenue(null);
+                setVenueManual(false);
                 setVenueSearch("");
                 setVenueSearching(false);
                 setVenueResults([]);
@@ -498,6 +523,12 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
                 resetPrewarm();
               }}
               loading={venueSearching}
+              emptyText={venueManual ? "Aucune adresse trouvée. Essaie avec la ville ou le code postal." : "Aucun événement trouvé pour cette recherche."}
+              action={
+                venueManual
+                  ? { label: "Revenir à la recherche d'événement", onSelect: () => handleVenueManual(false), always: true }
+                  : { label: "Tu ne trouves pas ton événement ? Saisis son adresse", onSelect: () => handleVenueManual(true) }
+              }
             />
             <button
               type="button"
