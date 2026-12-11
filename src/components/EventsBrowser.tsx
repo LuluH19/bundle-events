@@ -9,10 +9,12 @@ import { EventDateFilter } from "@/src/components/EventDateFilter";
 import { IconArrow, IconTicket } from "@/src/components/ui";
 import { useEventDateFilter } from "@/src/hooks/useEventDateFilter";
 import { cityAnchor } from "@/src/utils/constants/cities";
+import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
 import { isInDateWindow } from "@/src/utils/event-dates";
 import { venueLink } from "@/src/utils/venue-link";
 
 const ALL_CITIES = "Toutes";
+const ALL_CATEGORIES = { id: "", label: "Tout" };
 
 interface CityGroup {
   city: string;
@@ -42,6 +44,8 @@ function EventCard({ venue }: { venue: Venue }) {
 
 export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
   const [city, setCity] = useState(ALL_CITIES);
+  const [category, setCategory] = useState("");
+  const categoryLabel = EVENT_CATEGORIES.find((c) => c.id === category)?.label.toLowerCase();
   const dates = useEventDateFilter();
   const { dateWindow, period } = dates;
   const [found, setFound] = useState<Record<string, Venue[]>>({});
@@ -50,29 +54,38 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
   const shown = city === ALL_CITIES ? groups : groups.filter((g) => g.city === city);
 
   useEffect(() => {
-    if (!dateWindow) return;
+    if (!dateWindow && !category) return;
     const cities = city === ALL_CITIES ? groups.map((g) => g.city) : [city];
     for (const c of cities) {
-      const key = `${c}|${dateWindow.from}|${dateWindow.to}`;
+      const key = `${c}|${category}|${dateWindow?.from ?? ""}|${dateWindow?.to ?? ""}`;
       if (requested.current.has(key)) continue;
       requested.current.add(key);
-      searchEventIdeas([c], undefined, dateWindow)
+      searchEventIdeas([c], category || undefined, dateWindow)
         .then((venues) => setFound((prev) => ({ ...prev, [key]: venues.filter((v) => isInDateWindow(v, dateWindow)) })))
         .catch(() => setFailed((prev) => ({ ...prev, [key]: true })));
     }
-  }, [city, dateWindow, groups, failed]);
+  }, [city, category, dateWindow, groups, failed]);
 
-  const keyOf = (g: CityGroup) => (dateWindow ? `${g.city}|${dateWindow.from}|${dateWindow.to}` : "");
-  const eventsOf = (g: CityGroup): Venue[] | undefined => (dateWindow ? found[keyOf(g)] : g.events);
+  const filtering = !!dateWindow || !!category;
+  const keyOf = (g: CityGroup) => (filtering ? `${g.city}|${category}|${dateWindow?.from ?? ""}|${dateWindow?.to ?? ""}` : "");
+  const eventsOf = (g: CityGroup): Venue[] | undefined => (filtering ? found[keyOf(g)] : g.events);
   const lists = shown.map(eventsOf);
-  const failures = shown.map((g) => !!dateWindow && failed[keyOf(g)] === true);
-  const nothingAtAll = !!dateWindow && lists.every((l, i) => !failures[i] && l !== undefined && l.length === 0);
+  const failures = shown.map((g) => filtering && failed[keyOf(g)] === true);
+  const what = categoryLabel ? ` en ${categoryLabel}` : "";
+  const when = period ? ` ${period}` : "";
+  const nothingAtAll = filtering && lists.every((l, i) => !failures[i] && l !== undefined && l.length === 0);
 
   if (groups.length === 0) return null;
 
   return (
     <>
       <div role="group" aria-label="Filtrer les événements" className="mt-6 flex flex-wrap items-center gap-2">
+        <Dropdown
+          label="Type"
+          value={category}
+          options={[ALL_CATEGORIES, ...EVENT_CATEGORIES].map((c) => ({ value: c.id, label: c.label }))}
+          onChange={setCategory}
+        />
         <Dropdown
           label="Ville"
           value={city}
@@ -84,7 +97,7 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
 
       {nothingAtAll && (
         <p className="mt-8 text-[15px] text-slate-500">
-          {`Aucun événement trouvé${city === ALL_CITIES ? "" : ` à ${city}`} ${period}. Essaie une autre date ou `}
+          {`Aucun événement trouvé${what}${city === ALL_CITIES ? "" : ` à ${city}`}${when}. Essaie un autre filtre ou `}
           <Link href="/" className="font-semibold text-ink underline hover:text-billet">
             cherche directement ta salle
           </Link>
@@ -125,7 +138,7 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
                 </div>
               )}
               {events !== undefined && events.length === 0 && (
-                <p className="mt-4 text-[14px] text-slate-500">{`Rien de prévu à ${g.city} ${period}.`}</p>
+                <p className="mt-4 text-[14px] text-slate-500">{`Rien de prévu${what} à ${g.city}${when}.`}</p>
               )}
               {events !== undefined && events.length > 0 && (
                 <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
