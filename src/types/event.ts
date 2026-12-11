@@ -6,6 +6,8 @@ export interface EventSearchCriteria {
   limit?: number;
   keywords?: readonly string[];
   ticketmasterClassification?: string;
+  from?: string;
+  to?: string;
 }
 
 export interface EventProvider {

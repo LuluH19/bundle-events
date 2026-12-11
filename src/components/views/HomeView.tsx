@@ -10,6 +10,8 @@ import { nearestCity } from "@/src/utils/places";
 import { ideaPickedMessage } from "@/src/utils/idea-pick";
 import { IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 import { Dropdown } from "@/src/components/Dropdown";
+import { EventDateFilter } from "@/src/components/EventDateFilter";
+import { useEventDateFilter } from "@/src/hooks/useEventDateFilter";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 
 const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({ default: m.MyBundles })));
@@ -172,10 +174,12 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
   const nearby = near ? nearestCity(near, CITIES) : null;
   const city = chosenCity === undefined ? nearby : chosenCity;
   const [category, setCategory] = useState("");
+  const dates = useEventDateFilter();
+  const { dateWindow, period } = dates;
   const [ideas, setIdeas] = useState<Record<string, Venue[]>>((): Record<string, Venue[]> =>
-    initialIdeas?.length ? { [`|${ALL_CITIES}`]: initialIdeas } : {},
+    initialIdeas?.length ? { [`|${ALL_CITIES}||`]: initialIdeas } : {},
   );
-  const key = `${category}|${city ?? ALL_CITIES}`;
+  const key = `${category}|${city ?? ALL_CITIES}|${dateWindow?.from ?? ""}|${dateWindow?.to ?? ""}`;
   const results = ideas[key];
   const loading = results === undefined;
   const categoryLabel = EVENT_CATEGORIES.find((c) => c.id === category)?.label.toLowerCase();
@@ -184,7 +188,7 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
     if (ideas[key] !== undefined) return;
     let cancelled = false;
     import("@/src/services/events")
-      .then(({ searchEventIdeas }) => searchEventIdeas(city ? [city] : CITIES, category || undefined))
+      .then(({ searchEventIdeas }) => searchEventIdeas(city ? [city] : CITIES, category || undefined, dateWindow))
       .catch(() => [] as Venue[])
       .then((r) => {
         if (!cancelled) setIdeas((prev) => ({ ...prev, [key]: r }));
@@ -192,7 +196,7 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
     return () => {
       cancelled = true;
     };
-  }, [city, category, key, ideas]);
+  }, [city, category, dateWindow, key, ideas]);
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 md:px-8">
@@ -215,7 +219,7 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
           value={category}
           options={[ALL_CATEGORIES, ...EVENT_CATEGORIES].map((c) => ({ value: c.id, label: c.label }))}
           onChange={(next) => {
-            captureEvent("event_ideas_filtered", { city: city ?? ALL_CITIES, category: next || ALL_CATEGORIES.label });
+            captureEvent("event_ideas_filtered", { city: city ?? ALL_CITIES, category: next || ALL_CATEGORIES.label, date: dates.preset });
             setCategory(next);
           }}
         />
@@ -225,16 +229,22 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
           options={[ALL_CITIES, ...CITIES].map((c) => ({ value: c, label: c }))}
           onChange={(value) => {
             const next = value === ALL_CITIES ? null : value;
-            captureEvent("event_ideas_filtered", { city: next ?? ALL_CITIES, category: category || ALL_CATEGORIES.label });
+            captureEvent("event_ideas_filtered", { city: next ?? ALL_CITIES, category: category || ALL_CATEGORIES.label, date: dates.preset });
             setCity(next);
           }}
+        />
+        <EventDateFilter
+          filter={dates}
+          onPresetChange={(next) =>
+            captureEvent("event_ideas_filtered", { city: city ?? ALL_CITIES, category: category || ALL_CATEGORIES.label, date: next })
+          }
         />
       </div>
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {loading && [0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-mist" />)}
         {!loading && results.length === 0 && (
           <p className="text-[14px] text-slate-500">
-            {`Rien trouvé${categoryLabel ? ` en ${categoryLabel}` : ""}${city ? ` à ${city}` : ""} pour l'instant.`} Tape directement le nom de la salle plus haut.
+            {`Rien trouvé${categoryLabel ? ` en ${categoryLabel}` : ""}${city ? ` à ${city}` : ""}${period ? ` ${period}` : " pour l'instant"}.`} Tape directement le nom de la salle plus haut.
           </p>
         )}
         {!loading &&
