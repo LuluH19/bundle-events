@@ -49,6 +49,9 @@ jobs:
     name: Notify Discord
     needs: release
     if: needs.release.outputs.published == 'true'
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/discord-notify.yml
     with:
       tag: ${{ needs.release.outputs.tag }}
