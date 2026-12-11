@@ -37,4 +37,4 @@ L'uuid est créé au clic sur « Voir mon voyage » (`handleCompose` → `create
 
 ## Progression
 
-Plus de gating par étape : « Ton voyage » est toujours complet (choix automatiques). Les indicateurs `StepsInline` / `StepsColumn` (`components/trip/Steps.tsx`) ne rendent cliquables que les étapes passées. Si l'on ouvre `voyage` ou `reserver` sans départ ni événement, la page propose de commencer une recherche.
+Plus de gating par étape : « Ton voyage » est toujours complet (choix automatiques). L'indicateur `StepsInline` (`components/trip/Steps.tsx`, dans la barre `StepBar` en haut de Ton voyage et Réserver) ne rend cliquables que les étapes passées. Si l'on ouvre `voyage` ou `reserver` sans départ ni événement, la page propose de commencer une recherche.
