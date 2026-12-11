@@ -29,7 +29,7 @@ Les écrans sont dans `src/components/views/`. Navigation : voir [../architectur
 
 ## 2 — Ton voyage (`TripView.tsx`, `/{uuid}/voyage`)
 - Titre « Départ → Événement », dates, lien « Modifier la recherche ».
-- Puces **Le plus rapide / Le moins cher / Le plus vert** : re-choisissent l'aller, le retour et l'hôtel (`pickOption`, `pickHotel` dans `utils/algorithms/recommend.ts`).
+- Puces **Le plus rapide / Le moins cher / Le plus vert** : re-choisissent l'aller, le retour et l'hôtel (`pickOption`, `pickHotel` dans `utils/algorithms/recommend.ts`). Quand les prix réels d'un trajet arrivent après le clic, l'aller ou le retour est re-choisi pour rester fidèle à la puce active (`followPreference`).
 - Blocs **Aller**, **Nuit** (ou, pour un aller-retour le même jour, une note sans hôtel et **Ajouter un hôtel**), **Retour**. La nuit ajoutée ce jour-là a aussi **Retirer**. La date et l'heure exacte de départ sont affichées pour l'aller et le retour (en-tête de bloc et faits marquants). « Changer » ouvre un panneau (`components/trip/TripPanels.tsx`) :
   - aller / retour : `OptionList` (cartes avec badges, durée, changements, CO₂, barre des modes). Au-dessus, dès que la liste mélange au moins deux modes, des puces **Tous / Train / Bus / Avion / Voiture** avec le nombre de trajets filtrent la liste sur le mode principal du trajet (`RouteOption.mode`). Plusieurs modes peuvent être cochés ; tous cochés revient à « Tous ». Le filtre ne change ni le trajet choisi ni la recommandation : il reste local au panneau et repart de « Tous » à chaque ouverture ;
   - hôtel : `HotelPicker` (tri recommandé / plus proche / moins cher, rayon, carte à la demande).

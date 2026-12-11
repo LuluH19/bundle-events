@@ -23,7 +23,7 @@ import type {
 import { STEPS } from "@/src/types";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip, localIsoDate, outboundSearch, returnSearch } from "@/src/utils/date";
 import { eventTripDates } from "@/src/utils/places";
-import { pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
+import { followPreference, pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
 import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
 import { venueProvider } from "@/src/utils/analytics";
 import { reverseGeocode, searchLocation } from "@/src/services/geocoding";
@@ -123,6 +123,10 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
   useEffect(() => {
     preferenceRef.current = preference;
   }, [preference]);
+  const tripPickRef = useRef({ outboundId: selectedOutboundId, returnId: selectedReturnId, booked });
+  useEffect(() => {
+    tripPickRef.current = { outboundId: selectedOutboundId, returnId: selectedReturnId, booked };
+  }, [selectedOutboundId, selectedReturnId, booked]);
   const hotelRadiusRef = useRef(hotelRadius);
   useEffect(() => {
     hotelRadiusRef.current = hotelRadius;
@@ -364,6 +368,14 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         if (cancelled) return;
         outPricesKeyRef.current = key;
         setOutboundOptions(quoted);
+        const pref = preferenceRef.current;
+        const pick = tripPickRef.current;
+        const next = pref && !pick.booked.outbound ? followPreference(quoted, pick.outboundId, pref) : null;
+        if (next && next !== pick.outboundId) {
+          setSelectedOutboundId(next);
+          setOutboundTrains([]);
+          setOutboundFlights([]);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -388,6 +400,14 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
         if (cancelled) return;
         retPricesKeyRef.current = key;
         setReturnOptions(quoted);
+        const pref = preferenceRef.current;
+        const pick = tripPickRef.current;
+        const next = pref && !pick.booked.return ? followPreference(quoted, pick.returnId, pref) : null;
+        if (next && next !== pick.returnId) {
+          setSelectedReturnId(next);
+          setReturnTrains([]);
+          setReturnFlights([]);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -672,11 +692,13 @@ export default function BundleBuilder({ uuid, step }: BundleBuilderProps) {
     if (out && out.id !== selectedOutboundId) {
       setSelectedOutboundId(out.id);
       setOutboundTrains([]);
+      setOutboundFlights([]);
       changed.push("outbound");
     }
     if (back && back.id !== selectedReturnId) {
       setSelectedReturnId(back.id);
       setReturnTrains([]);
+      setReturnFlights([]);
       changed.push("return");
     }
     if (hotel && hotel.id !== selectedHotel?.id) {
