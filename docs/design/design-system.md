@@ -75,6 +75,8 @@ Source unique : `MODE_COLOR` dans `src/utils/constants/transport.ts`, utilisée 
 
 Toutes les cartes d'une ligne ont la même hauteur. Le titre de la sortie est toujours en haut, sous l'icône. La ville et la date sont toujours collées en bas de la carte (`flex-col` + `mt-auto`), même quand les titres n'ont pas le même nombre de lignes.
 
+Règle générale (issue #263) : un élément qui a l'air cliquable (carte blanche à contour, survol, curseur main) doit réagir au clic. Une carte d'actualité est cliquable en entier (lien du titre étiré sur la carte avec `after:absolute after:inset-0`).
+
 ## Alignement horizontal
 
 Tout le contenu des pages suit le même axe : conteneur `mx-auto max-w-6xl` avec la marge **à l'intérieur** (`px-4 md:px-8`). Les fonds pleine largeur (hero, pied de page) portent la couleur ou l'image, et le conteneur à l'intérieur porte la marge. L'en-tête (logo) garde sa propre marge, sur toute la largeur.
@@ -97,4 +99,4 @@ Tutoiement, phrases courtes, verbes d'action. On nomme les choses comme le voyag
 
 ## Cartes d'arguments de l'accueil
 
-Les arguments de l'accueil (`REASONS` dans `HomeView.tsx`) ne sont **pas des cartes** : ils doivent se distinguer des cartes d'événements de « Des idées de sortie » (blanches, `ring-line`, cliquables) et ne pas avoir l'air cliquables (issue #265). Liste `ul` sous un sur-titre `eyebrow` « Comment ça marche » (`h2`), sans fond, sans contour, sans ombre ni effet au survol : icône à gauche dans une pastille ronde `bg-ember-soft text-ember` (40 px, `rounded-full`), titre et texte à droite. Icônes : `IconSearch` (une seule recherche), `IconSliders` (voyage modifiable), `IconShare` (lien à partager).
+Les arguments de l'accueil (`REASONS` dans `HomeView.tsx`) ne sont **pas des cartes** : ils doivent se distinguer des cartes d'événements de « Des idées de sortie » (blanches, `ring-line`, cliquables) et ne pas avoir l'air cliquables (issues #263 et #265). Liste `ul` sous un sur-titre `eyebrow` « Comment ça marche » (`h2`), sans fond, sans contour, sans ombre ni effet au survol : icône à gauche dans une pastille ronde `bg-ember-soft text-ember` (40 px, `rounded-full`), titre et texte à droite. Icônes : `IconSearch` (une seule recherche), `IconSliders` (voyage modifiable), `IconShare` (lien à partager).
