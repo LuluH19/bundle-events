@@ -15,6 +15,7 @@
 | `NEXT_PUBLIC_SITE_URL` | `config/supabase.ts`, `config/site.ts` | Base des liens de bundle (email) et de toutes les URL absolues du référencement (canonical, sitemap, Open Graph, JSON-LD, `llms.txt`). Sans elle, `config/site.ts` prend `VERCEL_PROJECT_PRODUCTION_URL` (fournie par Vercel), puis `http://localhost:3000`. Voir [../features/seo.md](../features/seo.md) |
 | `POSTHOG_PROJECT_TOKEN` | `next.config.ts`, `instrumentation-client.ts`, `lib/posthog-logs.ts` | Token public du projet PostHog (pas une clé API personnelle) |
 | `POSTHOG_HOST` | `next.config.ts`, `instrumentation-client.ts`, `lib/posthog-logs.ts` | Hôte d'ingestion du projet PostHog : `https://eu.i.posthog.com` ou `https://us.i.posthog.com` selon la région. Sert de destination au reverse proxy `/ingest` (`next.config.ts`) |
+| `GTM_ID` | `next.config.ts`, `lib/gtm.ts` | Optionnel. Identifiant du conteneur Google Tag Manager (`GTM-…`) qui charge GA4, seulement après accord dans le bandeau cookies. Intégré au bundle navigateur au build par `next.config.ts` (`env`), comme PostHog : il est donc public, ce qui est normal pour un ID GTM. Vide = pas de GTM. À laisser vide en local pour ne pas fausser les stats |
 | `TRAINLINE_LIVE_PRICES` | `config/prices.ts` | Optionnel. `true` pour interroger Trainline `journey-search` avant les grilles SNCF dans `/api/prices/train`. Désactivé par défaut : DataDome renvoie 403 aux IP serveur (Vercel) |
 | `BREVO_API_KEY` | `lib/email.ts` | Envoi email via Brevo |
 | `EMAIL_FROM` / `EMAIL_FROM_NAME` | `lib/email.ts` | Expéditeur (`Nom <email>` ou email brut). Défaut `Bundle Events <noreply@bundleevent.me>` |
@@ -23,7 +24,7 @@
 | `BUNDLES_DAILY_CREATE_LIMIT` | `config/bundles.ts` | Optionnel. Nombre max de bundles créés par jour (UTC) sur tout le site, 5000 par défaut. Au-delà, `POST /api/bundles` renvoie 429 |
 | `BREVO_SMTP_KEY` | `.env` uniquement | Non utilisée dans le code |
 
-`.env.example` liste : `SNCF_API_KEY, TRAVEL_PAYOUTS_API_KEY, NEXT_PUBLIC_MAPBOX_TOKEN, LITEAPI_KEY, TICKETMASTER_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_CONTACT_EMAIL, NEXT_PUBLIC_SITE_URL, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, TRAINLINE_LIVE_PRICES, API_DAILY_LIMIT_*, BUNDLES_DAILY_CREATE_LIMIT`.
+`.env.example` liste : `SNCF_API_KEY, TRAVEL_PAYOUTS_API_KEY, NEXT_PUBLIC_MAPBOX_TOKEN, LITEAPI_KEY, TICKETMASTER_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_CONTACT_EMAIL, NEXT_PUBLIC_SITE_URL, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, GTM_ID, TRAINLINE_LIVE_PRICES, API_DAILY_LIMIT_*, BUNDLES_DAILY_CREATE_LIMIT`.
 
 **PostHog** : renseigner les deux variables dans `.env.local` et dans Vercel, puis reconstruire/redéployer (`next.config.ts` les intègre au bundle navigateur lors du build via `env`, elles restent donc publiques malgré l'absence du préfixe `NEXT_PUBLIC_`). Sans token ou sans hôte, PostHog ne s'initialise pas. Pour tester, visiter le site puis naviguer entre les étapes et vérifier les événements `$pageview` dans PostHog. Utiliser un projet distinct pour les tests locaux si nécessaire.
 

@@ -10,6 +10,7 @@ import {
   type ConsentChoice,
   type StoredConsent,
 } from "@/src/utils/consent";
+import { startGtm, stopGtm } from "@/src/lib/gtm";
 import { redactLoginToken } from "@/src/utils/redact";
 
 const URL_PROPERTIES = ["$current_url", "$referrer", "$initial_current_url", "$initial_referrer", "$prev_pageview_pathname"];
@@ -79,6 +80,7 @@ export function openConsentSettings() {
 }
 
 export function startAnalytics() {
+  startGtm();
   const token = process.env.POSTHOG_PROJECT_TOKEN;
   const host = process.env.POSTHOG_HOST;
   if (!token || !host) return;
@@ -116,6 +118,7 @@ export function startAnalytics() {
 }
 
 export function stopAnalytics() {
+  stopGtm();
   active = false;
   pending = [];
   if (client?.__loaded) {
