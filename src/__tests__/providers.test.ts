@@ -38,6 +38,7 @@ describe("Ticketmaster", () => {
         city: "Floirac",
         dateLabel: "Samedi 12 décembre, 20h00",
         startDate: "2026-12-12",
+        startTime: "20:00",
         endDate: "2026-12-12",
         details: { venueName: "Arkéa Arena" },
       },

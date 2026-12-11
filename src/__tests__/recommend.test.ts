@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { HotelMapItem, RouteOption, TransportMode } from "@/src/types";
-import { pickOption, pickHotel, optionBadges, optionCo2Kg } from "@/src/utils/algorithms/recommend";
+import { pickOption, pickHotel, optionBadges, optionCo2Kg, followPreference } from "@/src/utils/algorithms/recommend";
 
 function option(id: string, mode: TransportMode, durationMin: number, price: number, km = 500): RouteOption {
   return {
@@ -108,5 +108,28 @@ describe("pickHotel", () => {
 
   it("returns null without hotels", () => {
     expect(pickHotel([], VENUE, "fast")).toBeNull();
+  });
+});
+
+describe("followPreference", () => {
+  const estimated = [option("train", "train", 120, 95), option("bus", "bus", 300, 35), option("car", "car", 280, 70)];
+  const quoted = [option("train", "train", 120, 25), option("bus", "bus", 300, 40), option("car", "car", 280, 70)];
+
+  it("re-picks the cheapest outbound once the live fares replace the estimates", () => {
+    const beforeQuotes = followPreference(estimated, null, "cheap");
+    expect(beforeQuotes).toBe("bus");
+    expect(followPreference(quoted, beforeQuotes, "cheap")).toBe("train");
+  });
+
+  it("keeps a manual choice when no preference is active", () => {
+    expect(followPreference(quoted, "car", null)).toBe("car");
+  });
+
+  it("falls back to the fastest option when the manual choice is gone", () => {
+    expect(followPreference(quoted, "plane", null)).toBe("train");
+  });
+
+  it("returns null without options", () => {
+    expect(followPreference([], "train", "cheap")).toBeNull();
   });
 });

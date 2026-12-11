@@ -47,3 +47,29 @@ export function sncfFare(fare: { found?: boolean; total?: { value?: string } } |
   const cents = Number(fare.total?.value);
   return Number.isFinite(cents) && cents > 0 ? cents / 100 : undefined;
 }
+
+export interface SncfPlatformSection {
+  from?: { stop_point?: { platform_code?: string } };
+  to?: { stop_point?: { platform_code?: string } };
+  stop_date_times?: { stop_point?: { platform_code?: string } }[];
+}
+
+export function sncfPlatform(section: SncfPlatformSection | undefined, side: "from" | "to"): string | undefined {
+  if (!section) return undefined;
+  const direct = section[side]?.stop_point?.platform_code?.trim();
+  if (direct) return direct;
+  const stops = section.stop_date_times;
+  if (!stops?.length) return undefined;
+  const stop = side === "from" ? stops[0] : stops[stops.length - 1];
+  const fallback = stop?.stop_point?.platform_code?.trim();
+  return fallback || undefined;
+}
+
+export function formatTransferPlatforms(arrivalPlatform?: string, departurePlatform?: string): string | null {
+  const arr = arrivalPlatform?.trim();
+  const dep = departurePlatform?.trim();
+  if (arr && dep) return `Arrivée voie ${arr} → Départ voie ${dep}`;
+  if (arr) return `Arrivée voie ${arr}`;
+  if (dep) return `Départ voie ${dep}`;
+  return null;
+}

@@ -34,13 +34,13 @@ BundleBuilder (client)
         → API externe (LiteAPI, SNCF, Mapbox, …)
 ```
 
-Le composant **`BundleBuilder.tsx`** est l'orchestrateur central : il détient tout l'état, hydrate depuis Supabase, persiste, et rend l'écran de l'étape courante.
+Le composant **`BundleBuilder.tsx`** orchestre les pages de voyage (`/[uuid]/**`) : il détient l'état du voyage, hydrate depuis Supabase, persiste et rend l'étape courante (les vues `TripView`, `BookView`, panneaux et modales sont chargés à la demande). La page d'accueil `/` s'appuie sur **`HomeClient.tsx`** accompagné de composants serveur (`Header`, `HeroBackground`, `Footer`, idées d'événements pré-rendues en ISR 6 h) pour garder un premier chargement léger.
 
 ## Mesure d'audience
 
-PostHog est initialisé côté navigateur dans `src/instrumentation-client.ts`, avant l'hydratation React, via `posthog-js`. Les deux [variables PostHog](../getting-started/environment.md) doivent être renseignées pour activer la collecte. Les requêtes passent par le reverse proxy `/ingest` déclaré dans `next.config.ts`. Les pages vues sont capturées au chargement et lors des changements d'historique (navigation App Router), avec l'autocapture, les heatmaps, les dead clicks et les web vitals. L'intégration suit le [guide Next.js de PostHog](https://posthog.com/docs/libraries/next-js), avec les defaults datés `2026-05-30`. Aucun appel `identify` n'est fait. Les événements métier sont envoyés depuis les composants : voir [Analytics PostHog](../features/analytics.md).
+PostHog est chargé à la demande via import dynamique (`src/lib/consent.ts`) **uniquement lorsque le visiteur a consenti** (démarré dans `src/instrumentation-client.ts` si le cookie est déjà présent, ou au clic dans le bandeau cookies). Les deux [variables PostHog](../getting-started/environment.md) doivent être renseignées pour activer la collecte. Les requêtes passent par le reverse proxy `/ingest` déclaré dans `next.config.ts`. Les pages vues sont capturées au chargement et lors des changements d'historique (navigation App Router), avec l'autocapture, les heatmaps, les dead clicks et les web vitals. L'intégration suit le [guide Next.js de PostHog](https://posthog.com/docs/libraries/next-js), avec les defaults datés `2026-05-30`. Aucun appel `identify` n'est fait. Les événements métier passent par `captureEvent` / `captureException` (`src/lib/consent.ts`) : voir [Analytics PostHog](../features/analytics.md).
 
-Le layout racine `src/app/layout.tsx` inclut le composant `Analytics` de `@vercel/analytics/next` pour mesurer les visiteurs et les pages vues sur l'ensemble des routes avec Vercel Web Analytics.
+Le layout racine `src/app/layout.tsx` inclut `VercelAnalytics` (`@vercel/analytics/next`) uniquement sur les déploiements Vercel (`process.env.VERCEL`) afin d'éviter un 404 sur `/_vercel/insights/script.js` en local ou en CI.
 
 ## Pour aller plus loin
 

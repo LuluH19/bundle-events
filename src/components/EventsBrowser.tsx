@@ -23,6 +23,7 @@ function EventCard({ venue, featured = false }: { venue: Venue; featured?: boole
     <li>
       <Link
         href={venueLink(venue)}
+        prefetch={false}
         className={`flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 transition-shadow ${featured ? "ring-2 ring-billet hover:ring-ink" : "ring-1 ring-line hover:ring-ink/40"}`}
       >
         <span className="flex w-full items-center justify-between gap-2">

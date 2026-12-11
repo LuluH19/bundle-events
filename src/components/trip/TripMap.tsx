@@ -97,7 +97,7 @@ export function TripMapDialog({ trip, onClose }: { trip: TripSummary; onClose: (
   return (
     <div role="dialog" aria-modal="true" aria-label="Carte de ton voyage" className="fixed inset-0 z-[60] flex animate-fade-in flex-col bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-        <p className="font-display text-[18px] font-bold text-ink">Carte de ton voyage</p>
+        <p className="font-display text-[18px] font-extrabold text-ink">Carte de ton voyage</p>
         <button
           ref={closeRef}
           type="button"
