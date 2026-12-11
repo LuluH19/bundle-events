@@ -16,13 +16,13 @@ describe("consent cookie", () => {
   });
 
   it("ignores garbage, other versions and future dates", () => {
-    for (const raw of [undefined, "", "yes", "v2.granted.1", "v1.maybe.1", serializeConsent("granted", NOW + 86_400_000)]) {
+    for (const raw of [undefined, "", "yes", `v1.granted.${NOW / 1000}`, "v1.maybe.1", serializeConsent("granted", NOW + 86_400_000)]) {
       expect(parseConsent(raw, NOW)).toBeNull();
     }
   });
 
   it("reads one cookie from a header", () => {
-    expect(readCookie("a=1; be-consent=v1.denied.5; b=2", "be-consent")).toBe("v1.denied.5");
+    expect(readCookie("a=1; be-consent=v2.denied.5; b=2", "be-consent")).toBe("v2.denied.5");
     expect(readCookie("a=1", "be-consent")).toBeUndefined();
   });
 });

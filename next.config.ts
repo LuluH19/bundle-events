@@ -28,10 +28,11 @@ const nextConfig: NextConfig = {
       { source: "/ingest/:path*", destination: `${posthogHost}/:path*` },
     ];
   },
-  // The browser SDK needs these at build time: without the NEXT_PUBLIC_ prefix, they must be inlined here.
+  // The browser SDKs need these at build time: without the NEXT_PUBLIC_ prefix, they must be inlined here.
   env: {
     POSTHOG_PROJECT_TOKEN: process.env.POSTHOG_PROJECT_TOKEN,
     POSTHOG_HOST: process.env.POSTHOG_HOST,
+    GTM_ID: process.env.GTM_ID,
   },
   images: {
     formats: ["image/avif", "image/webp"],

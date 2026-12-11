@@ -31,13 +31,19 @@ const COOKIES = [
     purpose: "Identifiant aléatoire de PostHog pour compter les visites et comprendre l'usage de l'app.",
     duration: "13 mois au plus",
   },
+  {
+    name: "_ga, _ga_…",
+    kind: "Mesure d'audience (avec ton accord)",
+    purpose: "Identifiant aléatoire de Google Analytics pour compter les visites et mesurer d'où elles viennent. Aucune publicité.",
+    duration: "13 mois au plus",
+  },
 ];
 
 export default function CookiesPage() {
   return (
     <LegalPage
       title="Cookies"
-      lead="Un cookie est un petit fichier déposé par le site dans ton navigateur. On en utilise peu : ceux qui font marcher le site, et un cookie de mesure d'audience si tu l'acceptes."
+      lead="Un cookie est un petit fichier déposé par le site dans ton navigateur. On en utilise peu : ceux qui font marcher le site, et des cookies de mesure d'audience si tu les acceptes."
     >
       <H2>Les cookies qu&apos;on utilise</H2>
       <div className="mt-4 overflow-hidden rounded-2xl ring-1 ring-line">
@@ -65,7 +71,7 @@ export default function CookiesPage() {
       </div>
       <P>
         La mesure d&apos;audience de notre hébergeur (Vercel Web Analytics) ne dépose aucun cookie et ne suit pas ton parcours d&apos;un site
-        à l&apos;autre. Sans ton accord, aucun cookie PostHog n&apos;est déposé et aucune donnée d&apos;usage ne lui est envoyée.
+        à l&apos;autre. Sans ton accord, ni PostHog ni Google Analytics ne sont chargés : aucun de leurs cookies n&apos;est déposé et aucune donnée d&apos;usage ne leur est envoyée.
       </P>
 
       <H2>Changer ton choix</H2>

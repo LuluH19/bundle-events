@@ -83,7 +83,7 @@ export function CookieBanner() {
             <span>
               <span className="block text-[15px] font-bold text-ink">Mesure d&apos;audience</span>
               <span className="mt-1 block text-[13px] leading-relaxed text-slate-500">
-                PostHog : pages vues, clics et performances, pour comprendre ce qui marche et améliorer l&apos;app.
+                PostHog et Google Analytics : pages vues, clics et performances, pour comprendre ce qui marche et améliorer l&apos;app.
               </span>
             </span>
             <input
