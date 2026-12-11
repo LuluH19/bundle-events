@@ -32,7 +32,7 @@ Les écrans sont dans `src/components/views/`. Navigation : voir [../architectur
 - Calcul des heures de recherche : `outboundSearch` / `returnSearch` dans `src/utils/date.ts` (testés). Sans heure : départs à partir de maintenant si la date est aujourd'hui, sinon départs du matin (08:00) ; retour après 10:00 (18:00 pour un aller-retour dans la journée).
 
 ## 2 — Ton voyage (`TripView.tsx`, `/{uuid}/voyage`)
-- Titre « Départ → Événement », dates, lien « Modifier la recherche ».
+- Titre « Départ → Événement », dates, bouton « Partager mon voyage » (lien, QR code, e-mail ; issue #267) et lien « Modifier la recherche ».
 - Puces **Le plus rapide / Le moins cher / Le plus vert** : re-choisissent l'aller, le retour et l'hôtel (`pickOption`, `pickHotel` dans `utils/algorithms/recommend.ts`). Quand les prix réels d'un trajet arrivent après le clic, l'aller ou le retour est re-choisi pour rester fidèle à la puce active (`followPreference`).
 - Blocs **Aller**, **Nuit** (ou, pour un aller-retour le même jour, une note sans hôtel et **Ajouter un hôtel**), **Retour**. La nuit ajoutée ce jour-là a aussi **Retirer**. La date et l'heure exacte de départ sont affichées pour l'aller et le retour (en-tête de bloc et faits marquants). « Changer » ouvre un panneau (`components/trip/TripPanels.tsx`) :
   - aller / retour : `OptionList` (cartes avec badges, durée, changements, CO₂, barre des modes). Au-dessus, dès que la liste mélange au moins deux modes, des puces **Tous / Train / Bus / Avion / Voiture** avec le nombre de trajets filtrent la liste sur le mode principal du trajet (`RouteOption.mode`). Plusieurs modes peuvent être cochés ; tous cochés revient à « Tous ». Le filtre ne change ni le trajet choisi ni la recommandation : il reste local au panneau et repart de « Tous » à chaque ouverture ;
@@ -46,7 +46,7 @@ Les écrans sont dans `src/components/views/`. Navigation : voir [../architectur
 - Chaque carte affiche les détails du choix et un bouton **« Réserver sur {vendeur} ↗ »** (liens de [booking-links.md](./booking-links.md)) ; un mode présent à l'aller et au retour est réservé en une fois sur la carte Aller.
 - **« J'ai réservé »** marque l'élément (persisté dans `booked`) ; « Modifier » ouvre le même panneau que sur « Ton voyage » et remet l'élément à réserver.
 - Progression « x sur n réservés » en pleine largeur sous la grille.
-- Colonne de droite : progression, carte, feuille de route par jour. Chaque trajet y est replié en une ligne « départ → icônes des transports → arrivée » (modes consécutifs identiques fusionnés, marches de 0 min ignorées) avec la durée ; on déplie pour voir toutes les étapes. Bouton flottant **« Partager »** → [save-and-email.md](./save-and-email.md).
+- Colonne de droite : progression, carte, feuille de route par jour. Chaque trajet y est replié en une ligne « départ → icônes des transports → arrivée » (modes consécutifs identiques fusionnés, marches de 0 min ignorées) avec la durée ; on déplie pour voir toutes les étapes. Bouton **« Partager mon voyage »** en haut de l'écran, comme sur Ton voyage → [save-and-email.md](./save-and-email.md).
 
 ## Layout
 - **`Header.tsx`** — logo (lien vers `/`).

@@ -47,9 +47,11 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 
 | Événement | Fichier | Propriétés |
 |---|---|---|
-| `bundle_link_copied` | `SaveBundleModal.tsx` | - |
-| `bundle_shared` | `SaveBundleModal.tsx` | - |
-| `bundle_email_saved` | `SaveBundleModal.tsx` | `email_sent` |
+| `bundle_share_opened` | `BundleBuilder.tsx` | `step` (`trip` : Ton voyage, `book` : Réserver). Envoyé au clic sur « Partager mon voyage » (issue #267). |
+| `bundle_link_copied` | `SaveBundleModal.tsx` | `step` |
+| `bundle_shared` | `SaveBundleModal.tsx` | `step`. Partage natif du téléphone (`navigator.share`) réussi. |
+| `bundle_qr_shown` | `SaveBundleModal.tsx` | `step`. Envoyé quand « Afficher le QR code » ouvre le QR code (pas quand on le masque). |
+| `bundle_email_saved` | `SaveBundleModal.tsx` | `email_sent`, `step` |
 | `feedback_quiz_opened` | `feedback/quiz.ts` | `source` (`floating_button` : bouton flottant « Ton avis », `end_popup` : fenêtre de fin de parcours sur Réserver) |
 | `bundle_opened` | `BundleBuilder.tsx` | `step`, `round_trip`. Envoyé quand un bundle est chargé depuis Supabase (lien partagé, rechargement sans cache local). |
 
@@ -107,7 +109,7 @@ Ce que font les visiteurs sur le site.
 | Préférences de voyage | `preference_selected` ventilé par `preference` |
 | Clics de réservation transport | `transport_booking_opened` ventilé par `transport_mode` |
 | Clics de réservation par fournisseur | `transport_booking_opened` et `hotel_booking_opened` ventilés par `provider` |
-| Partage et sauvegarde | `bundle_link_copied`, `bundle_shared`, `bundle_email_saved` par semaine |
+| Partage et sauvegarde | `bundle_link_copied`, `bundle_shared`, `bundle_email_saved` par semaine. À ajouter : `bundle_share_opened` et `bundle_qr_shown` (issue #267) |
 | Rétention des créateurs de bundle | Rétention hebdomadaire : premier `bundle_composed`, puis retour (`$pageview`) |
 | Chemins de navigation | Paths sur `$pageview`, identifiants de bundle regroupés sous `/:bundle` |
 | Frustration | `$rageclick` et `$dead_click` ventilés par `$pathname` |

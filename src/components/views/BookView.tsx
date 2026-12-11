@@ -13,6 +13,7 @@ import { formatTransferPlatforms } from "@/src/utils/sncf-display";
 import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
+import { ShareTripButton } from "@/src/components/trip/ShareTripButton";
 import { PriceTag } from "@/src/components/trip/PriceTag";
 import { SaveToAccount } from "@/src/components/trip/SaveToAccount";
 import { HotelConditionsLine } from "@/src/components/trip/HotelConditionsLine";
@@ -20,7 +21,7 @@ import { transportConditions } from "@/src/utils/fare-conditions";
 import { StepsColumn, StepsInline } from "@/src/components/trip/Steps";
 import { TripMap } from "@/src/components/trip/TripMap";
 import { EndOfTripQuiz } from "@/src/components/feedback/EndOfTripQuiz";
-import { IconBed, IconBus, IconCheck, IconChevron, IconExternal, IconInfo, IconShare, IconStar, IconTrain, MODE_ICON } from "@/src/components/ui";
+import { IconBed, IconBus, IconCheck, IconChevron, IconExternal, IconInfo, IconStar, IconTrain, MODE_ICON } from "@/src/components/ui";
 
 type LegItem = {
   key: "outbound" | "return";
@@ -627,6 +628,10 @@ export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenP
         <div className="lg:hidden">
           <StepsInline current="book" onGo={onGo} />
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[14px] text-slate-500">Envoie le même plan à toute ta bande.</p>
+          <ShareTripButton onShare={onShare} />
+        </div>
         <div className="grid gap-4 md:grid-cols-2">
           <EventCard trip={trip} onEditDates={() => onOpenPanel("dates")} wide={!hasHotel} />
           {hasHotel && trip.hotel && (
@@ -668,13 +673,6 @@ export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenP
         <Roadmap trip={trip} />
       </aside>
 
-      <button
-        type="button"
-        onClick={onShare}
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-nuit px-5 py-3.5 text-[15px] font-bold text-white shadow-[0_8px_24px_rgba(22,21,58,0.35)] ring-1 ring-white/15 transition-transform hover:scale-[1.03] active:scale-95"
-      >
-        <IconShare size={18} /> Partager
-      </button>
       <EndOfTripQuiz />
     </div>
   );

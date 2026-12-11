@@ -111,6 +111,10 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
 
   const [panel, setPanel] = useState<Panel>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const openShare = useCallback(() => {
+    captureEvent("bundle_share_opened", { step });
+    setShareOpen(true);
+  }, [step]);
   const [composing, setComposing] = useState(false);
 
   const optionsKeyRef = useRef(cached?.optionsKey ?? "");
@@ -969,7 +973,15 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
 
         {step === "trip" && !missingSearch && !(optionsLoading && !outbound) && (
           <Suspense fallback={null}>
-            <TripView trip={trip} onGo={go} onOpenPanel={openPanel} onPreference={handlePreference} onAddHotel={handleAddHotel} onRemoveHotel={handleRemoveHotel} />
+            <TripView
+              trip={trip}
+              onGo={go}
+              onOpenPanel={openPanel}
+              onPreference={handlePreference}
+              onAddHotel={handleAddHotel}
+              onRemoveHotel={handleRemoveHotel}
+              onShare={uuid ? openShare : undefined}
+            />
           </Suspense>
         )}
 
@@ -982,7 +994,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
               onToggleBooked={handleToggleBooked}
               onGo={go}
               onOpenPanel={openPanel}
-              onShare={() => setShareOpen(true)}
+              onShare={openShare}
               onAddHotel={handleAddHotel}
               onRemoveHotel={handleRemoveHotel}
             />
@@ -1025,7 +1037,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
 
       {shareOpen && uuid && (
         <Suspense fallback={null}>
-          <SaveBundleModal bundleId={uuid} onClose={() => setShareOpen(false)} />
+          <SaveBundleModal bundleId={uuid} step={step === "trip" ? "trip" : "book"} onClose={() => setShareOpen(false)} />
         </Suspense>
       )}
 
