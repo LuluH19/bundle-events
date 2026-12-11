@@ -1051,7 +1051,13 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
 
       {shareOpen && uuid && (
         <Suspense fallback={null}>
-          <SaveBundleModal bundleId={uuid} step={step === "trip" ? "trip" : "book"} onClose={() => setShareOpen(false)} />
+          <SaveBundleModal
+            bundleId={uuid}
+            step={step === "trip" ? "trip" : "book"}
+            trip={trip}
+            booked={booked}
+            onClose={() => setShareOpen(false)}
+          />
         </Suspense>
       )}
 

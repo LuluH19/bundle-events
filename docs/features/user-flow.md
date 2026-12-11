@@ -48,7 +48,7 @@ Les écrans sont dans `src/components/views/`. Navigation : voir [../architectur
 - Chaque carte affiche les détails du choix et un bouton **« Réserver sur {vendeur} ↗ »** (liens de [booking-links.md](./booking-links.md)) ; un mode présent à l'aller et au retour est réservé en une fois sur la carte Aller.
 - **« J'ai réservé »** marque l'élément (persisté dans `booked`) ; « Modifier » ouvre le même panneau que sur « Ton voyage » et remet l'élément à réserver.
 - Progression « x sur n réservés » en pleine largeur sous la grille.
-- Colonne de droite : progression, carte, feuille de route par jour. Chaque trajet y est replié en une ligne « départ → icônes des transports → arrivée » (modes consécutifs identiques fusionnés, marches de 0 min ignorées) avec la durée ; on déplie pour voir toutes les étapes. Bouton **« Partager mon voyage »** en haut de l'écran, comme sur Ton voyage → [save-and-email.md](./save-and-email.md).
+- Colonne de droite : progression, carte, feuille de route par jour. Chaque trajet y est replié en une ligne « départ → icônes des transports → arrivée » (modes consécutifs identiques fusionnés, marches de 0 min ignorées) avec la durée ; on déplie pour voir toutes les étapes. Bouton **« Partager mon voyage »** en haut de l'écran, comme sur Ton voyage → [save-and-email.md](./save-and-email.md) : lien, QR code, e-mail et **Télécharger le PDF** du voyage affiché.
 
 ## Layout
 - **`Header.tsx`** — logo (lien vers `/`).

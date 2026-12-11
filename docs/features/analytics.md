@@ -51,6 +51,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 | `bundle_link_copied` | `SaveBundleModal.tsx` | `step` |
 | `bundle_shared` | `SaveBundleModal.tsx` | `step`. Partage natif du téléphone (`navigator.share`) réussi. |
 | `bundle_qr_shown` | `SaveBundleModal.tsx` | `step`. Envoyé quand « Afficher le QR code » ouvre le QR code (pas quand on le masque). |
+| `bundle_pdf_downloaded` | `SaveBundleModal.tsx` | `step`. Envoyé quand le PDF du voyage est généré et téléchargé. |
 | `bundle_email_saved` | `SaveBundleModal.tsx` | `email_sent`, `step` |
 | `feedback_quiz_opened` | `feedback/quiz.ts` | `source` (`floating_button` : bouton flottant « Ton avis », `end_popup` : fenêtre de fin de parcours sur Réserver) |
 | `bundle_opened` | `BundleBuilder.tsx` | `step`, `round_trip`. Envoyé quand un bundle est chargé depuis Supabase (lien partagé, rechargement sans cache local). |

@@ -110,6 +110,15 @@ export function IconShare({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+export function IconDownload({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M12 3v12" />
+      <path d="m7 11 5 5 5-5" />
+      <path d="M5 21h14" />
+    </svg>
+  );
+}
 export function IconTrain({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size, className)}>
