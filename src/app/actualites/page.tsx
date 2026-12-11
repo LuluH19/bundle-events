@@ -38,7 +38,7 @@ export default async function NewsIndexPage() {
           <ul className="mt-8 grid gap-4 md:grid-cols-2">
             {articles.map((a) => (
               <li key={a.slug}>
-                <article className="flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-line transition-shadow hover:ring-ink/40">
+                <article className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-line transition-shadow hover:ring-ink/40">
                   {a.cover && (
                     <Image
                       src={a.cover.src}
@@ -54,7 +54,7 @@ export default async function NewsIndexPage() {
                     <time dateTime={a.publishedAt}>{formatNewsDate(a.publishedAt)}</time> · {readingMinutes(a)} min de lecture
                   </p>
                   <h2 className="mt-2 font-display text-[21px] font-extrabold leading-snug text-ink">
-                    <Link href={`${NEWS_PATH}/${a.slug}`} className="hover:text-billet">
+                    <Link href={`${NEWS_PATH}/${a.slug}`} className="after:absolute after:inset-0 after:rounded-2xl hover:text-billet">
                       {a.title}
                     </Link>
                   </h2>
@@ -62,7 +62,7 @@ export default async function NewsIndexPage() {
                   <Link
                     href={`${NEWS_PATH}/${a.slug}`}
                     aria-label={`Lire l'article : ${a.title}`}
-                    className="mt-auto flex items-center gap-1.5 pt-4 text-[14px] font-bold text-ink hover:text-billet"
+                    className="relative mt-auto flex items-center gap-1.5 pt-4 text-[14px] font-bold text-ink hover:text-billet"
                   >
                     Lire l&apos;article <IconArrow size={14} />
                   </Link>
