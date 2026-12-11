@@ -176,7 +176,7 @@ export function recapEmailText(recap: TripRecap): string {
     "Retrouve et modifie ton voyage :",
     recap.tripLink,
     "",
-    "Bundle Events — Tu as ton billet ? On s'occupe du reste.",
+    "Bundle Events — Tu veux aller à un évènement ? On t'organise le déplacement.",
   );
   return lines.join("\n");
 }
@@ -253,7 +253,7 @@ export function recapEmailHtml(recap: TripRecap): string {
         <tr><td style="padding:20px 40px 28px;border-top:1px solid ${LINE}">
           <p style="margin:0;font-size:12px;line-height:1.6;color:${MUTED}">
             Tu reçois cet e-mail car ton adresse a été saisie sur Bundle&nbsp;Events pour garder ce voyage.<br>
-            <strong style="color:${NUIT}">Bundle&nbsp;Events</strong> — Tu as ton billet&nbsp;? On s'occupe du reste.
+            <strong style="color:${NUIT}">Bundle&nbsp;Events</strong> — Tu veux aller à un évènement&nbsp;? On t'organise le déplacement.
           </p>
         </td></tr>
       </table>

@@ -30,7 +30,7 @@ export default async function Image() {
           <div style={{ fontSize: 30, fontWeight: 700, color: "#F96C1A", letterSpacing: 4, textTransform: "uppercase" }}>
             Concerts · matchs · festivals
           </div>
-          <div style={{ fontSize: 78, fontWeight: 800, color: "#ffffff", lineHeight: 1.05, marginTop: 18 }}>
+          <div style={{ fontSize: 64, fontWeight: 800, color: "#ffffff", lineHeight: 1.05, marginTop: 18 }}>
             {siteConfig.tagline}
           </div>
           <div style={{ fontSize: 32, color: "#c9c8e0", marginTop: 26, lineHeight: 1.3 }}>

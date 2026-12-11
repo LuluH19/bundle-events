@@ -11,7 +11,7 @@ export const siteConfig = {
   title: "Bundle Events — Ton trajet, ton hôtel et ton retour, au même endroit",
   description:
     "Ton trajet de porte à porte, ton hôtel près de la salle et ton retour, au même endroit. On te propose un voyage complet pour ton concert, ton match ou ton festival, tu modifies ce que tu veux.",
-  tagline: "Tu as ton billet ? On s'occupe du reste.",
+  tagline: "Tu veux aller à un évènement\u00a0? On t'organise le déplacement.",
   locale: "fr_FR",
   language: "fr",
   themeColor: "#16153a",

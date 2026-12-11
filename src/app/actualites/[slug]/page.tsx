@@ -86,7 +86,7 @@ export default async function NewsArticlePage({ params }: Props) {
 
         <div className="mt-10 flex flex-col gap-3 rounded-2xl bg-nuit p-6 text-white sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-display text-[20px] font-extrabold">Tu as ton billet ? On s&apos;occupe du reste.</p>
+            <p className="font-display text-[20px] font-extrabold">Tu veux aller à un évènement&nbsp;? On t&apos;organise le déplacement.</p>
             <p className="mt-1 text-[14px] text-white/80">Trajet, hôtel près de la salle et retour, en une seule recherche.</p>
           </div>
           <Link href="/" className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-billet px-5 text-[15px] font-bold text-white hover:bg-billet-600">

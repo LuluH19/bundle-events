@@ -267,8 +267,8 @@ export function HomeView(props: HomeViewProps) {
         </div>
         <div className="relative mx-auto max-w-6xl px-4 md:px-8">
           <span className="eyebrow text-white/70">Concerts · matchs · festivals</span>
-          <h1 className="mt-3 max-w-[16ch] font-display text-[40px] font-extrabold leading-[1] tracking-[-0.02em] text-white md:text-[64px]">
-            Tu as ton billet ? On s&apos;occupe du reste.
+          <h1 className="mt-3 max-w-[20ch] font-display text-[34px] font-extrabold leading-[1.05] tracking-[-0.02em] text-white md:text-[56px]">
+            Tu veux aller à un évènement&nbsp;? On t&apos;organise le déplacement.
           </h1>
 
           <form
@@ -364,18 +364,23 @@ export function HomeView(props: HomeViewProps) {
 
       {user && <MyBundles />}
 
-      <section className="mx-auto max-w-6xl px-4 pt-12 md:px-8">
-        <div className="grid gap-3 md:grid-cols-3">
+      <section aria-labelledby="home-reasons" className="mx-auto max-w-6xl px-4 pt-12 md:px-8">
+        <h2 id="home-reasons" className="eyebrow text-slate-500">
+          Comment ça marche
+        </h2>
+        <ul className="mt-4 grid gap-6 md:grid-cols-3 md:gap-8">
           {REASONS.map((r) => (
-            <div key={r.title} className="grid gap-1.5 rounded-2xl bg-white p-5 ring-1 ring-line">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ember-soft text-ember">
+            <li key={r.title} className="flex gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ember-soft text-ember" aria-hidden>
                 <r.icon size={20} />
               </span>
-              <b className="text-[16px] text-ink">{r.title}</b>
-              <p className="text-[14px] text-slate-500">{r.text}</p>
-            </div>
+              <span className="min-w-0">
+                <b className="block text-[16px] text-ink">{r.title}</b>
+                <span className="mt-1 block text-[14px] text-slate-500">{r.text}</span>
+              </span>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
       <CityIdeas
