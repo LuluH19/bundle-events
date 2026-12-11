@@ -18,13 +18,10 @@ Les deux adapters lèvent une erreur en cas d'échec (plus de `[]` silencieux), 
 
 ## Choix automatique (`src/utils/algorithms/recommend.ts`)
 
-`pickHotel(hotels, salle, préférence)` (testé dans `src/__tests__/recommend.test.ts`) :
-- ne garde que les hôtels avec un prix s'il y en a ;
-- **le plus rapide** et **le plus vert** cherchent d'abord à moins de 1,6 km de la salle (environ 20 min à pied), puis à moins de 5 km, puis partout ;
-- **le moins cher** cherche directement à moins de 5 km (puis partout) : limité aux hôtels à pied, il gardait souvent le même hôtel alors qu'un moins cher était à quelques minutes en transport (#178) ;
-- **le plus rapide** : meilleure note (`rating`, sinon étoiles × 2), puis le plus proche ;
-- **le moins cher** : plus petit prix par nuit, puis le plus proche ;
-- **le plus vert** : le plus proche de la salle.
+`pickHotel(hotels, salle, préférence, rayon?)` (testé dans `src/__tests__/recommend.test.ts`) :
+- ne garde que les hôtels dans le rayon choisi (`hotelRadius`, 10 km par défaut) s'il y en a, puis ceux avec un prix s'il y en a ;
+- **le moins cher** : l'hôtel au plus petit prix par nuit, puis le plus proche ;
+- **le plus rapide** et **le plus vert** : l'hôtel le plus proche de la salle, puis la meilleure note (`rating`, sinon étoiles × 2).
 
 Aller-retour dans la journée : aucun hôtel n'est proposé ni recherché. L'écran Ton voyage (et Réserver) affiche une note « pas d'hôtel proposé » avec **Ajouter un hôtel**. Cet ajout (`hotelOptIn`) relance la recherche pour une nuit (`checkin` → lendemain) et peut être retiré. Un voyage déjà enregistré avec un hôtel le conserve.
 
