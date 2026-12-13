@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import type { FlightInfo, LatLng, RouteOption, RouteSegment, TrainJourney } from "@/src/types";
-import { MODE_COLOR, MODE_META, MODE_SHORT } from "@/src/utils/constants/transport";
+import { MODE_COLOR, MODE_META, MODE_SHORT, segmentColor } from "@/src/utils/constants/transport";
 import { formatDistance, formatDuration, timeOf, spanMinutes } from "@/src/utils/format";
 import { formatDay } from "@/src/utils/date";
 import { modeSummary, transferLabel } from "@/src/utils/trip";
 import { diffMinutesIso } from "@/src/utils/algorithms/timed-segments";
 import { formatTransferPlatforms } from "@/src/utils/sncf-display";
+import { fetchStationExit } from "@/src/services/transit";
 import { MODE_ICON } from "@/src/components/ui";
 
 const exitCache = new Map<string, string | null>();
@@ -19,14 +20,11 @@ function StationExitBadge({ stationCoords, targetCoords }: { stationCoords: LatL
     ? `${stationCoords.lat.toFixed(4)},${stationCoords.lng.toFixed(4)}->${validTarget ? `${targetCoords!.lat.toFixed(4)},${targetCoords!.lng.toFixed(4)}` : ""}`
     : "";
 
-  const [label, setLabel] = useState<string | null>(() => (key ? (exitCache.get(key) ?? null) : null));
+  const [result, setResult] = useState<{ key: string; label: string | null }>();
+  const label = result?.key === key ? result.label : exitCache.get(key);
 
   useEffect(() => {
-    if (!key) return;
-    if (exitCache.has(key)) {
-      setLabel(exitCache.get(key) ?? null);
-      return;
-    }
+    if (!key || exitCache.has(key)) return;
     const controller = new AbortController();
     const params = new URLSearchParams({
       lat: String(stationCoords.lat),
@@ -36,12 +34,10 @@ function StationExitBadge({ stationCoords, targetCoords }: { stationCoords: LatL
       params.set("toLat", String(targetCoords.lat));
       params.set("toLng", String(targetCoords.lng));
     }
-    fetch(`/api/stations/exit?${params}`, { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { exit?: { label?: string } | null } | null) => {
-        const found = data?.exit?.label ?? null;
+    fetchStationExit(params, controller.signal)
+      .then((found) => {
         exitCache.set(key, found);
-        setLabel(found);
+        setResult({ key, label: found });
       })
       .catch(() => {});
     return () => controller.abort();
@@ -63,19 +59,19 @@ export function ModeBar({ option }: { option: RouteOption }) {
         <span
           key={i}
           className="h-full"
-          style={{ flexGrow: Math.max(seg.durationMinutes, 1) / total, backgroundColor: MODE_COLOR[seg.mode] }}
+          style={{ flexGrow: Math.max(seg.durationMinutes, 1) / total, backgroundColor: segmentColor(seg) }}
         />
       ))}
     </div>
   );
 }
 
-export function ModeChip({ mode, label }: { mode: RouteOption["mode"]; label?: string }) {
+export function ModeChip({ mode, label, localMode }: Pick<RouteSegment, "mode" | "label" | "localMode">) {
   const Icon = MODE_ICON[mode];
   return (
     <span
       className="inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold text-white"
-      style={{ backgroundColor: MODE_COLOR[mode] }}
+      style={{ backgroundColor: segmentColor({ mode, localMode }) }}
     >
       <Icon size={12} className="shrink-0" />
       <span className="min-w-0 break-words">{label || MODE_SHORT[mode]}</span>
@@ -99,8 +95,8 @@ export function LegFacts({
   const dep = departureTime || (journey ? journey.departureAt : undefined);
   const arr = arrivalTime || (journey ? journey.arrivalAt : undefined);
   const waitMinutes =
-    journey?.trains?.reduce((acc, t) => acc + (t.waitTimeAfterMinutes || 0), 0) ||
-    (option.route.segments || []).reduce((acc, s) => acc + (s.waitTimeMinutes || 0), 0);
+    (journey?.trains?.reduce((acc, t) => acc + (t.waitTimeAfterMinutes || 0), 0) ?? 0) +
+    option.route.segments.reduce((sum, s) => sum + (s.waitTimeMinutes ?? 0), 0);
 
   return (
     <div className="grid gap-1.5">
@@ -128,6 +124,9 @@ export function LegFacts({
         <span>CO₂ {MODE_META[option.mode].co2.toLowerCase()}</span>
       </div>
       <ModeBar option={option} />
+      {option.route.segments.some(s => s.localMode) && (
+        <span className="text-[12px] text-slate-500">Horaires locaux indicatifs · tickets d’accès non inclus.</span>
+      )}
     </div>
   );
 }
@@ -148,7 +147,7 @@ export function SegmentList({
         const next = segments[i + 1];
         const isChange =
           (seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0) ||
-          (!!next && !seg.access && !next.access && seg.mode !== "walking" && next.mode !== "walking" && seg.mode !== "car" && next.mode !== "car");
+          (!!next && (!seg.access || seg.localMode) && (!next.access || next.localMode) && seg.mode !== "walking" && next.mode !== "walking" && seg.mode !== "car" && next.mode !== "car");
         const label =
           seg.label ||
           (seg.mode === "plane" && flights?.[0] ? `${flights[0].airline} ${flights[0].flightNumber}` : undefined);
@@ -160,7 +159,7 @@ export function SegmentList({
             <span className="relative flex justify-center">
               <span
                 className="relative z-10 mt-1 h-3 w-3 rounded-full border-[3px] bg-white"
-                style={{ borderColor: MODE_COLOR[seg.mode] }}
+                style={{ borderColor: segmentColor(seg) }}
               />
               {i < segments.length - 1 && (
                 <span
@@ -168,14 +167,14 @@ export function SegmentList({
                   style={
                     walk
                       ? { width: 3, backgroundImage: `repeating-linear-gradient(${MODE_COLOR.walking} 0 3px, transparent 3px 6px)` }
-                      : { width: 4, borderRadius: 2, backgroundColor: MODE_COLOR[seg.mode] }
+                      : { width: 4, borderRadius: 2, backgroundColor: segmentColor(seg) }
                   }
                 />
               )}
             </span>
             <span className="grid min-w-0 gap-1 pb-3">
               <span className="flex min-w-0 flex-col items-start gap-1 text-[13px] font-semibold text-ink">
-                <ModeChip mode={seg.mode} label={label} />
+                <ModeChip mode={seg.mode} label={label} localMode={seg.localMode} />
                 <span className="min-w-0 max-w-full break-words">
                   {seg.from.name} → {seg.to.name}
                 </span>

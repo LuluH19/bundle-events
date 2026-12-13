@@ -10,6 +10,7 @@ Tout vit dans `src/components/BundleBuilder.tsx`.
 
 | Champ | Rôle |
 |---|---|
+| `outboundOption` / `returnOption` | `accessMode: "transit"` pour les accès urbains. Dans `route.segments`, `localMode?` distingue les lignes locales. Sans ce champ, les anciens modes restent lisibles. |
 | `preference` | `"fast" \| "cheap" \| "green"`, ou `null` quand l'utilisateur a fait un choix manuel (« Choix personnalisé »). Absent → `"fast"`. |
 | `arriveBy` | Heure « arriver avant » de l'aller (`HH:mm`), facultative. |
 | `leaveAfter` | Heure « partir après » du retour (`HH:mm`), facultative. |
@@ -27,7 +28,7 @@ C'est l'unique objet persisté (JSONB) dans Supabase (voir [schéma](../database
 
 ## Choix automatiques
 
-- Trajets : à chaque calcul (`computeOptions`), on garde l'option déjà choisie si elle existe encore, sinon `pickOption(options, preference)`.
+- Trajets : à chaque calcul (`computeOptions`), on garde l'option déjà choisie si elle existe encore, sinon `pickOption(options, preference)`. Pour les anciens accès train/bus estimés, `restoreOptionId` privilégie le nouvel accès urbain du même mode principal, puis une autre variante de ce mode.
 - Prix réels : l'aller et le retour sont chiffrés séparément (l'aller avec l'heure d'arrivée souhaitée), souvent après le premier choix fait sur les prix estimés. À l'arrivée des tarifs d'un trajet, si une préférence est active et que ce trajet n'est pas marqué « réservé », `followPreference` le re-choisit sur les vrais prix ; un choix manuel (`preference = null`) est gardé.
 - Hôtel : à l'arrivée des résultats LiteAPI, si aucun hôtel n'est choisi, `pickHotel(résultats, salle, preference)`.
 - Puce de préférence : re-choisit les trois éléments et retire le statut « réservé » de ceux qui changent.

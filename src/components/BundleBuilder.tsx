@@ -23,7 +23,7 @@ import type {
 import { STEPS } from "@/src/types";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip, localIsoDate, outboundSearch, returnSearch } from "@/src/utils/date";
 import { eventArriveBy, eventTripDates } from "@/src/utils/places";
-import { followPreference, pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
+import { followPreference, pickHotel, pickOption, restoreOptionId } from "@/src/utils/algorithms/recommend";
 import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
 import { venueProvider } from "@/src/utils/analytics";
 import { reverseGeocode, searchLocation } from "@/src/services/geocoding";
@@ -310,8 +310,8 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
         optionsKeyRef.current = key;
         setOutboundOptions(outOpts);
         setReturnOptions(retOpts);
-        setSelectedOutboundId((prev) => (prev && outOpts.some((o) => o.id === prev) ? prev : pickOption(outOpts, pref)?.id ?? null));
-        setSelectedReturnId((prev) => (prev && retOpts.some((o) => o.id === prev) ? prev : pickOption(retOpts, pref)?.id ?? null));
+        setSelectedOutboundId((prev) => restoreOptionId(outOpts, prev, pref));
+        setSelectedReturnId((prev) => restoreOptionId(retOpts, prev, pref));
       })
       .finally(() => !cancelled && setOptionsLoading(false));
     return () => {
@@ -327,14 +327,14 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     if (outTimesKeyRef.current === key) return;
     let cancelled = false;
     const search = outboundSearch(checkin, arriveBy || undefined, new Date());
-    const needTrain = outbound.route.segments.some((s) => s.mode === "train") && search;
+    const needTrain = outbound.mode === "train";
     const needPlane = outbound.mode === "plane";
     if (!needTrain && !needPlane) return;
     import("@/src/services/travel")
       .then(({ fetchTrainInfo, fetchFlightInfo }) => {
         const jobs: Promise<unknown>[] = [];
         if (needTrain && search) {
-          jobs.push(fetchTrainInfo(departure.coords, venue.coords, search.iso, search.represents).then((j) => !cancelled && setOutboundTrains(j)));
+          jobs.push(fetchTrainInfo(departure.coords, venue.coords, search.iso, search.represents, outbound).then((j) => !cancelled && setOutboundTrains(j)));
         }
         if (needPlane) {
           jobs.push(fetchFlightInfo(departure.coords, venue.coords, checkin).then((f) => !cancelled && setOutboundFlights(f)));
@@ -356,14 +356,14 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     if (retTimesKeyRef.current === key) return;
     let cancelled = false;
     const search = returnSearch(returnDate, leaveAfter || undefined, new Date(), dayTrip ? arriveBy || undefined : undefined, dayTrip);
-    const needTrain = ret.route.segments.some((s) => s.mode === "train") && search;
+    const needTrain = ret.mode === "train";
     const needPlane = ret.mode === "plane";
     if (!needTrain && !needPlane) return;
     import("@/src/services/travel")
       .then(({ fetchTrainInfo, fetchFlightInfo }) => {
         const jobs: Promise<unknown>[] = [];
         if (needTrain && search) {
-          jobs.push(fetchTrainInfo(venue.coords, departure.coords, search.iso, search.represents).then((j) => !cancelled && setReturnTrains(j)));
+          jobs.push(fetchTrainInfo(venue.coords, departure.coords, search.iso, search.represents, ret).then((j) => !cancelled && setReturnTrains(j)));
         }
         if (needPlane) {
           jobs.push(fetchFlightInfo(venue.coords, departure.coords, returnDate).then((f) => !cancelled && setReturnFlights(f)));

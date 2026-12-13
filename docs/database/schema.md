@@ -34,7 +34,7 @@ Persistance via **Supabase** (PostgreSQL). Tables : **`bundles`**, **`news_artic
 }
 ```
 
-Le snapshot ne stocke **que** des noms de lieux + coordonnées + mode. Il ne persiste **pas** les codes IATA, IDs de gare SNCF, ni horaires — récupérés en live à l'étape trajets puis abandonnés. Les liens de réservation sont reconstruits à partir des noms/coords + dates ([../features/booking-links.md](../features/booking-links.md)).
+Les options contiennent aussi le tracé et les durées des étapes. Pour les transports secondaires, `accessMode` accepte `transit` et chaque ligne peut préciser `localMode`. Ces champs sont facultatifs, sans migration des anciens voyages. Il ne persiste **pas** les codes IATA, IDs de gare SNCF, ni horaires — récupérés en live à l'étape trajets puis abandonnés. Les liens de réservation sont reconstruits à partir des noms/coords + dates ([../features/booking-links.md](../features/booking-links.md)).
 
 ## Table `news_articles`
 

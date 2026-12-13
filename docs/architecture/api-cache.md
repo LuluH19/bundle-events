@@ -34,6 +34,7 @@ Chaque route renvoie l'en-tête `X-Cache: hit | miss | stale`. Les dégradations
 |---|---|---|---|
 | Gares SNCF (toutes) | `/api/stations`, `/api/prices/train` (via `src/lib/sncf-stations.ts`) | 7 j | 30 j |
 | Géométrie ferroviaire | `/api/trains/route-geometry` | 7 j | 30 j |
+| Accès urbain SNCF, par paire orientée de coordonnées à 4 décimales pour distinguer les accès aux stations, sans noms des deux extrémités | `/api/transit` | 6 h | 1 j |
 | Horaires SNCF (avec `datetime`) | `/api/trains/search` | 10 min | 2 h |
 | Trajets SNCF sans `datetime` (durées, interdiction vols courts) | `/api/trains/search` | 6 h | 30 j |
 | Vols Travelpayouts | `/api/flights/search` | 3 h | 24 h |

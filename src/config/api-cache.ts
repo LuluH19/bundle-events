@@ -52,6 +52,7 @@ export const apiCacheConfig = {
   policies: {
     stations: { ttlMs: 7 * DAY, staleMs: 30 * DAY },
     routeGeometry: { ttlMs: 7 * DAY, staleMs: 30 * DAY },
+    localTransit: { ttlMs: 6 * HOUR, staleMs: DAY },
     trainTimetable: { ttlMs: 10 * MIN, staleMs: 2 * HOUR },
     trainDuration: { ttlMs: 6 * HOUR, staleMs: 30 * DAY },
     flights: { ttlMs: 3 * HOUR, staleMs: DAY },

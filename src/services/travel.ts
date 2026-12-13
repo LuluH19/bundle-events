@@ -4,6 +4,7 @@ import { pickStationPair } from "@/src/utils/algorithms/stations";
 import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 import { airports } from "@/src/utils/constants/airports";
 import { priceEstimate, findNearest } from "@/src/utils/travel";
+import { stationSearchTime } from "@/src/utils/algorithms/timed-segments";
 import { dateOnly } from "@/src/utils/date";
 
 export async function computeOptions(
@@ -13,9 +14,10 @@ export async function computeOptions(
   const dist = haversineDistance(from.coords, to.coords);
   const promises: Promise<RouteOption | null>[] = [];
 
-  const addOption = async (promise: Promise<import("@/src/types").RouteResult>, mode: TransportMode, accessMode?: TransportMode) => {
+  const addOption = async (promise: Promise<import("@/src/types").RouteResult>, mode: TransportMode, accessMode?: RouteOption["accessMode"]) => {
     try {
       const route = await promise;
+      if (accessMode === "transit" && !route.segments.some(s => s.access && s.localMode)) return null;
       return {
         id: `${mode}-${accessMode || "direct"}`,
         mode,
@@ -23,7 +25,7 @@ export async function computeOptions(
         route,
         durationMin: route.totalDurationMinutes,
         distanceKm: route.totalDistanceKm,
-        price: priceEstimate(mode, route.totalDistanceKm),
+        price: priceEstimate(mode, route.segments.reduce((km, s) => km + (s.localMode && s.access ? 0 : s.distanceKm), 0)),
       } as RouteOption;
     } catch {
       return null;
@@ -35,32 +37,24 @@ export async function computeOptions(
   }
   promises.push(addOption(computeDirectRoute(from, to, "car"), "car"));
   
-  if (dist > 10) {
-    promises.push(addOption(computeBusRoute(from, to, ["walking"]), "bus", "walking"));
-    promises.push(addOption(computeBusRoute(from, to, ["car"]), "bus", "car"));
+  const accessModes = ["walking", "car", "transit"] as const;
+  for (const access of accessModes) {
+    if (dist > 10) promises.push(addOption(computeBusRoute(from, to, [access]), "bus", access));
+    if (dist > 20) promises.push(addOption(computeTrainRoute(from, to, [access]), "train", access));
   }
-  
-  if (dist > 20) {
-    promises.push(addOption(computeTrainRoute(from, to, ["walking"]), "train", "walking"));
-    promises.push(addOption(computeTrainRoute(from, to, ["bus"]), "train", "bus"));
-    promises.push(addOption(computeTrainRoute(from, to, ["train"]), "train", "train"));
-    promises.push(addOption(computeTrainRoute(from, to, ["car"]), "train", "car"));
-  }
-  
   if (dist > 200 && !(await isShortHaulFlightBanned(from, to))) {
-    promises.push(addOption(computePlaneRoute(from, to, ["walking"]), "plane", "walking"));
-    promises.push(addOption(computePlaneRoute(from, to, ["bus"]), "plane", "bus"));
-    promises.push(addOption(computePlaneRoute(from, to, ["train"]), "plane", "train"));
-    promises.push(addOption(computePlaneRoute(from, to, ["car"]), "plane", "car"));
+    for (const access of accessModes) {
+      promises.push(addOption(computePlaneRoute(from, to, [access]), "plane", access));
+    }
   }
 
-  const results = await Promise.all(promises);
-  // Filter out duplicates (sometimes computePlaneRoute with 'walking' falls back to 'car' if too far, returning same result)
+  // A local line remains a distinct choice even if a car takes equally long.
   const uniqueOptions = new Map<string, RouteOption>();
-  for (const r of results.filter(Boolean) as RouteOption[]) {
-    // create a unique key based on segments length and duration
-    const key = r.mode + "-" + r.route.segments.length + "-" + Math.round(r.durationMin / 5) * 5;
-    if (!uniqueOptions.has(key)) uniqueOptions.set(key, r);
+  for (const option of await Promise.all(promises)) {
+    if (!option) continue;
+    const steps = option.route.segments.map(s => s.localMode ? `local-${s.localMode}` : s.mode).join(",");
+    const key = `${option.mode}:${steps}:${Math.round(option.durationMin / 5)}`;
+    if (!uniqueOptions.has(key)) uniqueOptions.set(key, option);
   }
 
   return Array.from(uniqueOptions.values()).sort((a, b) => a.durationMin - b.durationMin);
@@ -90,7 +84,8 @@ export async function fetchTrainInfo(
   from: LatLng,
   to: LatLng,
   dateTimeISO?: string,
-  represents: "departure" | "arrival" = "departure"
+  represents: "departure" | "arrival" = "departure",
+  option?: RouteOption
 ): Promise<TrainJourney[]> {
   try {
     const [ds, as] = await Promise.all([fetchNearbyStations(from), fetchNearbyStations(to)]);
@@ -99,7 +94,7 @@ export async function fetchTrainInfo(
     const [dep, arr] = pair;
     const params = new URLSearchParams({ from: dep.sncfId, to: arr.sncfId });
     if (dateTimeISO) {
-      params.set("datetime", dateTimeISO);
+      params.set("datetime", option ? stationSearchTime(option, dateTimeISO, represents) : dateTimeISO);
       params.set("represents", represents);
     }
     const res = await fetch(`/api/trains/search?${params}`);
