@@ -402,7 +402,7 @@ export function HomeView(props: HomeViewProps) {
               id="venue"
               label={venueManual ? "Où a lieu ton événement ?" : "Pour quel événement ?"}
               icon={venueManual ? <IconPin size={18} /> : <IconTicket size={18} />}
-              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, festival, salle, ville…"}
+              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, salle, stade ou ville"}
               selected={venue?.name ?? null}
               query={venueSearch}
               onQuery={setVenueSearch}

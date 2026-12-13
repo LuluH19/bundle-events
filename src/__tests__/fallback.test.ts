@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { firstNonEmpty, firstNonEmptyParallel, firstSuccess, withBudget } from "@/src/utils/fallback";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { firstNonEmpty, firstNonEmptyParallel, firstSuccess, sanitizeErrorMessage, withBudget } from "@/src/utils/fallback";
+
+let warnSpy: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  warnSpy.mockRestore();
+});
 
 describe("firstNonEmpty", () => {
   it("garde le premier fournisseur qui renvoie des résultats", async () => {
@@ -17,6 +27,20 @@ describe("firstNonEmpty", () => {
       { name: "b", run: async () => ["ok"] },
     ]);
     expect(result.source).toBe("b");
+    expect(warnSpy).toHaveBeenCalledWith('[fallback] provider "a" failed: quota');
+  });
+
+  it("n'interrompt pas la chaîne si le gestionnaire d'erreur échoue", async () => {
+    const result = await firstNonEmpty(
+      [
+        { name: "a", run: async () => Promise.reject(new Error("down")) },
+        { name: "b", run: async () => ["ok"] },
+      ],
+      () => {
+        throw new Error("logger broken");
+      }
+    );
+    expect(result).toEqual({ source: "b", value: ["ok"] });
   });
 
   it("renvoie une liste vide quand tout est vide ou en erreur", async () => {
@@ -64,12 +88,39 @@ describe("firstNonEmptyParallel", () => {
     expect(Date.now() - t0).toBeLessThan(55);
   });
 
-  it("ignore une source en erreur", async () => {
+  it("ignore une source en erreur et la journalise", async () => {
     const res = await firstNonEmptyParallel([
       { name: "ko", run: () => Promise.reject(new Error("401")) },
       { name: "ok", run: async () => [1] },
     ]);
     expect(res.source).toBe("ok");
+    expect(warnSpy).toHaveBeenCalledWith('[fallback] provider "ko" failed: 401');
+  });
+});
+
+describe("sanitizeErrorMessage", () => {
+  it("masque les clés d'API, tokens et en-têtes d'autorisation", () => {
+    expect(
+      sanitizeErrorMessage(
+        new Error("GET https://app.ticketmaster.com/discovery/v2/events.json?apikey=tm-secret-123&keyword=Orelsan failed")
+      )
+    ).toBe("GET https://app.ticketmaster.com/discovery/v2/events.json?apikey=[REDACTED]&keyword=Orelsan failed");
+
+    expect(
+      sanitizeErrorMessage(new Error("https://api.mapbox.com/search?access_token=pk.eyJ123&q=bercy"))
+    ).toBe("https://api.mapbox.com/search?access_token=[REDACTED]&q=bercy");
+
+    expect(sanitizeErrorMessage(new Error("Authorization: Bearer eyJhbGciOi123"))).toBe("Authorization: Bearer [REDACTED]");
+  });
+
+  it("inclut la cause sans exposer de secret et supporte les références circulaires", () => {
+    const root = new Error("Ticketmaster error: 429 rate limit");
+    const wrapped = new Error("ticketmaster unavailable (error)", { cause: root });
+    expect(sanitizeErrorMessage(wrapped)).toBe("ticketmaster unavailable (error) (Ticketmaster error: 429 rate limit)");
+
+    const circular = new Error("loop") as Error & { cause?: unknown };
+    circular.cause = circular;
+    expect(sanitizeErrorMessage(circular)).toBe("loop");
   });
 });
 

@@ -98,18 +98,25 @@ export function formatTicketmasterDate(localDate?: string, localTime?: string): 
   return localTime ? `${label}, ${localTime.slice(0, 5).replace(":", "h")}` : label;
 }
 
+const coord = (value: unknown): number => {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim()) return Number(value);
+  return NaN;
+};
+
 export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
   return events.flatMap((e) => {
+    const name = text(e.name);
     const v = e._embedded?.venues?.[0];
-    const lat = Number(v?.location?.latitude);
-    const lng = Number(v?.location?.longitude);
-    if (!v || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return [];
+    const lat = coord(v?.location?.latitude);
+    const lng = coord(v?.location?.longitude);
+    if (!name || !v || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return [];
     const details = mapTicketmasterDetails(e, v);
     const startTime = hourMinute(e.dates?.start?.localTime);
     return [
       {
         id: `tm-${e.id}`,
-        name: e.name,
+        name,
         address: [v.name, v.address?.line1, [v.postalCode, v.city?.name].filter(Boolean).join(" ")].filter(Boolean).join(", "),
         coords: { lat, lng },
         city: v.city?.name ?? "",
@@ -128,17 +135,20 @@ export class TicketmasterEventAdapter implements EventProvider {
     const { apiKey, baseUrl, countryCode, locale } = eventsConfig.ticketmaster;
     const search = new URLSearchParams({ apikey: apiKey, countryCode, locale, sort: "date,asc", ...params });
     const res = await fetch(`${baseUrl}?${search}`, { signal: AbortSignal.timeout(eventsConfig.timeoutMs) });
-    if (!res.ok) throw new Error(`Ticketmaster error: ${res.status}`);
-    const data: { _embedded?: { events?: TicketmasterEvent[] } } = await res.json();
-    return data._embedded?.events ?? [];
+    if (!res.ok) {
+      const detail = res.status === 429 ? "429 rate limit" : String(res.status);
+      throw new Error(`Ticketmaster error: ${detail}`);
+    }
+    const data: { _embedded?: { events?: unknown } } = await res.json();
+    return Array.isArray(data._embedded?.events) ? (data._embedded.events as TicketmasterEvent[]) : [];
   }
 
   async searchEvents({ query, city, limit = eventsConfig.defaultLimit, ticketmasterClassification, from, to }: EventSearchCriteria): Promise<Venue[]> {
-    const q = query.trim();
+    const q = query.trim().replace(/\s+/g, " ");
     if (!q || !eventsConfig.ticketmaster.apiKey) return [];
     const size = String(limit);
     if (city) {
-      const params: Record<string, string> = { city, size };
+      const params: Record<string, string> = { city: city.trim(), size };
       if (ticketmasterClassification) params.classificationName = ticketmasterClassification;
       const window = parseDateWindow(from ?? null, to ?? null);
       if (window) {
