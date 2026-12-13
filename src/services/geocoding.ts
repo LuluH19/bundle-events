@@ -2,7 +2,8 @@ import type { LatLng, GeocodingResult } from "@/src/types";
 import { mapboxConfig } from "@/src/config/mapbox";
 import { nominatimConfig } from "@/src/config/nominatim";
 import { reverseAddress, searchAddresses } from "@/src/adapters/geocoding/geoplateforme.adapter";
-import { firstNonEmpty, firstSuccess } from "@/src/utils/fallback";
+import { firstSuccess } from "@/src/utils/fallback";
+import { isAbortError } from "@/src/utils/venue-search";
 
 interface MapboxFeature {
   properties: {
@@ -22,7 +23,7 @@ interface NominatimPlace {
   addresstype?: string;
 }
 
-async function searchMapbox(query: string): Promise<GeocodingResult[]> {
+async function searchMapbox(query: string, signal?: AbortSignal): Promise<GeocodingResult[]> {
   if (!mapboxConfig.token) return [];
   const params = new URLSearchParams({
     q: query,
@@ -32,7 +33,7 @@ async function searchMapbox(query: string): Promise<GeocodingResult[]> {
     limit: "5",
     types: "address,place,street,locality",
   });
-  const res = await fetch(`${mapboxConfig.baseUrl}/forward?${params}`);
+  const res = await fetch(`${mapboxConfig.baseUrl}/forward?${params}`, { signal });
   if (!res.ok) throw new Error(`Mapbox Geocoding error: ${res.status}`);
   const data: { features?: MapboxFeature[] } = await res.json();
   return (data.features ?? []).map((f) => ({
@@ -43,7 +44,7 @@ async function searchMapbox(query: string): Promise<GeocodingResult[]> {
   }));
 }
 
-async function searchNominatim(query: string): Promise<GeocodingResult[]> {
+async function searchNominatim(query: string, signal?: AbortSignal): Promise<GeocodingResult[]> {
   const params = new URLSearchParams({
     q: query,
     format: "jsonv2",
@@ -51,7 +52,7 @@ async function searchNominatim(query: string): Promise<GeocodingResult[]> {
     "accept-language": "fr",
     limit: "5",
   });
-  const res = await fetch(`${nominatimConfig.baseUrl}/search?${params}`);
+  const res = await fetch(`${nominatimConfig.baseUrl}/search?${params}`, { signal });
   if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
   const data: NominatimPlace[] = await res.json();
   return data.map((p) => ({
@@ -62,13 +63,37 @@ async function searchNominatim(query: string): Promise<GeocodingResult[]> {
   }));
 }
 
-export async function searchLocation(query: string): Promise<GeocodingResult[]> {
+export async function searchLocation(query: string, signal?: AbortSignal): Promise<GeocodingResult[]> {
   if (!query.trim()) return [];
-  const { value } = await firstNonEmpty([
-    { name: "geoplateforme", run: () => searchAddresses(query) },
-    { name: "mapbox", run: () => searchMapbox(query) },
-    { name: "nominatim", run: () => searchNominatim(query) },
-  ]);
+  const steps: Array<{ name: string; run: () => Promise<GeocodingResult[]> }> = [
+    { name: "geoplateforme", run: () => searchAddresses(query, signal) },
+    ...(mapboxConfig.token ? [{ name: "mapbox", run: () => searchMapbox(query, signal) }] : []),
+    { name: "nominatim", run: () => searchNominatim(query, signal) },
+  ];
+
+  let succeeded = false;
+  let lastError: unknown = null;
+  let value: GeocodingResult[] = [];
+
+  for (const step of steps) {
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : new DOMException("The operation was aborted.", "AbortError");
+    }
+    try {
+      const results = await step.run();
+      succeeded = true;
+      if (results.length > 0) {
+        value = results;
+        break;
+      }
+    } catch (err) {
+      if (signal?.aborted || isAbortError(err)) throw err;
+      lastError = err;
+    }
+  }
+
+  if (!succeeded && lastError !== null) throw lastError;
+
   const seen = new Set<string>();
   return value.filter((r) => {
     const key = `${r.displayName}|${r.address}`.toLowerCase();

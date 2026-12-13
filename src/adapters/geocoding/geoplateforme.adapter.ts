@@ -25,17 +25,19 @@ export function mapAddressFeature(f: AddressFeature): GeocodingResult {
   };
 }
 
-async function get(path: string, params: Record<string, string>): Promise<AddressFeature[]> {
+async function get(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<AddressFeature[]> {
+  const timeout = AbortSignal.timeout(geoplateformeConfig.timeoutMs);
+  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const res = await fetch(`${geoplateformeConfig.baseUrl}/${path}?${new URLSearchParams(params)}`, {
-    signal: AbortSignal.timeout(geoplateformeConfig.timeoutMs),
+    signal: combined,
   });
   if (!res.ok) throw new Error(`Géoplateforme error: ${res.status}`);
   const data: { features?: AddressFeature[] } = await res.json();
   return data.features ?? [];
 }
 
-export async function searchAddresses(query: string): Promise<GeocodingResult[]> {
-  const features = await get("search", { q: query, limit: "5", index: "address", autocomplete: "1" });
+export async function searchAddresses(query: string, signal?: AbortSignal): Promise<GeocodingResult[]> {
+  const features = await get("search", { q: query, limit: "5", index: "address", autocomplete: "1" }, signal);
   return features.map(mapAddressFeature);
 }
 

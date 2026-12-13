@@ -22,7 +22,8 @@ import type {
 } from "@/src/types";
 import { STEPS } from "@/src/types";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip, localIsoDate, outboundSearch, returnSearch } from "@/src/utils/date";
-import { eventArriveBy, eventTripDates } from "@/src/utils/places";
+import { eventArriveBy, eventTripDates, looksLikeAddress } from "@/src/utils/places";
+import { runVenueSearch, VENUE_SEARCH_DEBOUNCE_MS, VENUE_SEARCH_MIN_CHARS } from "@/src/utils/venue-search";
 import { followPreference, pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
 import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
 import { venueProvider } from "@/src/utils/analytics";
@@ -57,9 +58,6 @@ interface BundleBuilderProps {
 
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-const VENUE_SEARCH_MIN_CHARS = 2;
-const VENUE_SEARCH_DEBOUNCE_MS = 150;
-
 export default function BundleBuilder({ uuid, step, initialIdeas, header, footer, heroBackground }: BundleBuilderProps) {
   const router = useRouter();
   const [cached] = useState(() => readTripCache(uuid));
@@ -89,7 +87,9 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
   const [venueEvents, setVenueEvents] = useState<Venue[]>([]);
   const [venueAddresses, setVenueAddresses] = useState<Venue[]>([]);
   const [venueSearching, setVenueSearching] = useState(false);
+  const [venueError, setVenueError] = useState("");
   const [venueManual, setVenueManual] = useState(false);
+  const venueReqIdRef = useRef(0);
 
   const [outboundOptions, setOutboundOptions] = useState<RouteOption[]>(cached?.outboundOptions ?? []);
   const [returnOptions, setReturnOptions] = useState<RouteOption[]>(cached?.returnOptions ?? []);
@@ -258,39 +258,43 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     return () => clearTimeout(t);
   }, [depSearch, departure]);
 
+  const trimmedVenueSearch = venueSearch.trim();
+
   useEffect(() => {
-    const q = venueSearch.trim();
-    if (q.length < VENUE_SEARCH_MIN_CHARS) return;
-    const needEvents = !venueManual && !cachedEventSearch(q);
-    const needAddresses = !cachedAddressSearch(q);
+    if (trimmedVenueSearch.length < VENUE_SEARCH_MIN_CHARS) return;
+    const needEvents = !venueManual && !cachedEventSearch(trimmedVenueSearch);
+    const needAddresses = !cachedAddressSearch(trimmedVenueSearch);
     if (!needEvents && !needAddresses) return;
+    const reqId = ++venueReqIdRef.current;
     const controller = new AbortController();
-    const live = () => !controller.signal.aborted;
+    const isCurrent = () => !controller.signal.aborted && venueReqIdRef.current === reqId;
     const t = setTimeout(() => {
-      if (needAddresses) {
-        searchAddresses(q)
-          .catch(() => [] as Venue[])
-          .then((r) => {
-            if (!live()) return;
-            setVenueAddresses(r);
-            if (venueManual) setVenueSearching(false);
-          });
-      }
-      if (needEvents) {
-        searchEvents(q, controller.signal)
-          .catch(() => [] as Venue[])
-          .then((r) => {
-            if (!live()) return;
-            setVenueEvents(r);
-            setVenueSearching(false);
-          });
-      }
+      void runVenueSearch({
+        query: trimmedVenueSearch,
+        manual: venueManual,
+        signal: controller.signal,
+        isCurrent,
+        deps: {
+          cachedEventSearch,
+          cachedAddressSearch,
+          searchEvents,
+          searchAddresses,
+          mergeSuggestions: mergeVenueSuggestions,
+          looksLikeAddress,
+        },
+        onUpdate: ({ events, addresses, searching, error }) => {
+          setVenueEvents(events);
+          setVenueAddresses(addresses);
+          setVenueSearching(searching);
+          setVenueError(error);
+        },
+      });
     }, VENUE_SEARCH_DEBOUNCE_MS);
     return () => {
       controller.abort();
       clearTimeout(t);
     };
-  }, [venueSearch, venueManual]);
+  }, [trimmedVenueSearch, venueManual]);
 
   useEffect(() => {
     if (!departure || !venue) return;
@@ -595,32 +599,43 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
   };
 
   const handleVenueSearchChange = (val: string) => {
-    setVenueSearch(val);
+    const prev = venueSearch.trim();
     const q = val.trim();
+    setVenueSearch(val);
+    if (q === prev) return;
+    venueReqIdRef.current += 1;
+    setVenueError("");
     if (q.length < VENUE_SEARCH_MIN_CHARS) {
       setVenueEvents([]);
       setVenueAddresses([]);
       setVenueSearching(false);
       return;
     }
-    const events = cachedEventSearch(q);
+    const events = venueManual ? undefined : cachedEventSearch(q);
     const addresses = cachedAddressSearch(q);
-    if (events) setVenueEvents(events);
-    if (addresses) setVenueAddresses(addresses);
-    setVenueSearching(venueManual ? !addresses : !events);
+    setVenueEvents(events ?? []);
+    setVenueAddresses(addresses ?? []);
+    if (venueManual) {
+      setVenueSearching(addresses === undefined);
+    } else {
+      setVenueSearching(events === undefined || (events.length === 0 && addresses === undefined));
+    }
   };
 
   const handleVenueManual = (manual: boolean) => {
+    venueReqIdRef.current += 1;
     setVenueManual(manual);
     setVenueSearch("");
     setVenueEvents([]);
     setVenueAddresses([]);
     setVenueSearching(false);
+    setVenueError("");
   };
 
   const handlePickVenue = (v: Venue, source: VenuePickSource) => {
     const provider = venueProvider(v.id);
     venueMetaRef.current = { city: v.city, provider };
+    venueReqIdRef.current += 1;
     captureEvent("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
     setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address, startDate: v.startDate, endDate: v.endDate });
     const now = new Date();
@@ -631,6 +646,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     }
     setVenueSearch("");
     setVenueSearching(false);
+    setVenueError("");
     setVenueEvents([]);
     setVenueAddresses([]);
     setSelectedHotel(null);
@@ -654,10 +670,12 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
 
   const handleClearVenue = () => {
     venueMetaRef.current = null;
+    venueReqIdRef.current += 1;
     setVenue(null);
     setVenueManual(false);
     setVenueSearch("");
     setVenueSearching(false);
+    setVenueError("");
     setVenueEvents([]);
     setVenueAddresses([]);
     setSelectedHotel(null);
@@ -951,6 +969,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
             setVenueSearch={handleVenueSearchChange}
             venueResults={venueManual ? venueAddresses : mergeVenueSuggestions(venueEvents, venueAddresses, venueSearch)}
             venueSearching={venueSearching}
+            venueError={venueError}
             venueManual={venueManual}
             onVenueManual={handleVenueManual}
             onPickVenue={handlePickVenue}

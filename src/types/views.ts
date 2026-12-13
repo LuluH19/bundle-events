@@ -81,6 +81,7 @@ export interface HomeViewProps {
   setVenueSearch: (v: string) => void;
   venueResults: Venue[];
   venueSearching: boolean;
+  venueError: string;
   venueManual: boolean;
   onVenueManual: (manual: boolean) => void;
   onPickVenue: (v: Venue, source: VenuePickSource) => void;

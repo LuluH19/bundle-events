@@ -31,11 +31,11 @@ export async function searchEvents(query: string, signal?: AbortSignal): Promise
   return venues;
 }
 
-export async function searchAddresses(query: string): Promise<Venue[]> {
+export async function searchAddresses(query: string, signal?: AbortSignal): Promise<Venue[]> {
   const key = searchKey(query);
   const hit = recentAddresses.get(key);
   if (hit) return hit;
-  const venues = (await searchLocation(query)).map(addressVenue);
+  const venues = (await searchLocation(query, signal)).map(addressVenue);
   remember(recentAddresses, key, venues);
   return venues;
 }
