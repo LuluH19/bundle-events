@@ -1,5 +1,7 @@
 import type { PriceLeg, PriceQuote, PriceSource, RouteOption, RouteSegment, TransportMode } from "@/src/types";
 import { pricesConfig } from "@/src/config/prices";
+import { AIRPORT_CHECKIN_MIN } from "@/src/utils/constants/airports";
+import { segmentMinutes } from "./segments";
 import { priceEstimate } from "@/src/utils/travel";
 
 const TICKETED: TransportMode[] = ["plane", "train", "bus"];
@@ -23,12 +25,12 @@ export function ticketedSpans(option: RouteOption): MainSpan[] {
   const spans: MainSpan[] = [];
   for (let i = 0; i < segs.length; ) {
     const mode = segs[i].mode;
-    if (!TICKETED.includes(mode)) {
+    if (segs[i].access || segs[i].localMode || !TICKETED.includes(mode)) {
       i++;
       continue;
     }
     let end = i;
-    while (end + 1 < segs.length && segs[end + 1].mode === mode) end++;
+    while (end + 1 < segs.length && !segs[end + 1].access && !segs[end + 1].localMode && segs[end + 1].mode === mode) end++;
     const run = segs.slice(i, end + 1);
     const longest = run.reduce((a, b) => (b.distanceKm > a.distanceKm ? b : a));
     spans.push({ mode, start: i, end, from: segs[i].from, to: segs[end].to, label: longest.label });
@@ -43,6 +45,7 @@ export function ticketedSpans(option: RouteOption): MainSpan[] {
  * shuttles (e.g. Orly → Paris ~25 km) that open empty Trainline searches.
  */
 export function isLongDistanceTicket(option: RouteOption, mode: TransportMode, seg: RouteSegment): boolean {
+  if (seg.localMode || seg.access) return false;
   if (mode === "plane") return true;
   if (option.mode === mode) return true;
   const minKm = mode === "train" ? pricesConfig.minBookableTrainKm : mode === "bus" ? pricesConfig.minBookableBusKm : 0;
@@ -84,7 +87,7 @@ export function carCost(km: number, fuelPricePerLitre: number): number {
 }
 
 function segmentCost(seg: RouteSegment, fuelPricePerLitre: number): number {
-  if (seg.mode === "walking") return 0;
+  if (seg.localMode || seg.mode === "walking") return 0;
   if (seg.mode === "car") return carCost(seg.distanceKm, fuelPricePerLitre);
   return priceEstimate(seg.mode, seg.distanceKm);
 }
@@ -115,8 +118,11 @@ export function combineQuotes(
 
   if (!spans.length) {
     const total = segs.reduce((sum, s) => sum + segmentCost(s, fuelPricePerLitre), 0);
+    // A wholly suburban station pair still needs one estimate for the main journey.
+    const suburbanKm = segs.reduce((sum, s) => sum + (!s.access && s.localMode ? s.distanceKm : 0), 0);
+    if (suburbanKm) return { amount: Math.round(total + priceEstimate(option.mode, suburbanKm)), source: "estimate" };
     if (option.mode === "walking") return { amount: 0, source: "live" };
-    return { amount: Math.round(total), source: "estimate", provider: "carburant + péages" };
+    return { amount: Math.round(total), source: "estimate", provider: segs.some(s => s.mode === "car") ? "carburant + péages" : undefined };
   }
 
   const covered = new Set<number>();
@@ -214,11 +220,12 @@ export function spanDepartureAt(
   search: { iso: string; represents: "departure" | "arrival" }
 ): string {
   const base = spanDepartureTime(search.iso, search.represents, option.durationMin);
-  if (search.represents === "arrival" || span.start === 0) return base;
+  if (span.mode !== "plane" && span.start === 0) return base;
   const d = new Date(base);
   if (Number.isNaN(d.getTime())) return base;
-  const before = option.route.segments.slice(0, span.start).reduce((sum, s) => sum + s.durationMinutes, 0);
-  d.setMinutes(d.getMinutes() + Math.round(before));
+  const before = segmentMinutes(option.route.segments.slice(0, span.start));
+  const checkIn = span.mode === "plane" ? AIRPORT_CHECKIN_MIN : 0;
+  d.setMinutes(d.getMinutes() + Math.round(before) + checkIn);
   return formatLocal(d);
 }
 

@@ -6,6 +6,7 @@ export type TripCache = {
   outboundOptions: RouteOption[];
   returnOptions: RouteOption[];
   optionsKey: string;
+  pendingRouteIds?: Partial<Record<"outbound" | "return", string>>;
   hotelResults: HotelMapItem[];
   hotelsKey: string;
   outboundTrains: TrainJourney[];

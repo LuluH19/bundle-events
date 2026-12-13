@@ -34,13 +34,14 @@ Les anciens noms (`ink`, `ember`, `ember-soft`…) restent définis et pointent 
 
 | Mode | Token | Hex |
 |---|---|---|
+| Ligne urbaine | `segmentColor` | `#096978` (trait continu et nom de ligne) |
 | Train | `train` | `#1f5bea` |
 | Bus / car | `bus` | `#0b7f58` |
 | Avion | `plane` | `#7340e0` |
 | Voiture | `car` | `#a66300` |
 | Marche | `walk` | `#5a5b78` (trait pointillé) |
 
-Source unique : `MODE_COLOR` dans `src/utils/constants/transport.ts`, utilisée par la carte (`TravelMap`), les barres de modes et les étiquettes. Une couleur est toujours accompagnée d'une icône et d'un libellé.
+Couleurs définies par `segmentColor` et `MODE_COLOR` dans `src/utils/constants/transport.ts`, utilisée par la carte (`TravelMap`), les barres de modes et les étiquettes. Une couleur est toujours accompagnée d'une icône et d'un libellé.
 
 ## Globals (`src/styles/globals.css`)
 

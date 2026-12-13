@@ -1,4 +1,4 @@
-import { TransportMode } from "@/src/types";
+import type { RouteSegment, TransportMode } from "@/src/types";
 
 export const MODE_META: Record<
   TransportMode,
@@ -34,3 +34,12 @@ export const CO2_GRAMS_PER_KM: Record<TransportMode, number> = {
   car: 120,
   plane: 230,
 };
+
+export function segmentColor(segment: Pick<RouteSegment, "mode" | "localMode">): string {
+  return segment.localMode ? "#096978" : MODE_COLOR[segment.mode];
+}
+
+export function segmentLabel(segment: RouteSegment): string {
+  if (segment.localMode === "bus" && (!segment.label || segment.label === "Bus")) return "Bus urbain";
+  return segment.localMode && segment.label ? segment.label : MODE_SHORT[segment.mode];
+}

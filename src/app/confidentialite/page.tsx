@@ -50,8 +50,9 @@ export default function PrivacyPage() {
           </>,
           <>
             <strong>Mesure d&apos;audience</strong>, seulement si tu l&apos;acceptes : pages vues, clics, appareil, performances et un
-            identifiant aléatoire, pour comprendre ce qui marche et améliorer l&apos;app. Base : ton consentement, que tu peux retirer à tout
-            moment depuis « Gérer les cookies ».
+            identifiant aléatoire, pour comprendre ce qui marche et améliorer l&apos;app. Si tu es connecté, PostHog reçoit aussi
+            l&apos;identifiant interne de ton compte (jamais ton e-mail ni ton pseudo) pour relier tes visites ; il l&apos;oublie sur cet
+            appareil quand tu te déconnectes. Base : ton consentement, que tu peux retirer à tout moment depuis « Gérer les cookies ».
           </>,
         ]}
       />

@@ -4,6 +4,8 @@
 
 Construits dans **`src/utils/booking.ts`**. `getBookingLinks(option, dep, arr, dateISO, { returnDateISO })` retourne **un lien par mode** présent dans le trajet. Les modes route/marche ne sont exposés que si tout le trajet est de ce mode.
 
+Les accès et lignes urbaines (`access`, `localMode`) restent hors des billets et des conditions tarifaires longue distance. Si le trajet entre gares est entièrement urbain, Google Maps propose l’itinéraire en transports en commun.
+
 ## Par mode
 
 | Mode | Cible | Détail |
