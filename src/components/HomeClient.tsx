@@ -13,14 +13,14 @@ import type {
   VenuePickSource,
 } from "@/src/types";
 import { addDaysIso, dateOnly, eventDays, formatDay, isSameDayTrip, localIsoDate } from "@/src/utils/date";
-import { eventTripDates, looksLikeAddress } from "@/src/utils/places";
+import { eventTripDates } from "@/src/utils/places";
 import {
-  isAbortError,
   runVenueSearch,
   VENUE_SEARCH_DEBOUNCE_MS,
   VENUE_SEARCH_MIN_CHARS,
   venueEmptyMessage,
   venueErrorMessage,
+  type VenueSearchDeps,
 } from "@/src/utils/venue-search";
 import { venueProvider } from "@/src/utils/analytics";
 import { loadingCopy } from "@/src/utils/loading";
@@ -72,6 +72,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
   const [venueError, setVenueError] = useState("");
   const [venueManual, setVenueManual] = useState(false);
   const venueReqIdRef = useRef(0);
+  const venueDepsRef = useRef<VenueSearchDeps | null>(null);
 
   const [datesOpen, setDatesOpen] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -127,37 +128,47 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
 
   useEffect(() => {
     if (trimmedVenueSearch.length < VENUE_SEARCH_MIN_CHARS) return;
+    const loaded = venueDepsRef.current;
+    if (loaded) {
+      const needEvents = !venueManual && loaded.cachedEventSearch(trimmedVenueSearch) === undefined;
+      const needAddresses = loaded.cachedAddressSearch(trimmedVenueSearch) === undefined;
+      if (!needEvents && !needAddresses) return;
+    }
     const reqId = ++venueReqIdRef.current;
     const controller = new AbortController();
     const isCurrent = () => !controller.signal.aborted && venueReqIdRef.current === reqId;
     const t = setTimeout(async () => {
       try {
-        const [{ cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents }, { mergeVenueSuggestions }] = await Promise.all([
-          import("@/src/services/events"),
-          import("@/src/utils/venue-suggestions"),
-        ]);
+        let deps = venueDepsRef.current;
+        if (!deps) {
+          const [{ cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents }, { mergeVenueSuggestions }] = await Promise.all([
+            import("@/src/services/events"),
+            import("@/src/utils/venue-suggestions"),
+          ]);
+          deps = {
+            cachedEventSearch,
+            cachedAddressSearch,
+            searchEvents,
+            searchAddresses,
+            mergeSuggestions: mergeVenueSuggestions,
+          };
+          venueDepsRef.current = deps;
+        }
         if (!isCurrent()) return;
         await runVenueSearch({
           query: trimmedVenueSearch,
           manual: venueManual,
           signal: controller.signal,
           isCurrent,
-          deps: {
-            cachedEventSearch,
-            cachedAddressSearch,
-            searchEvents,
-            searchAddresses,
-            mergeSuggestions: mergeVenueSuggestions,
-            looksLikeAddress,
-          },
+          deps,
           onUpdate: ({ results, searching, error }) => {
             setVenueResults(results);
             setVenueSearching(searching);
             setVenueError(error);
           },
         });
-      } catch (err) {
-        if (isAbortError(err) || !isCurrent()) return;
+      } catch {
+        if (!isCurrent()) return;
         setVenueResults([]);
         setVenueSearching(false);
         setVenueError(venueErrorMessage(venueManual));
@@ -498,9 +509,29 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
                 setVenueSearch(val);
                 if (q === prev) return;
                 venueReqIdRef.current += 1;
-                setVenueResults([]);
                 setVenueError("");
-                setVenueSearching(q.length >= VENUE_SEARCH_MIN_CHARS);
+                if (q.length < VENUE_SEARCH_MIN_CHARS) {
+                  setVenueResults([]);
+                  setVenueSearching(false);
+                  return;
+                }
+                const loaded = venueDepsRef.current;
+                if (!loaded) {
+                  setVenueResults([]);
+                  setVenueSearching(true);
+                  return;
+                }
+                const cachedAddresses = loaded.cachedAddressSearch(q);
+                if (venueManual) {
+                  setVenueResults(cachedAddresses ?? []);
+                  setVenueSearching(cachedAddresses === undefined);
+                  return;
+                }
+                const cachedEvents = loaded.cachedEventSearch(q);
+                const events = cachedEvents ?? [];
+                const addresses = cachedAddresses ?? [];
+                setVenueResults(events.length || addresses.length ? loaded.mergeSuggestions(events, addresses, q) : []);
+                setVenueSearching(cachedEvents === undefined || (events.length === 0 && cachedAddresses === undefined));
               }}
               suggestions={venueResults.map((v) => ({
                 key: v.id,

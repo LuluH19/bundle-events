@@ -22,7 +22,7 @@ import type {
 } from "@/src/types";
 import { STEPS } from "@/src/types";
 import { addDaysIso, dateOnly, formatDay, isSameDayTrip, localIsoDate, outboundSearch, returnSearch } from "@/src/utils/date";
-import { eventArriveBy, eventTripDates, looksLikeAddress } from "@/src/utils/places";
+import { eventArriveBy, eventTripDates } from "@/src/utils/places";
 import { runVenueSearch, VENUE_SEARCH_DEBOUNCE_MS, VENUE_SEARCH_MIN_CHARS } from "@/src/utils/venue-search";
 import { followPreference, pickHotel, pickOption } from "@/src/utils/algorithms/recommend";
 import { restoredHotelOptIn, stayNights, tripTotal } from "@/src/utils/trip";
@@ -280,7 +280,6 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
           searchEvents,
           searchAddresses,
           mergeSuggestions: mergeVenueSuggestions,
-          looksLikeAddress,
         },
         onUpdate: ({ events, addresses, searching, error }) => {
           setVenueEvents(events);

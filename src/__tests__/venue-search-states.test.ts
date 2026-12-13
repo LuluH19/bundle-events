@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Venue } from "@/src/types";
+import { withTimeoutSignal } from "@/src/utils/abort";
 import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
-import { looksLikeAddress } from "@/src/utils/places";
 import {
-  isAbortError,
   resolveSearchFieldState,
   runVenueSearch,
   VENUE_ADDRESS_ERROR_MESSAGE,
@@ -30,6 +29,15 @@ function deferred<T>() {
     reject = rej;
   });
   return { promise, resolve, reject };
+}
+
+function hangingFetch(_url: string, init?: RequestInit): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    const signal = init?.signal;
+    if (!signal) return;
+    if (signal.aborted) return reject(signal.reason);
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
 }
 
 describe("venue search copy helpers (issue #189)", () => {
@@ -61,11 +69,46 @@ describe("venue search copy helpers (issue #189)", () => {
     expect(venueErrorMessage(true)).toBe(VENUE_ADDRESS_ERROR_MESSAGE);
     expect(venueErrorMessage(false)).not.toBe(venueErrorMessage(true));
   });
+});
 
-  it("detects AbortError instances reliably", () => {
-    expect(isAbortError(new DOMException("Aborted", "AbortError"))).toBe(true);
-    expect(isAbortError(new Error("HTTP 500"))).toBe(false);
-    expect(isAbortError(null)).toBe(false);
+describe("withTimeoutSignal (Safari/iOS fallback & timeout)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("aborts on caller abort and on timeout with AbortSignal.any", () => {
+    vi.useFakeTimers();
+    const caller = new AbortController();
+    const { signal, cleanup } = withTimeoutSignal(caller.signal, 500);
+    expect(signal.aborted).toBe(false);
+    caller.abort(new DOMException("Aborted", "AbortError"));
+    expect(signal.aborted).toBe(true);
+    cleanup();
+  });
+
+  it("falls back cleanly when AbortSignal.any is unavailable (Safari < 17.4)", () => {
+    vi.useFakeTimers();
+    const originalAny = AbortSignal.any;
+    Object.defineProperty(AbortSignal, "any", { value: undefined, configurable: true });
+    try {
+      const caller1 = new AbortController();
+      const first = withTimeoutSignal(caller1.signal, 200);
+      expect(first.signal.aborted).toBe(false);
+      vi.advanceTimersByTime(200);
+      expect(first.signal.aborted).toBe(true);
+      expect((first.signal.reason as { name?: string })?.name).toBe("TimeoutError");
+      first.cleanup();
+
+      const caller2 = new AbortController();
+      const second = withTimeoutSignal(caller2.signal, 200);
+      caller2.abort(new DOMException("Aborted", "AbortError"));
+      expect(second.signal.aborted).toBe(true);
+      expect((second.signal.reason as { name?: string })?.name).toBe("AbortError");
+      second.cleanup();
+    } finally {
+      Object.defineProperty(AbortSignal, "any", { value: originalAny, configurable: true });
+    }
   });
 });
 
@@ -194,7 +237,6 @@ describe("runVenueSearch states & anti-stale protection (issue #189)", () => {
       searchEvents: async () => [],
       searchAddresses: async () => [],
       mergeSuggestions: mergeVenueSuggestions,
-      looksLikeAddress,
       ...overrides,
     };
   }
@@ -403,7 +445,7 @@ describe("runVenueSearch states & anti-stale protection (issue #189)", () => {
     expect(updates).toHaveLength(0);
   });
 
-  it("never sets an error on AbortError", async () => {
+  it("ignores rejections when the caller's signal is aborted", async () => {
     const updates: VenueSearchUpdate[] = [];
     const controller = new AbortController();
 
@@ -414,6 +456,7 @@ describe("runVenueSearch states & anti-stale protection (issue #189)", () => {
       isCurrent: () => true,
       deps: makeDeps({
         searchEvents: async () => {
+          controller.abort();
           throw new DOMException("Aborted", "AbortError");
         },
         searchAddresses: async () => {
@@ -424,6 +467,55 @@ describe("runVenueSearch states & anti-stale protection (issue #189)", () => {
     });
 
     expect(updates).toHaveLength(0);
+  });
+
+  it("settles searching: false with an error if a provider throws AbortError while caller signal is still live", async () => {
+    const controller = new AbortController();
+    const normalUpdates: VenueSearchUpdate[] = [];
+
+    await runVenueSearch({
+      query: "Orelsan",
+      manual: false,
+      signal: controller.signal,
+      isCurrent: () => true,
+      deps: makeDeps({
+        cachedEventSearch: () => [],
+        searchAddresses: async () => {
+          throw new DOMException("Internal provider abort", "AbortError");
+        },
+      }),
+      onUpdate: (u) => normalUpdates.push(u),
+    });
+
+    expect(normalUpdates.at(-1)).toEqual({
+      events: [],
+      addresses: [],
+      results: [],
+      searching: false,
+      error: VENUE_ADDRESS_ERROR_MESSAGE,
+    });
+
+    const manualUpdates: VenueSearchUpdate[] = [];
+    await runVenueSearch({
+      query: "Bercy",
+      manual: true,
+      signal: controller.signal,
+      isCurrent: () => true,
+      deps: makeDeps({
+        searchAddresses: async () => {
+          throw new DOMException("Internal provider abort", "AbortError");
+        },
+      }),
+      onUpdate: (u) => manualUpdates.push(u),
+    });
+
+    expect(manualUpdates.at(-1)).toEqual({
+      events: [],
+      addresses: [],
+      results: [],
+      searching: false,
+      error: VENUE_ADDRESS_ERROR_MESSAGE,
+    });
   });
 
   it("emits empty results immediately when both caches hit with [] so stale results are replaced", async () => {
@@ -451,12 +543,12 @@ describe("runVenueSearch states & anti-stale protection (issue #189)", () => {
     expect(updates).toEqual([{ events: [], addresses: [], results: [], searching: false, error: "" }]);
   });
 
-  it("reports address error in event mode when the query looks like an address and geocoding fails", async () => {
+  it("reports address error when events are empty and all geocoders fail, even for non-address queries", async () => {
     const updates: VenueSearchUpdate[] = [];
     const controller = new AbortController();
 
     await runVenueSearch({
-      query: "12 rue de Rivoli",
+      query: "Bercy",
       manual: false,
       signal: controller.signal,
       isCurrent: () => true,
@@ -477,7 +569,7 @@ describe("runVenueSearch states & anti-stale protection (issue #189)", () => {
   });
 });
 
-describe("searchEvents & searchAddresses error and abort propagation (issue #189)", () => {
+describe("searchEvents & searchAddresses error, timeout and abort propagation (issue #189)", () => {
   const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 
   beforeEach(() => {
@@ -503,6 +595,30 @@ describe("searchEvents & searchAddresses error and abort propagation (issue #189
     await expect(searchEvents("Orelsan")).resolves.toEqual([]);
     expect(cachedEventSearch("Orelsan")).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("bounds hanging searchEvents and fallback geocoders with a client timeout", async () => {
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() =>
+      AbortSignal.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError")),
+    );
+    fetchMock.mockImplementation(hangingFetch);
+
+    const { searchEvents, searchAddresses } = await import("@/src/services/events");
+    await expect(searchEvents("Orelsan")).rejects.toMatchObject({ name: "TimeoutError" });
+    await expect(searchAddresses("Orelsan")).rejects.toMatchObject({ name: "TimeoutError" });
+  });
+
+  it("falls through to the next geocoder if one rejects with a non-caller AbortError", async () => {
+    fetchMock.mockImplementation(async (url) => {
+      if (String(url).includes("data.geopf.fr")) {
+        throw new DOMException("Provider aborted", "AbortError");
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    const { searchAddresses } = await import("@/src/services/events");
+    await expect(searchAddresses("Orelsan", new AbortController().signal)).resolves.toEqual([]);
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it("throws from searchAddresses when all geocoding providers fail, without caching []", async () => {

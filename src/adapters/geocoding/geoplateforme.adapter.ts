@@ -1,5 +1,6 @@
 import type { GeocodingResult, LatLng } from "@/src/types";
 import { geoplateformeConfig } from "@/src/config";
+import { withTimeoutSignal } from "@/src/utils/abort";
 
 interface AddressFeature {
   geometry: { coordinates: [number, number] };
@@ -26,14 +27,17 @@ export function mapAddressFeature(f: AddressFeature): GeocodingResult {
 }
 
 async function get(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<AddressFeature[]> {
-  const timeout = AbortSignal.timeout(geoplateformeConfig.timeoutMs);
-  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const res = await fetch(`${geoplateformeConfig.baseUrl}/${path}?${new URLSearchParams(params)}`, {
-    signal: combined,
-  });
-  if (!res.ok) throw new Error(`Géoplateforme error: ${res.status}`);
-  const data: { features?: AddressFeature[] } = await res.json();
-  return data.features ?? [];
+  const { signal: combined, cleanup } = withTimeoutSignal(signal, geoplateformeConfig.timeoutMs);
+  try {
+    const res = await fetch(`${geoplateformeConfig.baseUrl}/${path}?${new URLSearchParams(params)}`, {
+      signal: combined,
+    });
+    if (!res.ok) throw new Error(`Géoplateforme error: ${res.status}`);
+    const data: { features?: AddressFeature[] } = await res.json();
+    return data.features ?? [];
+  } finally {
+    cleanup();
+  }
 }
 
 export async function searchAddresses(query: string, signal?: AbortSignal): Promise<GeocodingResult[]> {

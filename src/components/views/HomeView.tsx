@@ -138,8 +138,9 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
               autoComplete="off"
               role="combobox"
               aria-expanded={open}
-              aria-controls={`${id}-list`}
+              aria-controls={open && count > 0 ? `${id}-list` : undefined}
               onChange={(e) => {
+                setFocus(true);
                 onQuery(e.target.value);
                 setActive(0);
               }}
@@ -161,11 +162,14 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
           )}
         </div>
       </div>
+      <p className="sr-only" role="status" aria-live="polite">
+        {open ? (loading ? "Recherche…" : showEmpty ? emptyText : "") : ""}
+      </p>
       {open && (
         <div className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
           {loading && (
-            <p role="status" className="flex items-center gap-2 px-3 py-2 text-[13px] text-slate-500">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-line border-t-billet" aria-hidden />
+            <p className="flex items-center gap-2 px-3 py-2 text-[13px] text-slate-500">
+              <span className="h-3 w-3 rounded-full border-2 border-line border-t-billet motion-safe:animate-spin" aria-hidden />
               Recherche…
             </p>
           )}
@@ -177,42 +181,40 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
               {error}
             </p>
           )}
-          {showEmpty && (
-            <p role="status" className="px-3 py-2 text-[13px] text-slate-500">
-              {emptyText}
-            </p>
+          {showEmpty && <p className="px-3 py-2 text-[13px] text-slate-500">{emptyText}</p>}
+          {count > 0 && (
+            <ul id={`${id}-list`} role="listbox" aria-label={label} aria-busy={loading}>
+              {suggestions.map((s, i) => (
+                <li key={s.key} role="option" aria-selected={i === safeActive}>
+                  <button
+                    type="button"
+                    onMouseDown={() => onPick(s.key)}
+                    className={`flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-[14px] ${i === safeActive ? "bg-page" : "hover:bg-page"}`}
+                  >
+                    <IconPin size={14} className="mt-0.5 shrink-0 text-billet" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-ink">{s.title}</span>
+                      {s.subtitle && <span className="block truncate text-[12px] text-slate-500">{s.subtitle}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {showAction && action && (
+                <li role="option" aria-selected={safeActive === suggestions.length}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      runAction();
+                    }}
+                    className={`w-full rounded-lg px-3 py-2.5 text-left text-[14px] font-semibold text-billet underline underline-offset-4 ${safeActive === suggestions.length ? "bg-page" : "hover:bg-page"}`}
+                  >
+                    {action.label}
+                  </button>
+                </li>
+              )}
+            </ul>
           )}
-          <ul id={`${id}-list`} role="listbox" aria-label={label} aria-busy={loading}>
-            {suggestions.map((s, i) => (
-              <li key={s.key} role="option" aria-selected={i === safeActive}>
-                <button
-                  type="button"
-                  onMouseDown={() => onPick(s.key)}
-                  className={`flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-[14px] ${i === safeActive ? "bg-page" : "hover:bg-page"}`}
-                >
-                  <IconPin size={14} className="mt-0.5 shrink-0 text-billet" />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold text-ink">{s.title}</span>
-                    {s.subtitle && <span className="block truncate text-[12px] text-slate-500">{s.subtitle}</span>}
-                  </span>
-                </button>
-              </li>
-            ))}
-            {showAction && action && (
-              <li role="option" aria-selected={safeActive === suggestions.length}>
-                <button
-                  type="button"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    runAction();
-                  }}
-                  className={`w-full rounded-lg px-3 py-2.5 text-left text-[14px] font-semibold text-billet underline underline-offset-4 ${safeActive === suggestions.length ? "bg-page" : "hover:bg-page"}`}
-                >
-                  {action.label}
-                </button>
-              </li>
-            )}
-          </ul>
         </div>
       )}
     </div>

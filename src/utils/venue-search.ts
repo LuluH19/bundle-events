@@ -26,10 +26,6 @@ export function venueEmptyMessage(query: string, manual: boolean): string {
     : "Aucun résultat. Essaie le nom de la salle (ex : Zénith, Accor Arena).";
 }
 
-export function isAbortError(err: unknown): boolean {
-  return typeof err === "object" && err !== null && "name" in err && (err as { name: unknown }).name === "AbortError";
-}
-
 export interface SearchFieldViewStateInput {
   focus: boolean;
   selected: string | null;
@@ -72,7 +68,6 @@ export interface VenueSearchDeps {
   searchEvents: (query: string, signal?: AbortSignal) => Promise<Venue[]>;
   searchAddresses: (query: string, signal?: AbortSignal) => Promise<Venue[]>;
   mergeSuggestions: (events: Venue[], addresses: Venue[], query: string) => Venue[];
-  looksLikeAddress?: (query: string) => boolean;
 }
 
 export interface VenueSearchUpdate {
@@ -130,8 +125,8 @@ export async function runVenueSearch({
     try {
       const addresses = await deps.searchAddresses(q, signal);
       emit({ events: [], addresses, searching: false, error: "" });
-    } catch (err) {
-      if (isAbortError(err) || !live()) return;
+    } catch {
+      if (!live()) return;
       emit({ events: [], addresses: [], searching: false, error: venueErrorMessage(true) });
     }
     return;
@@ -148,7 +143,7 @@ export async function runVenueSearch({
 
   const currentError = () => {
     if (eventsError) return venueErrorMessage(false);
-    if (eventsDone && addressesDone && events.length === 0 && addresses.length === 0 && addressesError && deps.looksLikeAddress?.(q)) {
+    if (eventsDone && addressesDone && events.length === 0 && addresses.length === 0 && addressesError) {
       return venueErrorMessage(true);
     }
     return "";
@@ -180,8 +175,8 @@ export async function runVenueSearch({
           addressesDone = true;
           emit({ events, addresses, searching: isStillSearching(), error: currentError() });
         })
-        .catch((err) => {
-          if (isAbortError(err) || !live()) return;
+        .catch(() => {
+          if (!live()) return;
           addresses = [];
           addressesError = true;
           addressesDone = true;
@@ -199,8 +194,8 @@ export async function runVenueSearch({
           eventsDone = true;
           emit({ events, addresses, searching: isStillSearching(), error: currentError() });
         })
-        .catch((err) => {
-          if (isAbortError(err) || !live()) return;
+        .catch(() => {
+          if (!live()) return;
           events = [];
           eventsError = true;
           eventsDone = true;

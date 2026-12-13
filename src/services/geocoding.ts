@@ -1,9 +1,10 @@
 import type { LatLng, GeocodingResult } from "@/src/types";
+import { geoplateformeConfig } from "@/src/config/geoplateforme";
 import { mapboxConfig } from "@/src/config/mapbox";
 import { nominatimConfig } from "@/src/config/nominatim";
 import { reverseAddress, searchAddresses } from "@/src/adapters/geocoding/geoplateforme.adapter";
+import { withTimeoutSignal } from "@/src/utils/abort";
 import { firstSuccess } from "@/src/utils/fallback";
-import { isAbortError } from "@/src/utils/venue-search";
 
 interface MapboxFeature {
   properties: {
@@ -33,15 +34,20 @@ async function searchMapbox(query: string, signal?: AbortSignal): Promise<Geocod
     limit: "5",
     types: "address,place,street,locality",
   });
-  const res = await fetch(`${mapboxConfig.baseUrl}/forward?${params}`, { signal });
-  if (!res.ok) throw new Error(`Mapbox Geocoding error: ${res.status}`);
-  const data: { features?: MapboxFeature[] } = await res.json();
-  return (data.features ?? []).map((f) => ({
-    displayName: f.properties.full_address || f.properties.name || "",
-    address: f.properties.full_address || f.properties.place_formatted || "",
-    coords: { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] },
-    type: f.properties.feature_type || "",
-  }));
+  const { signal: combined, cleanup } = withTimeoutSignal(signal, geoplateformeConfig.timeoutMs);
+  try {
+    const res = await fetch(`${mapboxConfig.baseUrl}/forward?${params}`, { signal: combined });
+    if (!res.ok) throw new Error(`Mapbox Geocoding error: ${res.status}`);
+    const data: { features?: MapboxFeature[] } = await res.json();
+    return (data.features ?? []).map((f) => ({
+      displayName: f.properties.full_address || f.properties.name || "",
+      address: f.properties.full_address || f.properties.place_formatted || "",
+      coords: { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] },
+      type: f.properties.feature_type || "",
+    }));
+  } finally {
+    cleanup();
+  }
 }
 
 async function searchNominatim(query: string, signal?: AbortSignal): Promise<GeocodingResult[]> {
@@ -52,15 +58,20 @@ async function searchNominatim(query: string, signal?: AbortSignal): Promise<Geo
     "accept-language": "fr",
     limit: "5",
   });
-  const res = await fetch(`${nominatimConfig.baseUrl}/search?${params}`, { signal });
-  if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
-  const data: NominatimPlace[] = await res.json();
-  return data.map((p) => ({
-    displayName: p.display_name,
-    address: p.display_name,
-    coords: { lat: parseFloat(p.lat), lng: parseFloat(p.lon) },
-    type: p.addresstype ?? "",
-  }));
+  const { signal: combined, cleanup } = withTimeoutSignal(signal, geoplateformeConfig.timeoutMs);
+  try {
+    const res = await fetch(`${nominatimConfig.baseUrl}/search?${params}`, { signal: combined });
+    if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
+    const data: NominatimPlace[] = await res.json();
+    return data.map((p) => ({
+      displayName: p.display_name,
+      address: p.display_name,
+      coords: { lat: parseFloat(p.lat), lng: parseFloat(p.lon) },
+      type: p.addresstype ?? "",
+    }));
+  } finally {
+    cleanup();
+  }
 }
 
 export async function searchLocation(query: string, signal?: AbortSignal): Promise<GeocodingResult[]> {
@@ -87,7 +98,7 @@ export async function searchLocation(query: string, signal?: AbortSignal): Promi
         break;
       }
     } catch (err) {
-      if (signal?.aborted || isAbortError(err)) throw err;
+      if (signal?.aborted) throw err;
       lastError = err;
     }
   }

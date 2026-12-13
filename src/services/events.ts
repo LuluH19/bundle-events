@@ -1,9 +1,11 @@
 import type { Venue } from "@/src/types";
 import { searchLocation } from "@/src/services/geocoding";
+import { withTimeoutSignal } from "@/src/utils/abort";
 import { addressVenue } from "@/src/utils/venue-suggestions";
 import type { EventDateWindow } from "@/src/utils/event-dates";
 
 const RECENT_SEARCHES_MAX = 50;
+const EVENT_SEARCH_CLIENT_TIMEOUT_MS = 10_000;
 const recentSearches = new Map<string, Venue[]>();
 const recentAddresses = new Map<string, Venue[]>();
 
@@ -51,8 +53,13 @@ export async function searchEventIdeas(cities: string[], category?: string, wind
 }
 
 async function fetchVenues(params: Record<string, string>, signal?: AbortSignal): Promise<Venue[]> {
-  const res = await fetch(`/api/events/search?${new URLSearchParams(params)}`, { signal });
-  if (!res.ok) throw new Error(`Event search failed: ${res.status}`);
-  const data: { venues?: Venue[] } = await res.json();
-  return data.venues ?? [];
+  const { signal: combined, cleanup } = withTimeoutSignal(signal, EVENT_SEARCH_CLIENT_TIMEOUT_MS);
+  try {
+    const res = await fetch(`/api/events/search?${new URLSearchParams(params)}`, { signal: combined });
+    if (!res.ok) throw new Error(`Event search failed: ${res.status}`);
+    const data: { venues?: Venue[] } = await res.json();
+    return data.venues ?? [];
+  } finally {
+    cleanup();
+  }
 }
