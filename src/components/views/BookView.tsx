@@ -234,6 +234,7 @@ function LegCard({
           departureDate={timing.departureDate}
           departureTime={timing.departureTime}
           arrivalTime={timing.arrivalTime}
+          totalWaitMinutes={timing.segments.length ? timing.totalWaitMinutes : undefined}
         />
         <div className="mt-1 flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5">
           {item.includedInRoundTrip ? (

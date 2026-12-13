@@ -161,6 +161,13 @@ async function gate(provider: ApiProvider): Promise<ApiDegradedReason | null> {
   const breaker = breakers.get(provider);
   if (breaker && breaker.openUntil > Date.now()) return "circuit_open";
 
+  const shared = apiCacheConfig.sharedQuotas[provider];
+  if (shared) {
+    const parentLimit = apiCacheConfig.dailyLimits[shared.provider];
+    const total = await countUsage(shared.provider);
+    if (parentLimit && total != null && total > parentLimit * shared.share) return "quota";
+  }
+
   const limit = apiCacheConfig.dailyLimits[provider];
   if (!limit) {
     void countUsage(provider);

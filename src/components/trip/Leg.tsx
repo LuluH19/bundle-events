@@ -85,16 +85,19 @@ export function LegFacts({
   departureTime,
   arrivalTime,
   departureDate,
+  totalWaitMinutes,
 }: {
   option: RouteOption;
   journey?: TrainJourney;
   departureTime?: string;
   arrivalTime?: string;
   departureDate?: string;
+  /** Waits of the timed segments, airport margins included, when they are known. */
+  totalWaitMinutes?: number;
 }) {
   const dep = departureTime || (journey ? journey.departureAt : undefined);
   const arr = arrivalTime || (journey ? journey.arrivalAt : undefined);
-  const waitMinutes =
+  const waitMinutes = totalWaitMinutes ??
     (journey?.trains?.reduce((acc, t) => acc + (t.waitTimeAfterMinutes || 0), 0) ?? 0) +
     option.route.segments.reduce((sum, s) => sum + (s.waitTimeMinutes ?? 0), 0);
 

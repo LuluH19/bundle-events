@@ -11,7 +11,7 @@ import { resetApiCache } from "@/src/lib/api-cache";
 import { GET } from "@/src/app/api/transit/route";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/src/config/sncf", () => ({ sncfConfig: { baseUrl: "https://sncf.test", apiKey: "test", timeoutMs: 4000 } }));
+vi.mock("@/src/config/sncf", () => ({ sncfConfig: { baseUrl: "https://sncf.test", apiKey: "test", timeoutMs: 4000, transitTimeoutMs: 2000 } }));
 vi.mock("@/src/config/mapbox", () => ({ mapboxConfig: { token: "" } }));
 vi.mock("@/src/lib/supabase/server", () => ({ getSupabaseAdmin: () => { throw Error("offline"); } }));
 vi.mock("@/src/lib/posthog-logs", () => ({ logApiDegraded: vi.fn() }));

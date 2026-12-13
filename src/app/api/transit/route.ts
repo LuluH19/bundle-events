@@ -23,7 +23,7 @@ async function fetchTransit(from: string, to: string) {
   });
   const response = await fetch(`${sncfConfig.baseUrl}/coverage/sncf/journeys?${params}`, {
     headers: { Authorization: `Basic ${btoa(sncfConfig.apiKey + ":")}` },
-    signal: AbortSignal.timeout(sncfConfig.timeoutMs),
+    signal: AbortSignal.timeout(sncfConfig.transitTimeoutMs),
   });
   if (!response.ok && response.status !== 404) throw new Error("SNCF transit unavailable");
   const data = await response.json();

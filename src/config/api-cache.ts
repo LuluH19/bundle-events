@@ -37,6 +37,13 @@ export const apiCacheConfig = {
   breaker: { failureThreshold: 3, cooldownMs: MIN },
   /** Minimum gap between two identical "degraded" logs (provider + reason). */
   degradedLogIntervalMs: MIN,
+  /**
+   * Providers that spend another provider's API key. Each call also counts against that
+   * provider's daily limit, and stops at this share of it so the parent keeps headroom.
+   */
+  sharedQuotas: {
+    "sncf-transit": { provider: "sncf", share: 0.8 },
+  } as Partial<Record<ApiProvider, { provider: ApiProvider; share: number }>>,
   /** Optional daily upstream-call quotas. Unset = unlimited (calls are still counted). */
   dailyLimits: {
     sncf: dailyLimit(process.env.API_DAILY_LIMIT_SNCF),

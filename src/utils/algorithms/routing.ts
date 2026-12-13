@@ -11,7 +11,7 @@ import { openRailwayRoutingConfig } from "@/src/config/openrailwayrouting";
 import { fetchLocalTransit } from "@/src/services/transit";
 import { localModeFor } from "@/src/utils/sncf-display";
 import { fetchRoadRoute } from "@/src/services/road-routing";
-import { mergeSegments, countTransports, segmentMinutes } from "./segments";
+import { mergeSegments, countTransports, dropTrailingWait, segmentMinutes } from "./segments";
 import { removeEmptySegments } from "@/src/utils/algorithms/empty-segments";
 
 const stationCache = new Map<string, DynamicStation[]>();
@@ -157,6 +157,9 @@ const ACCESS_LABELS: Record<AccessHub, { to: string; from: string }> = {
 
 type AccessMode = TransportMode | "transit";
 
+/** Longest walk to a station or airport when the transit access finds no local line. */
+const TRANSIT_MAX_WALK_KM = 2;
+
 async function accessSegments(
   from: RouteSegment["from"],
   to: RouteSegment["to"],
@@ -172,11 +175,13 @@ async function accessSegments(
   }
 
   const roadModes = modes.filter((m): m is "walking" | "car" => m === "car" || (m === "walking" && dist <= 8));
-  if (!roadModes.length) roadModes.push(dist <= 8 ? "walking" : "car");
+  // Without a local line, drive rather than walk a long way to the hub.
+  if (!roadModes.length) roadModes.push(dist <= TRANSIT_MAX_WALK_KM ? "walking" : "car");
   const roads = await Promise.all(roadModes.map(m => fetchRoadSegment(from, to, m).catch(() => null)));
   const best = roads.filter((s): s is RouteSegment => !!s).sort((a, b) => a.durationMinutes - b.durationMinutes)[0];
+  const fallbackMode = roadModes.includes("car") ? "car" : "walking";
   const fallback: RouteSegment = {
-    from, to, mode: "walking", distanceKm: dist, durationMinutes: dist * 60 / 5,
+    from, to, mode: fallbackMode, distanceKm: dist, durationMinutes: dist * 60 / (fallbackMode === "car" ? 50 : 5),
     coordinates: [[from.coords.lat, from.coords.lng], [to.coords.lat, to.coords.lng]],
   };
   return [{ ...(best ?? fallback), label: ACCESS_LABELS[hub][direction], access: true }];
@@ -188,7 +193,7 @@ function extractAccessModes(modes: TransportMode[]): AccessMode[] {
 }
 
 function buildResult(rawSegments: RouteSegment[]): RouteResult {
-  const segments = mergeSegments(removeEmptySegments(rawSegments));
+  const segments = dropTrailingWait(mergeSegments(removeEmptySegments(rawSegments)));
   const count = countTransports(segments);
   return {
     segments,

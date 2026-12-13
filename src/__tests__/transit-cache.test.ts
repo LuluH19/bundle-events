@@ -6,7 +6,7 @@ import { resetApiCache } from "@/src/lib/api-cache";
 import { isShortHaulFlightBanned } from "@/src/utils/algorithms/routing";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/src/config/sncf", () => ({ sncfConfig: { baseUrl: "https://sncf.test", apiKey: "test", timeoutMs: 4000 } }));
+vi.mock("@/src/config/sncf", () => ({ sncfConfig: { baseUrl: "https://sncf.test", apiKey: "test", timeoutMs: 4000, transitTimeoutMs: 2000 } }));
 vi.mock("@/src/lib/posthog-logs", () => ({ logApiDegraded: vi.fn() }));
 vi.mock("@/src/lib/supabase/server", () => ({ getSupabaseAdmin: () => { throw Error("offline"); } }));
 

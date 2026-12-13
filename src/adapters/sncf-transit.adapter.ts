@@ -25,8 +25,9 @@ function localJourney(sections: Section[]): RouteSegment[] | null {
     const inStation = section.type === "transfer" && from && to && normalizeStationName(from) === normalizeStationName(to);
     const previous = segments.at(-1);
     if (section.type === "waiting" || (inStation && previous)) {
-      // The reference search time is arbitrary. Only intermediate waits matter.
-      if (previous) previous.waitTimeMinutes = (previous.waitTimeMinutes ?? 0) + durationMinutes;
+      // The reference search time is arbitrary. Only waits after the first ride matter.
+      const intermediate = section.type !== "waiting" || segments.some(s => s.localMode);
+      if (previous && intermediate) previous.waitTimeMinutes = (previous.waitTimeMinutes ?? 0) + durationMinutes;
       continue;
     }
 
