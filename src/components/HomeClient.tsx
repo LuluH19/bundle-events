@@ -15,6 +15,7 @@ import type {
 import { addDaysIso, dateOnly, eventDays, formatDay, isSameDayTrip, localIsoDate } from "@/src/utils/date";
 import { eventTripDates } from "@/src/utils/places";
 import { venueProvider } from "@/src/utils/analytics";
+import { cachedVenueRequest, reportVenueSearch, settleVenueRequest, venueFieldFocused, type VenueRequestResult } from "@/src/utils/venue-search-analytics";
 import { loadingCopy } from "@/src/utils/loading";
 import { captureEvent } from "@/src/lib/consent";
 import { useCurrentUser, useSession } from "@/src/hooks/useCurrentUser";
@@ -126,6 +127,19 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
         import("@/src/utils/venue-suggestions"),
       ]);
       if (!live()) return;
+      const report = (events: Promise<VenueRequestResult>, addresses: Promise<VenueRequestResult>, startedAt: number) =>
+        void reportVenueSearch({
+          query: q,
+          manual: venueManual,
+          signal: controller.signal,
+          startedAt,
+          events,
+          addresses,
+          count: (e, a) => (venueManual ? a.length : mergeVenueSuggestions(e, a, q).length),
+          now: () => performance.now(),
+          isFieldFocused: venueFieldFocused,
+          capture: captureEvent,
+        });
       if (venueManual) {
         const cached = cachedAddressSearch(q);
         if (cached) {
@@ -133,13 +147,14 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
           setVenueSearching(false);
           return;
         }
-        searchAddresses(q)
-          .catch(() => [] as Venue[])
-          .then((r) => {
-            if (!live()) return;
-            setVenueResults(r);
-            setVenueSearching(false);
-          });
+        const startedAt = performance.now();
+        const addressesReq = settleVenueRequest(searchAddresses(q), controller.signal);
+        addressesReq.then((r) => {
+          if (!live()) return;
+          setVenueResults(r.venues);
+          setVenueSearching(false);
+        });
+        report(cachedVenueRequest([]), addressesReq, startedAt);
         return;
       }
       let events = cachedEventSearch(q) ?? [];
@@ -148,25 +163,26 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
       const needEvents = !cachedEventSearch(q);
       const needAddresses = !cachedAddressSearch(q);
       if (!needEvents) setVenueSearching(false);
+      if (!needEvents && !needAddresses) return;
+      const startedAt = performance.now();
+      const addressesReq = needAddresses ? settleVenueRequest(searchAddresses(q), controller.signal) : cachedVenueRequest(addresses);
+      const eventsReq = needEvents ? settleVenueRequest(searchEvents(q, controller.signal), controller.signal) : cachedVenueRequest(events);
       if (needAddresses) {
-        searchAddresses(q)
-          .catch(() => [] as Venue[])
-          .then((r) => {
-            if (!live()) return;
-            addresses = r;
-            setVenueResults(mergeVenueSuggestions(events, addresses, q));
-          });
+        addressesReq.then((r) => {
+          if (!live()) return;
+          addresses = r.venues;
+          setVenueResults(mergeVenueSuggestions(events, addresses, q));
+        });
       }
       if (needEvents) {
-        searchEvents(q, controller.signal)
-          .catch(() => [] as Venue[])
-          .then((r) => {
-            if (!live()) return;
-            events = r;
-            setVenueResults(mergeVenueSuggestions(events, addresses, q));
-            setVenueSearching(false);
-          });
+        eventsReq.then((r) => {
+          if (!live()) return;
+          events = r.venues;
+          setVenueResults(mergeVenueSuggestions(events, addresses, q));
+          setVenueSearching(false);
+        });
       }
+      report(eventsReq, addressesReq, startedAt);
     }, VENUE_SEARCH_DEBOUNCE_MS);
     return () => {
       controller.abort();
@@ -511,6 +527,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
                 const v = venueResults.find((x) => x.id === k);
                 if (v) handlePickVenue(v, venueManual ? "manual" : "search");
               }}
+              onSuggestionsShown={(n) => captureEvent("venue_suggestions_shown", { results_count: n, manual: venueManual })}
               onClear={() => {
                 venueMetaRef.current = null;
                 setVenue(null);

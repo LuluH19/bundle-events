@@ -32,6 +32,7 @@ import { useSession } from "@/src/hooks/useCurrentUser";
 import type { HomeAddress } from "@/src/types";
 import { cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents } from "@/src/services/events";
 import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
+import { cachedVenueRequest, reportVenueSearch, settleVenueRequest, venueFieldFocused } from "@/src/utils/venue-search-analytics";
 import { createBundle, updateBundle, fetchBundle } from "@/src/services/bundles";
 import { HomeView } from "@/src/components/views/HomeView";
 import type { Panel } from "@/src/components/trip/TripPanels";
@@ -267,24 +268,37 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     const controller = new AbortController();
     const live = () => !controller.signal.aborted;
     const t = setTimeout(() => {
+      const startedAt = performance.now();
+      const addressesReq = needAddresses ? settleVenueRequest(searchAddresses(q), controller.signal) : cachedVenueRequest(cachedAddressSearch(q));
+      const eventsReq = needEvents
+        ? settleVenueRequest(searchEvents(q, controller.signal), controller.signal)
+        : cachedVenueRequest(venueManual ? [] : cachedEventSearch(q));
       if (needAddresses) {
-        searchAddresses(q)
-          .catch(() => [] as Venue[])
-          .then((r) => {
-            if (!live()) return;
-            setVenueAddresses(r);
-            if (venueManual) setVenueSearching(false);
-          });
+        addressesReq.then((r) => {
+          if (!live()) return;
+          setVenueAddresses(r.venues);
+          if (venueManual) setVenueSearching(false);
+        });
       }
       if (needEvents) {
-        searchEvents(q, controller.signal)
-          .catch(() => [] as Venue[])
-          .then((r) => {
-            if (!live()) return;
-            setVenueEvents(r);
-            setVenueSearching(false);
-          });
+        eventsReq.then((r) => {
+          if (!live()) return;
+          setVenueEvents(r.venues);
+          setVenueSearching(false);
+        });
       }
+      void reportVenueSearch({
+        query: q,
+        manual: venueManual,
+        signal: controller.signal,
+        startedAt,
+        events: eventsReq,
+        addresses: addressesReq,
+        count: (e, a) => (venueManual ? a.length : mergeVenueSuggestions(e, a, q).length),
+        now: () => performance.now(),
+        isFieldFocused: venueFieldFocused,
+        capture: captureEvent,
+      });
     }, VENUE_SEARCH_DEBOUNCE_MS);
     return () => {
       controller.abort();
