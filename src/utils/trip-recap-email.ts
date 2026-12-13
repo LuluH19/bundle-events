@@ -58,7 +58,7 @@ const euros = (n: number) => `${Math.round(n)} €`;
 function quoteLabel(option: RouteOption): string {
   const quote: PriceQuote | undefined = option.quote;
   if (!quote) return option.price > 0 ? `≈ ${euros(option.price)}` : "";
-  if (quote.source === "tariff" && quote.max != null && quote.max > quote.amount) return `de ${quote.amount} à ${euros(quote.max)}`;
+  if (quote.source !== "live" && quote.max != null && quote.max > quote.amount) return `de ${quote.amount} à ${euros(quote.max)}`;
   if (quote.source === "estimate") return `≈ ${euros(quote.amount)}`;
   return euros(quote.amount);
 }
@@ -136,7 +136,7 @@ export function buildTripRecap(snap: BundleSnapshot, siteUrl: string, uuid: stri
           place: hotel.locationName,
           stay: `${nights} nuit${nights > 1 ? "s" : ""}, du ${formatDay(checkin)} au ${formatDay(stayCheckout)}`,
           price: hotel.pricePerNight ? `${euros(hotel.pricePerNight * nights)} (${euros(hotel.pricePerNight)} la nuit)` : "Prix à voir sur Booking.com",
-          link: getHotelBookingLink(hotel, checkin, stayCheckout, { adults: 1 }),
+          link: getHotelBookingLink(hotel, checkin, stayCheckout),
         }
       : null,
     total: total.total > 0 ? euros(total.total) : "",

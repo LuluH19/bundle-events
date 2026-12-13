@@ -1,6 +1,7 @@
 import { HotelMapItem, HotelProvider, HotelSearchCriteria } from "@/src/types";
 import { getDaysDiff } from "@/src/utils/date";
 import { liteApiConfig } from "@/src/config";
+import { travellersConfig } from "@/src/config/travellers";
 
 type LiteApiHotelMeta = {
   id: string;
@@ -14,8 +15,14 @@ type LiteApiHotelMeta = {
   rating?: number;
 };
 
+type LiteApiAmount = { amount?: number; currency?: string };
+
 export type LiteApiRoomRate = {
-  retailRate?: { total?: { amount?: number; currency?: string }[] };
+  retailRate?: {
+    total?: LiteApiAmount[];
+    suggestedSellingPrice?: LiteApiAmount[];
+    taxesAndFees?: (LiteApiAmount & { included?: boolean })[] | null;
+  };
   boardType?: string;
   cancellationPolicies?: {
     refundableTag?: string;
@@ -26,10 +33,31 @@ export type LiteApiRoomRate = {
 type LiteApiRate = {
   hotelId: string;
   roomTypes?: {
-    offerRetailRate?: { amount?: number; currency?: string };
+    offerRetailRate?: LiteApiAmount;
+    suggestedSellingPrice?: LiteApiAmount;
     rates?: LiteApiRoomRate[];
   }[];
 };
+
+/**
+ * Price a traveller sees on Booking.com for this rate (#139). `total` is LiteAPI's
+ * net price, below the public one: we take the suggested selling price (public
+ * price, rate parity with the OTAs) when it is higher, then add the taxes paid at
+ * the hotel (`included: false`, e.g. city tax), since Booking.com shows « taxes
+ * et frais compris ».
+ */
+export function publicRateAmount(rate: LiteApiRoomRate | undefined): LiteApiAmount | null {
+  const total = rate?.retailRate?.total?.[0];
+  const net = Number(total?.amount);
+  if (!total || !(net > 0)) return null;
+  const currency = total.currency || "EUR";
+  const ssp = rate?.retailRate?.suggestedSellingPrice?.[0];
+  const sspAmount = ssp && (ssp.currency || "EUR") === currency ? Number(ssp.amount) : 0;
+  const atHotel = (rate?.retailRate?.taxesAndFees ?? [])
+    .filter((t) => t.included === false && (t.currency || "EUR") === currency)
+    .reduce((sum, t) => sum + (Number(t.amount) > 0 ? Number(t.amount) : 0), 0);
+  return { amount: Math.max(net, sspAmount || 0) + atHotel, currency };
+}
 
 export type RateConditions = Pick<HotelMapItem, "refundable" | "freeCancellationUntil" | "board">;
 
@@ -76,7 +104,7 @@ export class LiteApiHotelAdapter implements HotelProvider {
         latitude: Number(lat),
         longitude: Number(lng),
         radius: Number(radiusKm) * 1000,
-        occupancies: [{ adults: 2 }],
+        occupancies: [{ adults: travellersConfig.adults }],
         currency: "EUR",
         guestNationality: "FR",
         checkin,
@@ -108,25 +136,18 @@ export class LiteApiHotelAdapter implements HotelProvider {
         let currency = "EUR";
         let bestRate: LiteApiRoomRate | undefined;
         for (const rt of h.roomTypes || []) {
-          for (const rate of rt.rates || []) {
-            const total = rate.retailRate?.total?.[0];
-            if (total?.amount) {
-              const p = Number(total.amount);
-              if (!price || p < price) {
-                price = p;
-                currency = total.currency || "EUR";
-                bestRate = rate;
-              }
-            }
-          }
-        }
-        for (const rt of h.roomTypes || []) {
-          if (rt.offerRetailRate?.amount) {
-            const p = Number(rt.offerRetailRate.amount);
-            if (!price || p < price) {
-              price = p;
-              currency = rt.offerRetailRate.currency || "EUR";
-              bestRate = rt.rates?.[0];
+          // A room type without rate details still carries its offer price.
+          const rates: LiteApiRoomRate[] = rt.rates?.length
+            ? rt.rates
+            : rt.offerRetailRate
+              ? [{ retailRate: { total: [rt.offerRetailRate], suggestedSellingPrice: rt.suggestedSellingPrice && [rt.suggestedSellingPrice] } }]
+              : [];
+          for (const rate of rates) {
+            const pub = publicRateAmount(rate);
+            if (pub?.amount && (!price || pub.amount < price)) {
+              price = pub.amount;
+              currency = pub.currency || "EUR";
+              bestRate = rate;
             }
           }
         }

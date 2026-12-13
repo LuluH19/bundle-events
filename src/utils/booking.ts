@@ -5,6 +5,7 @@ import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 import { isLongDistanceTicket } from "@/src/utils/algorithms/price";
 import { dateOnly } from "@/src/utils/date";
 import { busConfig } from "@/src/config/bus";
+import { travellersConfig } from "@/src/config/travellers";
 
 /**
  * A "réserver ce trajet" deep-link resolved from the data available on the
@@ -163,7 +164,7 @@ export function getHotelBookingLink(
   const city = hotel.locationName?.split(",").pop()?.trim();
   const p = new URLSearchParams({
     ss: [hotel.name, city].filter(Boolean).join(" "),
-    group_adults: String(opts?.adults ?? 2),
+    group_adults: String(opts?.adults ?? travellersConfig.adults),
     group_children: "0",
     no_rooms: "1",
     lang: "fr",

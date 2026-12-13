@@ -77,6 +77,18 @@ export function mainSpan(option: RouteOption): MainSpan | null {
   return spans.find((s) => s.mode === option.mode) ?? spans[0] ?? null;
 }
 
+/**
+ * Distance-based flight price as a range (see `pricesConfig.planeEstimateRange`).
+ * `departureISO` is the local departure date-time, `now` the current time.
+ */
+export function planeEstimate(km: number, departureISO: string, now: Date = new Date()): PriceQuote {
+  const amount = priceEstimate("plane", km);
+  const departure = Date.parse(departureISO);
+  const days = Number.isFinite(departure) ? (departure - now.getTime()) / 86_400_000 : Infinity;
+  const step = pricesConfig.planeEstimateRange.find((s) => days <= s.withinDays) ?? pricesConfig.planeEstimateRange.at(-1)!;
+  return { amount, max: Math.round(amount * step.factor), source: "estimate" };
+}
+
 export function carCost(km: number, fuelPricePerLitre: number): number {
   const fuel = (km * pricesConfig.carConsumptionL100 * fuelPricePerLitre) / 100;
   const tolls = Math.max(0, km - pricesConfig.tollFreeKm) * pricesConfig.tollPerKm;
@@ -89,9 +101,13 @@ function segmentCost(seg: RouteSegment, fuelPricePerLitre: number): number {
   return priceEstimate(seg.mode, seg.distanceKm);
 }
 
+/** Distance (km) covered by the ticketed span. */
+export function spanKm(option: RouteOption, span: MainSpan): number {
+  return option.route.segments.slice(span.start, span.end + 1).reduce((sum, s) => sum + s.distanceKm, 0);
+}
+
 function spanEstimate(option: RouteOption, span: MainSpan): PriceQuote {
-  const km = option.route.segments.slice(span.start, span.end + 1).reduce((sum, s) => sum + s.distanceKm, 0);
-  return { amount: priceEstimate(span.mode, km), source: "estimate" };
+  return { amount: priceEstimate(span.mode, spanKm(option, span)), source: "estimate" };
 }
 
 function mergeProviders(quotes: PriceQuote[]): string | undefined {

@@ -9,6 +9,23 @@ export function toFlixDate(iso: string): string {
 }
 
 /**
+ * Pre-filled search page of the French FlixBus shop.
+ * - `shop.flixbus.fr`: the `.com` shop ignores `_locale=fr` and shows English and dollars.
+ * - `backRideDate` is the parameter the shop reads for a round trip (`returnDate` is ignored).
+ */
+export function flixbusSearchUrl(departureCity: string, arrivalCity: string, date: string, returnDate?: string | null): string {
+  const params = new URLSearchParams({
+    departureCity,
+    arrivalCity,
+    rideDate: toFlixDate(date),
+    adult: "1",
+    _locale: "fr",
+  });
+  if (returnDate) params.set("backRideDate", toFlixDate(returnDate));
+  return `https://shop.flixbus.fr/search?${params}`;
+}
+
+/**
  * Resolve a city name to a FlixBus city UUID, closest to the leg coordinates.
  * FlixBus' shop deep-link and search API need these internal UUIDs (a plain city
  * name won't do), so we resolve them via their public autocomplete server-side.
