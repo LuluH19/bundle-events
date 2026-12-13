@@ -3,6 +3,7 @@ import "server-only";
 import { apiCacheConfig, type ApiProvider } from "@/src/config";
 import { getSupabaseAdmin } from "@/src/lib/supabase/server";
 import { logApiDegraded, type ApiDegradedReason } from "@/src/lib/posthog-logs";
+import { sanitizeErrorMessage } from "@/src/utils/fallback";
 
 /**
  * Shared cache in front of every token-billed provider (issue #153).
@@ -106,6 +107,12 @@ function degrade<T>(provider: ApiProvider, reason: ApiDegradedReason, stale: Ent
   const now = Date.now();
   if (now - (lastDegradedLog.get(logKey) ?? 0) >= apiCacheConfig.degradedLogIntervalMs) {
     lastDegradedLog.set(logKey, now);
+    try {
+      const detail = cause ? `: ${sanitizeErrorMessage(cause)}` : "";
+      console.warn(`[api-cache] ${provider} degraded (${reason}, stale=${!!stale})${detail}`);
+    } catch {
+      // logging must never break a request
+    }
     try {
       logApiDegraded(provider, reason, !!stale);
     } catch {

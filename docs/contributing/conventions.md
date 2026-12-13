@@ -25,6 +25,7 @@
 - `src/services/travel.integration.test.ts` — intégration service transport.
 - `src/__tests__/fallback.test.ts`, `providers.test.ts`, `bus-connection.test.ts`, `bus-network.test.ts` — chaînes de secours, mapping Ticketmaster / API Adresse, liaison en car, construction du réseau GTFS.
 - Données : `npm run gtfs:sync` régénère `src/utils/constants/bus-network.json` (horaires des cars).
+- `src/__tests__/bundle-search-hooks.test.ts`, `bundle-trip-hooks.test.ts` et `bundle-builder.test.tsx` — hooks et orchestration des voyages par UUID, avec React Testing Library et jsdom sous Vitest.
 - `e2e/home-flow.spec.ts` — parcours home et Lille → Bercy (étapes urbaines, cartes aller et retour, rechargement mobile sous Playwright).
 - Runners : Vitest (`vitest.config.ts`, couverture v8), Playwright (`playwright.config.ts`, `E2E_PROD=1` pour tester le build de production).
 
