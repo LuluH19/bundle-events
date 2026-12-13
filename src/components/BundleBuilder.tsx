@@ -153,7 +153,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     total: tripTotal({ outbound, ret, hotel: selectedHotel, nights, roundTrip, withHotel }),
   };
 
-  const { hydrated, go, canCompose, composing, handleCompose } = useBundlePersistence({
+  const { hydrated, go, missing, composing, handleCompose } = useBundlePersistence({
     uuid, step, cached, trip, checkout, booked, hotelOptIn: hotels.hotelOptIn,
     venueMetaRef: venueSearch.venueMetaRef,
     pendingRouteIds: routes.pendingRouteIds,
@@ -202,7 +202,8 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
             {...venueSearch.fields}
             dateLabel={dateLabel}
             onOpenDates={() => openPanel("dates")}
-            canCompose={canCompose}
+            roundTrip={roundTrip}
+            missingFields={missing}
             composing={composing}
             onCompose={handleCompose}
             initialIdeas={initialIdeas}

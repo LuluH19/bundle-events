@@ -217,6 +217,56 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await expect(cta).toBeDisabled();
   });
 
+  test("un evenement seulement tape -> le CTA dit quoi choisir et rouvre les suggestions", async ({ page }) => {
+    await page.goto("/");
+
+    await page.getByPlaceholder("Adresse, gare ou ville").fill("Lyon");
+    await page.getByRole("option", { name: /Lyon/i }).first().click();
+
+    await page.getByRole("button", { name: /Quand \?/ }).click();
+    await pickDay(page, 30);
+    await pickDay(page, 32);
+    await page.getByRole("button", { name: "Valider les dates" }).click();
+
+    const venueInput = page.getByPlaceholder("Artiste, festival, salle, ville…");
+    await venueInput.fill("Accor");
+    await expect(page.getByRole("option", { name: /Accor Arena/i }).first()).toBeVisible();
+
+    // aria-disabled: Playwright waits for an enabled button, so force the click like a real tap.
+    const cta = page.locator("#search-card").getByRole("button", { name: /Voir mon voyage/i });
+    await cta.click({ force: true });
+
+    const notice = page.getByText("Choisis un événement dans les suggestions.");
+    await expect(notice).toBeVisible();
+    await expect(page.locator("#venue")).toBeFocused();
+    await expect(page.locator("#venue")).toHaveAttribute("aria-invalid", "true");
+    // Past the 150 ms blur timer of SearchField: the reopened list must stay open.
+    await page.waitForTimeout(300);
+    const venueOption = page.getByRole("option", { name: /Accor Arena/i }).first();
+    await expect(venueOption).toBeVisible();
+    // The open list must not cover the notice.
+    const noticeOnTop = await page.evaluate(() => {
+      const n = document.getElementById("search-missing");
+      if (!n) return false;
+      const r = n.getBoundingClientRect();
+      const y = r.top + r.height / 2;
+      return [0.05, 0.5, 0.95].every((t) => n.contains(document.elementFromPoint(r.left + r.width * t, y)));
+    });
+    expect(noticeOnTop).toBe(true);
+
+    // Échap closes the list without leaving the field; Entrée then reopens it.
+    await page.keyboard.press("Escape");
+    await expect(venueOption).toBeHidden();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#venue")).toBeFocused();
+    await page.waitForTimeout(300);
+    await expect(venueOption).toBeVisible();
+
+    await venueOption.click();
+    await expect(page.getByText("Choisis un événement dans les suggestions.")).toBeHidden();
+    await expect(cta).toBeEnabled();
+  });
+
   test("depart + evenement + dates -> atterrit sur Ton voyage avec un hotel choisi", async ({ page }) => {
     await page.goto("/");
 

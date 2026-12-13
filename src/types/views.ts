@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { FlightInfo, HomeAddress, HotelMapItem, LatLng, Location, RouteOption, TrainJourney, Venue } from "./index";
 import type { BookedState, BookingKey, TripPreference, TripTotal } from "./trip";
 import type { Step } from "./step";
+import type { MissingField } from "./search";
 
 export type PanelKind = "outbound" | "return" | "hotel" | "dates";
 
@@ -89,7 +90,9 @@ export interface HomeViewProps {
   onClearVenue: () => void;
   dateLabel: string;
   onOpenDates: () => void;
-  canCompose: boolean;
+  roundTrip: boolean;
+  /** What still blocks « Voir mon voyage » (`missingFields`, src/utils/missing-fields.ts). */
+  missingFields: MissingField[];
   composing: boolean;
   onCompose: () => void;
   initialIdeas?: Venue[];

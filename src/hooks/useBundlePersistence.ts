@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import { missingFields } from "@/src/utils/missing-fields";
 import { useRouter } from "next/navigation";
 import { captureEvent } from "@/src/lib/consent";
 import type { BookedState, BundleSnapshot, Step, TripSummary } from "@/src/types";
@@ -137,7 +138,8 @@ export function useBundlePersistence({
     [uuid, hydrated, loadFailed, rememberTrip, router, pathFor, roundTrip, withHotel, hotel, step]
   );
 
-  const canCompose = !!(departure && venue && checkin && (!roundTrip || checkout));
+  const missing = missingFields({ departure, venue, checkin, checkout, roundTrip });
+  const canCompose = missing.length === 0;
 
   const handleCompose = useCallback(async () => {
     if (!canCompose) return;
@@ -167,5 +169,5 @@ export function useBundlePersistence({
     }
   }, [canCompose, uuid, go, buildSnapshot, rememberTrip, roundTrip, sameDay, withHotel, nights, outbound, ret, preference, total.total, router, pathFor, venueMetaRef]);
 
-  return { hydrated, go, canCompose, composing, handleCompose };
+  return { hydrated, go, canCompose, missing, composing, handleCompose };
 }
