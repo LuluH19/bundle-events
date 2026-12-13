@@ -1,6 +1,6 @@
 import type { BusConnection, LatLng, RouteResult, RouteSegment, TransportMode, DynamicStation } from "@/src/types";
 import { pickStationPair } from "@/src/utils/algorithms/stations";
-import { airports } from "@/src/utils/constants/airports";
+import { airports, AIRPORT_TIME_MIN } from "@/src/utils/constants/airports";
 import { busStations } from "@/src/utils/constants/bus-stations";
 import {
   haversineDistance,
@@ -289,9 +289,7 @@ export async function computeBusRoute(
 
 export const SHORT_HAUL_RAIL_THRESHOLD_MIN = 150; // 2h30
 
-export const AIRPORT_CHECKIN_MIN = 90;
-export const AIRPORT_EXIT_MIN = 20;
-export const AIRPORT_TIME_MIN = AIRPORT_CHECKIN_MIN + AIRPORT_EXIT_MIN;
+export { AIRPORT_CHECKIN_MIN, AIRPORT_EXIT_MIN, AIRPORT_TIME_MIN } from "@/src/utils/constants/airports";
 
 function isInMetropolitanFrance(p: LatLng): boolean {
   return p.lat >= 41.2 && p.lat <= 51.2 && p.lng >= -5.4 && p.lng <= 9.8;

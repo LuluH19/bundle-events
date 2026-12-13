@@ -65,9 +65,10 @@ export function mergeSegments(segments: RouteSegment[]): RouteSegment[] {
 }
 
 function mergePass(segments: RouteSegment[]): RouteSegment[] {
-  const kept = segments.filter(
-    (s) => (s.access && s.durationMinutes > 0) || !(isSameStation(s.from, s.to) && s.distanceKm < DEGENERATE_SEGMENT_KM)
-  );
+  const kept = segments.filter(s => {
+    if (s.localMode || s.waitTimeMinutes || (s.access && Math.round(s.durationMinutes) > 0)) return true;
+    return !(isSameStation(s.from, s.to) && s.distanceKm < DEGENERATE_SEGMENT_KM);
+  });
   // Never erase the whole route (e.g. a very short trip).
   if (kept.length === 0) return segments.slice(0, 1);
 

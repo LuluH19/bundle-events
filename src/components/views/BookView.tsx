@@ -38,7 +38,7 @@ function legLinks(trip: TripSummary): { outbound: BookingLink[]; ret: BookingLin
   const { outbound, ret, departure, venue, checkin, returnDate, roundTrip } = trip;
   if (!outbound) return { outbound: [], ret: [], roundTripModes: new Set() };
   const retLinks = roundTrip && ret ? getBookingLinks(ret, venue, departure, returnDate) : [];
-  const retModes = new Set(retLinks.map((l) => l.mode));
+  const retModes = new Set(retLinks.filter(l => l.provider !== "Google Maps").map(l => l.mode));
   const combined =
     roundTrip && ret ? getBookingLinks(outbound, departure, venue, checkin, { returnDateISO: returnDate }).filter((l) => l.roundTrip && retModes.has(l.mode)) : [];
   const roundTripModes = new Set<string>(combined.map((l) => l.mode));
@@ -517,9 +517,9 @@ function RoadmapLeg({
                     </span>
                   )}
                 </span>
-                {seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0 && (
+                {next && seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0 && (
                   <span className="mt-0.5 inline-flex flex-wrap items-center gap-1.5 rounded bg-billet-soft px-1.5 py-0.5 text-[11px] font-semibold text-ink">
-                    <span>Correspondance · {formatDuration(seg.waitTimeMinutes)} d&apos;attente</span>
+                    <span>{formatDuration(seg.waitTimeMinutes)} d&apos;attente à {seg.to.name}</span>
                     {transferPlatforms && (
                       <span className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px] font-bold text-ink">
                         {transferPlatforms}

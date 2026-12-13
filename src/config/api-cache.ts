@@ -1,5 +1,6 @@
 export type ApiProvider =
   | "sncf"
+  | "sncf-transit"
   | "liteapi"
   | "travelpayouts"
   | "overpass"
@@ -39,6 +40,7 @@ export const apiCacheConfig = {
   /** Optional daily upstream-call quotas. Unset = unlimited (calls are still counted). */
   dailyLimits: {
     sncf: dailyLimit(process.env.API_DAILY_LIMIT_SNCF),
+    "sncf-transit": dailyLimit(process.env.API_DAILY_LIMIT_SNCF_TRANSIT),
     liteapi: dailyLimit(process.env.API_DAILY_LIMIT_LITEAPI),
     travelpayouts: dailyLimit(process.env.API_DAILY_LIMIT_TRAVELPAYOUTS),
     overpass: dailyLimit(process.env.API_DAILY_LIMIT_OVERPASS),

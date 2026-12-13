@@ -25,13 +25,12 @@ async function fetchTransit(from: string, to: string) {
     headers: { Authorization: `Basic ${btoa(sncfConfig.apiKey + ":")}` },
     signal: AbortSignal.timeout(sncfConfig.timeoutMs),
   });
-  // A local network may have no route. This must not trip the shared SNCF circuit breaker.
-  if (response.status === 404) {
-    const id = (await response.json()).error?.id;
-    if (["no_solution", "no_origin", "no_destination", "no_origin_nor_destination"].includes(id)) return [];
-  }
-  if (!response.ok) throw new Error("SNCF transit unavailable");
+  if (!response.ok && response.status !== 404) throw new Error("SNCF transit unavailable");
   const data = await response.json();
+  // Navitia reports missing coverage both as HTTP 404 and as an error in a 200 response.
+  if (["no_solution", "no_origin", "no_destination", "no_origin_nor_destination", "from_to_equals", "date_out_of_bounds"]
+    .includes(data.error?.id)) return [];
+  if (!response.ok || data.error) throw new Error("SNCF transit unavailable");
   if (!Array.isArray(data.journeys)) throw new Error("Invalid SNCF response");
   return fastestLocalJourney(data.journeys);
 }
@@ -43,12 +42,17 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "Invalid local journey" }, { status: 400 });
   }
 
+  if (haversineDistance(from, to) < 0.5) return Response.json({ segments: [] });
+
   if (sncfConfig.apiKey) {
     const origin = `${from.lng};${from.lat}`;
     const destination = `${to.lng};${to.lat}`;
     try {
       const { data: segments, status } = await cached({
-        provider: "sncf",
+        // An optional feeder outage must never disable the short-haul rail check.
+        provider: "sncf-transit",
+        memoryOnly: true,
+        shouldStore: () => true,
         key: `transit:v1:${origin}:${destination}`,
         ...apiCacheConfig.policies.localTransit,
         fetcher: () => fetchTransit(origin, destination),

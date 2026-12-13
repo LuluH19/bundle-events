@@ -6,6 +6,12 @@ import { localModeFor, sncfTrainName } from "@/src/utils/sncf-display";
 type Section = SNCFSection & { duration: number; mode?: string };
 type Journey = { sections?: Section[] };
 
+function stopPoint(place: Section["from"]): [number, number] | null {
+  const coord = place?.stop_point?.coord ?? place?.coord ?? place?.address?.coord ?? place?.stop_area?.coord;
+  if (!coord || !String(coord.lat ?? "").trim() || !String(coord.lon ?? "").trim()) return null;
+  return [Number(coord.lon), Number(coord.lat)];
+}
+
 function localJourney(sections: Section[]): RouteSegment[] | null {
   const segments: RouteSegment[] = [];
   for (const section of sections) {
@@ -13,13 +19,14 @@ function localJourney(sections: Section[]): RouteSegment[] | null {
     const durationMinutes = section.duration / 60;
     const from = section.from?.name;
     const to = section.to?.name;
+    if (durationMinutes === 0 && ["street_network", "crow_fly", "transfer"].includes(section.type)) continue;
     if (section.type !== "waiting" && (typeof from !== "string" || typeof to !== "string")) return null;
     // Keep platform changes even when the station has no separate walking geometry.
     const inStation = section.type === "transfer" && from && to && normalizeStationName(from) === normalizeStationName(to);
-    if (section.type === "waiting" || inStation) {
-      const previous = segments.at(-1);
-      if (!previous) return null;
-      previous.waitTimeMinutes = (previous.waitTimeMinutes ?? 0) + durationMinutes;
+    const previous = segments.at(-1);
+    if (section.type === "waiting" || (inStation && previous)) {
+      // The reference search time is arbitrary. Only intermediate waits matter.
+      if (previous) previous.waitTimeMinutes = (previous.waitTimeMinutes ?? 0) + durationMinutes;
       continue;
     }
 
@@ -34,10 +41,18 @@ function localJourney(sections: Section[]): RouteSegment[] | null {
     } else {
       if (!["street_network", "crow_fly", "transfer"].includes(section.type) ||
         (section.mode && section.mode !== "walking")) return null;
-      if (durationMinutes === 0) continue;
     }
 
-    const points = section.geojson?.coordinates;
+    let points = section.geojson?.coordinates;
+    if (!ride && !points?.length) {
+      const start = stopPoint(section.from);
+      const end = stopPoint(section.to);
+      if (!start || !end) {
+        if (inStation && !previous) continue;
+        return null;
+      }
+      points = [start, end];
+    }
     if (!from || !to || !Array.isArray(points) || points.length < 2) return null;
     const coordinates: [number, number][] = [];
     let distanceKm = 0;
@@ -67,7 +82,9 @@ function localJourney(sections: Section[]): RouteSegment[] | null {
 
   // Do not store reverse-geocoded addresses in the shared cache. The caller knows the endpoints.
   segments[0].from.name = "";
-  segments[segments.length - 1].to.name = "";
+  const last = segments[segments.length - 1];
+  last.to.name = "";
+  delete last.waitTimeMinutes;
   return segments;
 }
 

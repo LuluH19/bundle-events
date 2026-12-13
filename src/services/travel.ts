@@ -5,7 +5,8 @@ import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 import { airports } from "@/src/utils/constants/airports";
 import { priceEstimate, findNearest } from "@/src/utils/travel";
 import { stationSearchTime } from "@/src/utils/algorithms/timed-segments";
-import { dateOnly } from "@/src/utils/date";
+import { mainSpan, spanDepartureAt } from "@/src/utils/algorithms/price";
+import { dateOnly, type SearchDateTime } from "@/src/utils/date";
 
 export async function computeOptions(
   from: { name: string; coords: LatLng },
@@ -63,14 +64,18 @@ export async function computeOptions(
 export async function fetchFlightInfo(
   from: LatLng,
   to: LatLng,
-  departISO?: string
+  departISO?: string,
+  option?: RouteOption,
+  search?: SearchDateTime | null
 ): Promise<FlightInfo[]> {
   const dep = findNearest(from, airports);
   const arr = findNearest(to, airports);
   if (dep.id === arr.id) return [];
   try {
     const params = new URLSearchParams({ origin: dep.iataCode, destination: arr.iataCode });
-    if (departISO) params.set("departure_at", dateOnly(departISO));
+    const flight = option && mainSpan(option);
+    const departure = option && flight && search ? spanDepartureAt(option, flight, search) : departISO;
+    if (departure) params.set("departure_at", dateOnly(departure));
     const res = await fetch(`/api/flights/search?${params}`);
     if (!res.ok) return [];
     const data = await res.json();

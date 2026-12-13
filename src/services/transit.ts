@@ -4,11 +4,11 @@ type Place = RouteSegment["from"];
 
 export async function fetchLocalTransit(from: Place, to: Place): Promise<RouteSegment[]> {
   const params = new URLSearchParams({
-    fromLat: String(from.coords.lat), fromLng: String(from.coords.lng),
-    toLat: String(to.coords.lat), toLng: String(to.coords.lng),
+    fromLat: from.coords.lat.toFixed(4), fromLng: from.coords.lng.toFixed(4),
+    toLat: to.coords.lat.toFixed(4), toLng: to.coords.lng.toFixed(4),
   });
   try {
-    const response = await fetch(`/api/transit?${params}`, { signal: AbortSignal.timeout(7000) });
+    const response = await fetch(`/api/transit?${params}`, { signal: AbortSignal.timeout(2500) });
     if (!response.ok) return [];
     const { segments }: { segments: RouteSegment[] } = await response.json();
     if (!segments?.some(s => s.localMode)) return [];

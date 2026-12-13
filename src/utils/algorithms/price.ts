@@ -1,5 +1,6 @@
 import type { PriceLeg, PriceQuote, PriceSource, RouteOption, RouteSegment, TransportMode } from "@/src/types";
 import { pricesConfig } from "@/src/config/prices";
+import { AIRPORT_CHECKIN_MIN } from "@/src/utils/constants/airports";
 import { segmentMinutes } from "./segments";
 import { priceEstimate } from "@/src/utils/travel";
 
@@ -219,11 +220,12 @@ export function spanDepartureAt(
   search: { iso: string; represents: "departure" | "arrival" }
 ): string {
   const base = spanDepartureTime(search.iso, search.represents, option.durationMin);
-  if (span.start === 0 || (search.represents === "arrival" && option.accessMode !== "transit")) return base;
+  if (span.mode !== "plane" && span.start === 0) return base;
   const d = new Date(base);
   if (Number.isNaN(d.getTime())) return base;
   const before = segmentMinutes(option.route.segments.slice(0, span.start));
-  d.setMinutes(d.getMinutes() + Math.round(before));
+  const checkIn = span.mode === "plane" ? AIRPORT_CHECKIN_MIN : 0;
+  d.setMinutes(d.getMinutes() + Math.round(before) + checkIn);
   return formatLocal(d);
 }
 

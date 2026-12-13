@@ -2,7 +2,7 @@ import type { FlightInfo, RouteOption, RouteSegment, TrainJourney } from "@/src/
 import { dateOnly, DEFAULT_OUTBOUND_TIME, DEFAULT_RETURN_TIME } from "@/src/utils/date";
 import { segmentMinutes } from "./segments";
 import { localModeFor } from "@/src/utils/sncf-display";
-import { AIRPORT_CHECKIN_MIN, AIRPORT_EXIT_MIN } from "@/src/utils/algorithms/routing";
+import { AIRPORT_CHECKIN_MIN, AIRPORT_EXIT_MIN } from "@/src/utils/constants/airports";
 
 export function addMinutesToIso(iso: string, minutes: number): string {
   if (!iso) return "";
@@ -180,7 +180,7 @@ export function resolveTimedSegments(params: TimedSegmentsParams): RouteSegment[
 
   const steps = rawSegments.map((seg, i) => {
     const next = rawSegments[i + 1];
-    if (next?.mode === "plane") return { ...seg, waitTimeMinutes: AIRPORT_CHECKIN_MIN };
+    if (next?.mode === "plane") return { ...seg, waitTimeMinutes: (seg.waitTimeMinutes ?? 0) + AIRPORT_CHECKIN_MIN };
     if (seg.mode === "plane" && next) return { ...seg, waitTimeMinutes: AIRPORT_EXIT_MIN };
     if (next && !seg.access && !next.access && !seg.localMode && !next.localMode &&
       seg.mode !== "walking" && next.mode !== "walking" && seg.mode !== "car" && next.mode !== "car") {

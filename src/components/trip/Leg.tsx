@@ -146,7 +146,7 @@ export function SegmentList({
       {segments.map((seg, i) => {
         const next = segments[i + 1];
         const isChange =
-          (seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0) ||
+          (!!next && seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0) ||
           (!!next && (!seg.access || seg.localMode) && (!next.access || next.localMode) && seg.mode !== "walking" && next.mode !== "walking" && seg.mode !== "car" && next.mode !== "car");
         const label =
           seg.label ||
@@ -196,7 +196,7 @@ export function SegmentList({
               </div>
               {isChange && (
                 <span className="mt-1 flex flex-wrap items-center gap-1.5 rounded-lg bg-billet-soft px-2.5 py-1.5 text-[12px] font-semibold text-ink">
-                  <span>Changement à {seg.to.name}</span>
+                  <span>{walk || seg.mode === "car" ? "Attente à" : "Changement à"} {seg.to.name}</span>
                   {waitTime != null && waitTime > 0 && (
                     <span className="font-mono text-slate-600">· {formatDuration(waitTime)} d&apos;attente</span>
                   )}

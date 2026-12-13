@@ -7,7 +7,7 @@ export function isEmptySegment(seg: Pick<RouteSegment, "distanceKm" | "durationM
 }
 
 export function removeEmptySegments(segments: RouteSegment[]): RouteSegment[] {
-  const kept = segments.filter((s) => (s.access && (s.waitTimeMinutes || s.durationMinutes > 0)) || !isEmptySegment(s));
+  const kept = segments.filter((s) => s.waitTimeMinutes || s.localMode || !isEmptySegment(s));
   if (kept.length > 0) return kept;
   const longest = segments.reduce<RouteSegment | undefined>((a, b) => (!a || b.distanceKm > a.distanceKm ? b : a), undefined);
   return longest ? [longest] : [];

@@ -24,6 +24,8 @@ export interface CachedOptions<T> {
   provider: ApiProvider;
   /** Normalised request identity, without secrets. Prefixed with the provider. */
   key: string;
+  /** Keep precise location data out of the persistent Supabase cache. */
+  memoryOnly?: boolean;
   ttlMs: number;
   /** How long past expiry the entry may still be served when the provider is unavailable. */
   staleMs: number;
@@ -69,7 +71,7 @@ export function cached<T>(opts: CachedOptions<T>): Promise<CachedResult<T>> {
 }
 
 async function resolveEntry<T>(opts: CachedOptions<T>, key: string, mem: Entry | undefined): Promise<CachedResult<T>> {
-  const stored = await readStore(key);
+  const stored = opts.memoryOnly ? null : await readStore(key);
   const known = fresher(mem, stored);
   const now = Date.now();
 
@@ -94,7 +96,7 @@ async function resolveEntry<T>(opts: CachedOptions<T>, key: string, mem: Entry |
   if ((opts.shouldStore ?? isNonEmpty)(data)) {
     const entry = { data, expiresAt: Date.now() + opts.ttlMs };
     remember(key, entry);
-    void writeStore(key, opts.provider, entry);
+    if (!opts.memoryOnly) void writeStore(key, opts.provider, entry);
   }
   return { data, status: "miss" };
 }

@@ -337,7 +337,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
           jobs.push(fetchTrainInfo(departure.coords, venue.coords, search.iso, search.represents, outbound).then((j) => !cancelled && setOutboundTrains(j)));
         }
         if (needPlane) {
-          jobs.push(fetchFlightInfo(departure.coords, venue.coords, checkin).then((f) => !cancelled && setOutboundFlights(f)));
+          jobs.push(fetchFlightInfo(departure.coords, venue.coords, checkin, outbound, search).then((f) => !cancelled && setOutboundFlights(f)));
         }
         return Promise.all(jobs);
       })
@@ -366,7 +366,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
           jobs.push(fetchTrainInfo(venue.coords, departure.coords, search.iso, search.represents, ret).then((j) => !cancelled && setReturnTrains(j)));
         }
         if (needPlane) {
-          jobs.push(fetchFlightInfo(venue.coords, departure.coords, returnDate).then((f) => !cancelled && setReturnFlights(f)));
+          jobs.push(fetchFlightInfo(venue.coords, departure.coords, returnDate, ret, search).then((f) => !cancelled && setReturnFlights(f)));
         }
         return Promise.all(jobs);
       })

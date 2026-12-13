@@ -40,5 +40,6 @@ export function segmentColor(segment: Pick<RouteSegment, "mode" | "localMode">):
 }
 
 export function segmentLabel(segment: RouteSegment): string {
+  if (segment.localMode === "bus" && (!segment.label || segment.label === "Bus")) return "Bus urbain";
   return segment.localMode && segment.label ? segment.label : MODE_SHORT[segment.mode];
 }
