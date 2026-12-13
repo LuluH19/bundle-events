@@ -81,6 +81,7 @@ export interface HomeViewProps {
   setVenueSearch: (v: string) => void;
   venueResults: Venue[];
   venueSearching: boolean;
+  venueError: string;
   venueManual: boolean;
   onVenueManual: (manual: boolean) => void;
   /** `category`: the « Des idées de sortie » filter (id, or `Tout`), sent only for `home_ideas` picks. */

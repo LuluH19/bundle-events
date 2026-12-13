@@ -1,9 +1,19 @@
+type SncfCoord = { lat: string | number; lon: string | number };
+
+interface SncfPlace {
+  name: string;
+  coord?: SncfCoord;
+  address?: { coord?: SncfCoord };
+  stop_area?: { name: string; coord?: SncfCoord };
+  stop_point?: { platform_code?: string; coord?: SncfCoord };
+}
+
 export interface SNCFSection {
   type: string;
   departure_date_time?: string;
   arrival_date_time?: string;
-  from?: { name: string; stop_area?: { name: string }; stop_point?: { platform_code?: string } };
-  to?: { name: string; stop_area?: { name: string }; stop_point?: { platform_code?: string } };
+  from?: SncfPlace;
+  to?: SncfPlace;
   stop_date_times?: { stop_point?: { platform_code?: string } }[];
   geojson?: { coordinates: [number, number][] };
   links?: { type?: string; id?: string }[];

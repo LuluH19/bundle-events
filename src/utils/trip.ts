@@ -1,5 +1,5 @@
 import type { HotelMapItem, RouteOption, RouteSegment, TransportMode, TripTotal } from "@/src/types";
-import { MODE_SHORT } from "@/src/utils/constants/transport";
+import { MODE_SHORT, segmentLabel } from "@/src/utils/constants/transport";
 import { isSameDayTrip } from "@/src/utils/date";
 
 const VEHICLES: TransportMode[] = ["plane", "train", "bus"];
@@ -21,6 +21,9 @@ export function transferLabel(option: RouteOption): string {
 }
 
 export function modeSummary(option: RouteOption): string {
+  if (option.route.segments.some(s => s.localMode)) {
+    return option.route.segments.filter(s => s.mode !== "walking").map(segmentLabel).join(" + ");
+  }
   const counts = new Map<TransportMode, number>();
   option.route.segments.forEach((s) => counts.set(s.mode, (counts.get(s.mode) ?? 0) + 1));
   const parts = SUMMARY_ORDER.filter((m) => counts.get(m)).map((m) => {

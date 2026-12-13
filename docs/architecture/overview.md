@@ -13,6 +13,7 @@ src/
 │   ├── trip/   # briques des écrans voyage/réserver (panneaux, étapes, carte)
 │   └── layout/ # Header
 ├── config/     # configurations d'APIs + variables d'env
+├── hooks/      # recherches, choix du voyage, persistance et session côté client
 ├── lib/        # clients tiers (supabase, email)
 ├── services/   # couche de récupération de données (appelée par le client)
 ├── styles/     # thème + globals (Tailwind v4)
@@ -22,19 +23,18 @@ src/
     └── constants/  # datasets statiques (airports, venues, bus-stations, bus-network)
 ```
 
-> ⚠️ `AGENTS.md` mentionne `src/hooks/` : **ce dossier n'existe pas**. Aucun hook personnalisé — toute la logique à état vit dans `src/components/BundleBuilder.tsx` avec les hooks React natifs.
-
 ## Flux de données
 
 ```
 BundleBuilder (client)
-  → services/*.ts (fetch vers /api/*)
-    → app/api/*/route.ts (serveur)
-      → adapters/*.ts (mapping)
-        → API externe (LiteAPI, SNCF, Mapbox, …)
+  → hooks/*.ts
+    → services/*.ts ou fetch vers /api/*
+      → app/api/*/route.ts (serveur)
+        → adapters/*.ts (mapping)
+          → API externe (LiteAPI, SNCF, Mapbox, …)
 ```
 
-Le composant **`BundleBuilder.tsx`** orchestre les pages de voyage (`/[uuid]/**`) : il détient l'état du voyage, hydrate depuis Supabase, persiste et rend l'étape courante (les vues `TripView`, `BookView`, panneaux et modales sont chargés à la demande). La page d'accueil `/` s'appuie sur **`HomeClient.tsx`** accompagné de composants serveur (`Header`, `HeroBackground`, `Footer`, idées d'événements pré-rendues en ISR 6 h) pour garder un premier chargement léger.
+Le composant **`BundleBuilder.tsx`** orchestre les pages de voyage (`/[uuid]/**`) : il coordonne [les cinq hooks du voyage](./state-and-persistence.md), assemble le résumé et rend l'étape courante (les vues `TripView`, `BookView`, panneaux et modales sont chargés à la demande). La page d'accueil `/` s'appuie sur **`HomeClient.tsx`** accompagné de composants serveur (`Header`, `HeroBackground`, `Footer`, idées d'événements pré-rendues en ISR 6 h) pour garder un premier chargement léger.
 
 ## Mesure d'audience
 
