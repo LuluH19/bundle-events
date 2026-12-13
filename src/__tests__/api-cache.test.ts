@@ -72,6 +72,7 @@ describe("api-cache", () => {
       vi.advanceTimersByTime(11 * MIN);
       const res = await cached({ ...base, fetcher: () => Promise.reject(new Error("503")) });
       expect(res).toEqual({ data: ["old"], status: "stale" });
+      expect(logApiDegraded).toHaveBeenCalledWith("sncf", "error", true);
     } finally {
       warn.mockRestore();
     }

@@ -62,8 +62,9 @@ export const VENUE_ALIASES: Readonly<Record<string, string>> = {
   "park and suites arena": "Sud de France Arena",
   "arena montpellier": "Sud de France Arena",
 
-  // Stade de Bordeaux (ex Matmut Atlantique)
-  "nouveau stade de bordeaux": "Matmut Atlantique",
+  // Stade Atlantique (Bordeaux, ex Matmut Atlantique)
+  "matmut atlantique": "Stade Atlantique",
+  "nouveau stade de bordeaux": "Stade Atlantique",
 
   // Allianz Riviera (Nice)
   "stade de nice": "Allianz Riviera",

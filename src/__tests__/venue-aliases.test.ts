@@ -97,6 +97,7 @@ describe("VENUE_ALIASES & resolveVenueAlias (issue #191)", () => {
     ["Stade des Lumières", "Groupama Stadium"],
     ["Parc OL", "Groupama Stadium"],
     ["Pierre-Mauroy", "Stade Pierre-Mauroy"],
+    ["Matmut Atlantique", "Stade Atlantique"],
     ["Île Seguin", "La Seine Musicale"],
   ])("résout %s -> %s", (input, expected) => {
     expect(resolveVenueAlias(input)).toBe(expected);
@@ -241,12 +242,24 @@ describe("searchEventsAndVenues — alias, Ticketmaster et logging d'erreur (iss
 
   it("rejette une réponse Ticketmaster 200 mal formée ou enveloppe d'erreur sans la mettre en cache", async () => {
     vi.stubEnv("TICKETMASTER_API_KEY", "tm-key");
+    const adapter = new TicketmasterEventAdapter();
+    for (const badPayload of [
+      { _embedded: { events: { bad: true } } },
+      { _embedded: {} },
+      { page: { totalElements: 1 } },
+      { fault: { faultstring: "Unexpected error" } },
+      { error: "unavailable" },
+    ]) {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(badPayload), { status: 200 }));
+      await expect(adapter.searchEvents({ query: "Orelsan" })).rejects.toThrow("Ticketmaster error");
+    }
+
     let tmCalls = 0;
     fetchMock.mockImplementation((url) => {
       if (url.includes("app.ticketmaster.com")) {
         tmCalls += 1;
-        if (tmCalls === 1) return jsonResponse({ _embedded: { events: { bad: true } } }, 200);
-        if (tmCalls === 2) return jsonResponse({ fault: { faultstring: "Unexpected error" } }, 200);
+        if (tmCalls === 1) return jsonResponse({ page: { totalElements: 1 } }, 200);
+        if (tmCalls === 2) return jsonResponse({ error: "unavailable" }, 200);
         return jsonResponse(ticketmasterOrelsan, 200);
       }
       if (url.includes("api.mapbox.com")) return jsonResponse({ features: [] });

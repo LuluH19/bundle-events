@@ -108,6 +108,10 @@ function degrade<T>(provider: ApiProvider, reason: ApiDegradedReason, stale: Ent
     try {
       const detail = cause ? `: ${sanitizeErrorMessage(cause)}` : "";
       console.warn(`[api-cache] ${provider} degraded (${reason}, stale=${!!stale})${detail}`);
+    } catch {
+      // logging must never break a request
+    }
+    try {
       logApiDegraded(provider, reason, !!stale);
     } catch {
       // logging must never break a request

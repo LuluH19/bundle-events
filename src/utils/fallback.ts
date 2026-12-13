@@ -10,10 +10,10 @@ export interface FallbackResult<T> {
 
 export type FallbackErrorHandler = (name: string, error: unknown) => void | Promise<void>;
 
-const SECRET_NAME = "(?:[a-z0-9_-]{0,32}(?:api[_-]?key|apikey|token|secret|password)|key|auth)";
-const SECRET_KV = new RegExp(`((?:^|[?&\\s"'({[,;])${SECRET_NAME}\\s*=\\s*)[^&\\s"'\\x60,;}\\])]+`, "gi");
+const SECRET_NAME = "(?:[a-z0-9_-]{0,32}(?:api[_-]?key|apikey|secret[_-]?key|private[_-]?key|access[_-]?key|token|secret|password)|key|auth)";
+const SECRET_KV = new RegExp(`((?:^|[?&\\s"'({[,;])${SECRET_NAME}\\s*=\\s*["'\\x60]?)[^&\\s"'\\x60,;}\\])]+`, "gi");
 const SECRET_COLON = new RegExp(
-  `((?:^|[\\s"'({[,;])"?(?:[a-z0-9_-]{0,32}(?:api[_-]?key|apikey|token|secret|password)|authorization)"?\\s*:\\s*(?:(?:Bearer|Basic)\\s+)?"?)[^"\\s,;}\\])]+`,
+  `((?:^|[\\s"'({[,;])["']?(?:[a-z0-9_-]{0,32}(?:api[_-]?key|apikey|secret[_-]?key|private[_-]?key|access[_-]?key|token|secret|password)|authorization)["']?\\s*:\\s*["']?(?:(?:Bearer|Basic|Token)\\s+)?)[^"'\\s,;}\\])]+`,
   "gi"
 );
 const BEARER_AUTH = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi;

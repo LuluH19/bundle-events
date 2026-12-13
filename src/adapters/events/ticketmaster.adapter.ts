@@ -148,16 +148,27 @@ function parseTicketmasterPayload(data: unknown): TicketmasterEvent[] {
     throw new Error("Ticketmaster error: invalid response");
   }
   const body = data as Record<string, unknown>;
-  if ("fault" in body || "errors" in body) {
+  if ("fault" in body || "errors" in body || "error" in body) {
     throw new Error("Ticketmaster error: provider error envelope");
   }
   const embedded = body._embedded;
-  if (embedded === undefined) return [];
+  if (embedded === undefined) {
+    const page = body.page;
+    if (page !== undefined) {
+      if (!page || typeof page !== "object" || Array.isArray(page)) {
+        throw new Error("Ticketmaster error: invalid page metadata");
+      }
+      const total = (page as Record<string, unknown>).totalElements;
+      if (typeof total === "number" && total > 0) {
+        throw new Error("Ticketmaster error: missing _embedded for non-empty page");
+      }
+    }
+    return [];
+  }
   if (!embedded || typeof embedded !== "object" || Array.isArray(embedded)) {
     throw new Error("Ticketmaster error: invalid _embedded payload");
   }
   const events = (embedded as Record<string, unknown>).events;
-  if (events === undefined) return [];
   if (!Array.isArray(events)) {
     throw new Error("Ticketmaster error: invalid events collection");
   }
