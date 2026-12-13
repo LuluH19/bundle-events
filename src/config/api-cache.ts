@@ -1,5 +1,6 @@
 export type ApiProvider =
   | "sncf"
+  | "sncf-transit"
   | "liteapi"
   | "travelpayouts"
   | "overpass"
@@ -36,9 +37,17 @@ export const apiCacheConfig = {
   breaker: { failureThreshold: 3, cooldownMs: MIN },
   /** Minimum gap between two identical "degraded" logs (provider + reason). */
   degradedLogIntervalMs: MIN,
+  /**
+   * Providers that spend another provider's API key. Each call also counts against that
+   * provider's daily limit, and stops at this share of it so the parent keeps headroom.
+   */
+  sharedQuotas: {
+    "sncf-transit": { provider: "sncf", share: 0.8 },
+  } as Partial<Record<ApiProvider, { provider: ApiProvider; share: number }>>,
   /** Optional daily upstream-call quotas. Unset = unlimited (calls are still counted). */
   dailyLimits: {
     sncf: dailyLimit(process.env.API_DAILY_LIMIT_SNCF),
+    "sncf-transit": dailyLimit(process.env.API_DAILY_LIMIT_SNCF_TRANSIT),
     liteapi: dailyLimit(process.env.API_DAILY_LIMIT_LITEAPI),
     travelpayouts: dailyLimit(process.env.API_DAILY_LIMIT_TRAVELPAYOUTS),
     overpass: dailyLimit(process.env.API_DAILY_LIMIT_OVERPASS),
@@ -52,6 +61,7 @@ export const apiCacheConfig = {
   policies: {
     stations: { ttlMs: 7 * DAY, staleMs: 30 * DAY },
     routeGeometry: { ttlMs: 7 * DAY, staleMs: 30 * DAY },
+    localTransit: { ttlMs: 6 * HOUR, staleMs: DAY },
     trainTimetable: { ttlMs: 10 * MIN, staleMs: 2 * HOUR },
     trainDuration: { ttlMs: 6 * HOUR, staleMs: 30 * DAY },
     flights: { ttlMs: 3 * HOUR, staleMs: DAY },

@@ -132,15 +132,16 @@ export function getBookingLinks(
     if (link) links.push(link);
   }
 
-  // Nothing bookable resolved -> fall back to a whole-trip driving itinerary.
+  // A station-to-station journey can consist entirely of suburban lines.
   if (!links.length && dep && arr) {
+    const local = segments.some(s => s.localMode);
     const p = new URLSearchParams({
       api: "1",
       origin: coordStr(dep.coords),
       destination: coordStr(arr.coords),
-      travelmode: "driving",
+      travelmode: local ? "transit" : "driving",
     });
-    links.push({ href: `https://www.google.com/maps/dir/?${p}`, provider: "Google Maps", external: true, mode: "car" });
+    links.push({ href: `https://www.google.com/maps/dir/?${p}`, provider: "Google Maps", external: true, mode: local ? option.mode : "car" });
   }
 
   return links;

@@ -6,7 +6,7 @@ import type {
 } from "@/src/types";
 import { captureEvent } from "@/src/lib/consent";
 import { outboundSearch, returnSearch } from "@/src/utils/date";
-import { followPreference, pickOption } from "@/src/utils/algorithms/recommend";
+import { followPreference, pickOption, restoreOptionId } from "@/src/utils/algorithms/recommend";
 import type { TripCache } from "@/src/utils/trip-cache";
 
 type Direction = "outbound" | "return";
@@ -63,13 +63,13 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
   const pricesKey = useRef((outbound ? cached?.outPricesKey : cached?.retPricesKey) ?? "");
   const selected = options.find((o) => o.id === selectedId) ?? null;
   const pendingId = selected ? undefined : selectedId ?? undefined;
-  const needTrain = selected?.route.segments.some((s) => s.mode === "train");
+  const needTrain = selected?.mode === "train";
   const needPlane = selected?.mode === "plane";
   const optionId = selected?.id;
   const [timesRevision, invalidateTimes] = useReducer((revision: number) => revision + 1, 0);
 
   useEffect(() => {
-    if (!enabled || !from || !to || optionId === undefined || (!needTrain && !needPlane)) return;
+    if (!enabled || !from || !to || !selected || optionId === undefined || (!needTrain && !needPlane)) return;
     const key = outbound ? `${optionId}|${date}|${time}` : `${optionId}|${date}|${time}|${dayTrip ? minTime : ""}`;
     if (timesKey.current === key) return;
     let cancelled = false;
@@ -79,10 +79,10 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
         if (cancelled) return;
         const jobs: Promise<unknown>[] = [];
         if (needTrain && search) {
-          jobs.push(fetchTrainInfo(from.coords, to.coords, search.iso, search.represents).then((j) => !cancelled && setTrains(j)));
+          jobs.push(fetchTrainInfo(from.coords, to.coords, search.iso, search.represents, selected).then((j) => !cancelled && setTrains(j)));
         }
         if (needPlane) {
-          jobs.push(fetchFlightInfo(from.coords, to.coords, date).then((f) => !cancelled && setFlights(f)));
+          jobs.push(fetchFlightInfo(from.coords, to.coords, date, selected, search).then((f) => !cancelled && setFlights(f)));
         }
         return Promise.all(jobs);
       })
@@ -93,7 +93,7 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
     return () => {
       cancelled = true;
     };
-  }, [enabled, from, to, optionId, needTrain, needPlane, outbound, direction, date, time, dayTrip, minTime, timesRevision]);
+  }, [enabled, from, to, selected, optionId, needTrain, needPlane, outbound, direction, date, time, dayTrip, minTime, timesRevision]);
 
   function select(id: string | null) {
     timesKey.current = "";
@@ -138,7 +138,7 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
   function receive(list: RouteOption[]) {
     if (pendingId && !list.length) return;
     setOptions(list);
-    setSelectedId((prev) => prev && list.some((o) => o.id === prev) ? prev : pickOption(list, preference ?? "fast")?.id ?? null);
+    setSelectedId((prev) => restoreOptionId(list, prev, preference ?? "fast"));
   }
 
   function restore(option: RouteOption | null) {

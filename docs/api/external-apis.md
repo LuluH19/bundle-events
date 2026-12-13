@@ -16,7 +16,7 @@
 | **Overpass** | Hôtels OSM sans prix (secours de LiteAPI) | `adapters/hotels/overpass.adapter.ts` |
 | **OSRM** | Itinéraires route/marche (secours de Mapbox Directions) | `services/road-routing.ts` |
 | **OpenRailRouting** | Géométrie rail | `algorithms/routing.ts`, `/api/trains/route-geometry` |
-| **SNCF** | Gares, trajets trains, sections/arrêts | `/api/stations`, `/api/trains/*` |
+| **SNCF** | Gares, trajets trains, sections/arrêts, accès urbains entre deux coordonnées (`/coverage/sncf/journeys`, selon la couverture locale) | `/api/stations`, `/api/trains/*`, `/api/transit` |
 | **GTFS FlixBus / BlaBlaCar Bus** (transport.data.gouv.fr) | Arrêts et horaires des cars longue distance | `scripts/sync-bus-gtfs.mjs`, `/api/buses/search` |
 | **Travelpayouts** (Aviasales) | Prix des vols | `/api/flights/search`, `services/prices.ts` |
 | **Trainline** | Deep-link de réservation. Prix du jour via `journey-search` seulement avec `TRAINLINE_LIVE_PRICES=true` : l'endpoint est protégé par DataDome (403 depuis les IP serveur, dont Vercel). Les appels serveur utilisent `User-Agent: Mozilla/5.0`, sans se faire passer pour un navigateur | `/api/booking/train`, `/api/prices/train`, `adapters/prices/trainline.adapter.ts` |

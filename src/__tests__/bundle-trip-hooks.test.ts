@@ -82,8 +82,8 @@ describe("useRouteOptions", () => {
     expect(quoteOptions).toHaveBeenCalledTimes(2);
     expect(quoteOptions).toHaveBeenCalledWith(cached.outboundOptions, { iso: checkin + "T19:00", represents: "arrival" });
     expect(quoteOptions).toHaveBeenCalledWith(cached.returnOptions, { iso: checkin + "T19:00", represents: "departure" });
-    expect(fetchTrainInfo).toHaveBeenCalledWith(departure.coords, venue.coords, checkin + "T19:00", "arrival");
-    expect(fetchFlightInfo).toHaveBeenCalledWith(venue.coords, departure.coords, checkin);
+    expect(fetchTrainInfo).toHaveBeenCalledWith(departure.coords, venue.coords, checkin + "T19:00", "arrival", expect.objectContaining({ mode: "train" }));
+    expect(fetchFlightInfo).toHaveBeenCalledWith(venue.coords, departure.coords, checkin, expect.objectContaining({ mode: "plane" }), expect.anything());
     rerender({ ...params, booked: { return: true } });
     await act(async () => {
       outbound.resolve([train, { ...plane, price: 15 }]);
