@@ -64,7 +64,6 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
   const needTrain = selected?.route.segments.some((s) => s.mode === "train");
   const needPlane = selected?.mode === "plane";
   const optionId = selected?.id;
-  // Editing only the other leg also clears both train lists in the date picker.
   const [timesRevision, invalidateTimes] = useReducer((revision: number) => revision + 1, 0);
 
   useEffect(() => {
@@ -101,7 +100,6 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
     setFlights([]);
   }
 
-  // A manual choice or booking made while quotes are pending must win.
   const applyQuotes = useEffectEvent((quoted: RouteOption[]) => {
     setOptions(quoted);
     if (!preference || booked[direction]) return;
@@ -109,7 +107,6 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
     if (next && next !== selectedId) select(next);
   });
 
-  // Receiving quotes changes the array identity, but must not start another request.
   const currentOptions = useEffectEvent(() => options);
   useEffect(() => {
     if (!enabled || !options.length) return;
@@ -142,7 +139,7 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
   }
 
   function restore(option: RouteOption | null) {
-    setOptions(option ? [option] : []);
+    setOptions(option && Array.isArray(option.route?.segments) ? [option] : []);
     setSelectedId(option?.id ?? null);
   }
 

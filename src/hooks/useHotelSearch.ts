@@ -81,7 +81,6 @@ export function useHotelSearch({ cached, venue, checkin, checkout, roundTrip, pr
     return () => {
       cancelled = true;
       clearTimeout(t);
-      // The pending request is dropped (e.g. hotel unchecked): never leave the spinner on.
       setHotelFetching(false);
     };
   }, [venue, checkin, stayCheckout, withHotel]);

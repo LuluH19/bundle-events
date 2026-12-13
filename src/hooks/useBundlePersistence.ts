@@ -29,7 +29,6 @@ export function useBundlePersistence({
 }: PersistenceParams) {
   const router = useRouter();
   const [hydrated, setHydrated] = useState(!uuid || !!cached);
-  // The saved bundle could not be read: never autosave the empty state over it.
   const [loadFailed, setLoadFailed] = useState(false);
   const [composing, setComposing] = useState(false);
   const {
@@ -70,7 +69,6 @@ export function useBundlePersistence({
     if (!uuid || hydrated) return;
     let cancelled = false;
     async function load(id: string) {
-      // Let Strict Mode dispose of the first effect before starting the request.
       await Promise.resolve();
       if (cancelled) return;
       try {
@@ -112,7 +110,6 @@ export function useBundlePersistence({
     [uuid]
   );
 
-  // Capture keys and results together, including searches completed during createBundle.
   const liveTripRef = useRef<{ buildSnapshot: () => BundleSnapshot; cache: CacheData } | null>(null);
   useEffect(() => {
     liveTripRef.current = { buildSnapshot, cache: getCache() };

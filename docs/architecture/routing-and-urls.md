@@ -33,7 +33,7 @@ Sur les pages avec UUID, le segment de l’URL détermine la prop `step` de `Bun
 
 `go(step)` dans `useBundlePersistence` met l'état en cache (`writeTripCache`), sauvegarde le snapshot en arrière-plan puis fait `router.push(pathFor(step))` → chaque changement d'étape est un changement de route : `BundleBuilder` est démonté/remonté et se réhydrate depuis le cache mémoire (sinon depuis Supabase).
 
-L'uuid est créé au clic sur « Voir mon voyage » (`handleCompose` → `createBundle` → `router.push('/{id}/voyage')`).
+Sur `/`, `HomeClient` crée l’UUID au clic sur « Voir mon voyage » (`createBundle`), remplit le cache et ouvre `/{id}/voyage`. Sur `/{uuid}`, le même bouton appelle `go("trip")` et garde l’UUID existant.
 
 ## Progression
 

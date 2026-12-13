@@ -46,7 +46,11 @@ C'est l'unique objet persisté (JSONB) dans Supabase (voir [schéma](../database
 
 ## Hydratation
 
-Au montage, `readTripCache(uuid)` (`src/utils/trip-cache.ts`, cache mémoire côté client) fournit l'état si on vient d'une autre étape de la même session : snapshot, options aller/retour, hôtels, horaires et les clés de calcul (`optionsKey`, `hotelsKey`, `outTimesKey`, `retTimesKey`, `outPricesKey`, `retPricesKey`). Les effets de calcul sautent la requête quand la clé n'a pas changé. Ce que `rememberTrip` écrit dans le cache (données **et** clés) est relevé au même rendu, via `liveTripRef` mis à jour après chaque rendu : une recherche qui se termine pendant la création du bundle ne peut donc pas laisser une clé « déjà chargé » avec une liste vide (cause de l'hôtel non présélectionné en arrivant de l'accueil). Sinon (lien partagé, rechargement) : `fetchBundle(uuid)` recharge tout l'état. Bundle inexistant → redirection `/`. Échec de lecture (réseau, 500) → `loadFailed` : la page s'affiche mais aucune sauvegarde (débounce ou flush de `go()`) n'est envoyée, pour ne jamais écraser le bundle stocké par un état vide.
+Au montage, `readTripCache(uuid)` (`src/utils/trip-cache.ts`, cache mémoire côté client) fournit le snapshot, les options aller/retour, les hôtels, les horaires et les clés de calcul (`optionsKey`, `hotelsKey`, `outTimesKey`, `retTimesKey`, `outPricesKey`, `retPricesKey`). Les effets réutilisent les résultats si la clé correspond. Dans `useBundlePersistence`, `liveTripRef` regroupe le snapshot, les résultats et les clés du même rendu pour que `rememberTrip` écrive un ensemble cohérent.
+
+Sans cache, `fetchBundle(uuid)` recharge le voyage. Si une ancienne option n’a pas de liste `route.segments`, `useRouteLeg` conserve son identifiant pour retrouver le choix au recalcul. Sur la page de modification, la géolocalisation et le domicile automatiques attendent la fin de la lecture et respectent le départ restauré.
+
+Si le voyage n’existe pas, le navigateur revient à `/`. En cas d’échec de lecture (réseau, 500), `loadFailed` bloque la sauvegarde automatique et celle de `go()` pour éviter d’écraser le voyage par un état vide.
 
 ## Persistance et reprise sur erreur
 

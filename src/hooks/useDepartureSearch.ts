@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { DepartureSuggestion, HomeAddress, Location, Step } from "@/src/types";
+import type { DepartureSuggestion, HomeAddress, Location } from "@/src/types";
 import { captureEvent } from "@/src/lib/consent";
 import { reverseGeocode, searchLocation } from "@/src/services/geocoding";
 import { getCurrentCoords, isGeolocationGranted } from "@/src/utils/geolocation";
@@ -11,7 +11,7 @@ const homeSuggestion = (home: HomeAddress): DepartureSuggestion => ({
   displayName: home.label, address: home.address, coords: home.coords,
 });
 
-export function useDepartureSearch(step: Step, departure: Location | null, onChange: (value: Location | null) => void) {
+export function useDepartureSearch(allowAutofill: boolean, departure: Location | null, onChange: (value: Location | null) => void) {
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState("");
   const departureTouchedRef = useRef(false);
@@ -19,9 +19,9 @@ export function useDepartureSearch(step: Step, departure: Location | null, onCha
   const session = useSession();
   const homeAddress = session?.user?.home ?? null;
   const [depSearch, setDepSearch] = useState("");
-  const [depResults, setDepResults] = useState<DepartureSuggestion[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchFailed, setSearchFailed] = useState(false);
+  const [response, setResponse] = useState<{ query: string; results: DepartureSuggestion[] | null } | null>(null);
+  const searching = !departure && !!depSearch.trim() && response?.query !== depSearch;
+  const searchFailed = !departure && response?.query === depSearch && response.results === null;
 
   useEffect(() => {
     if (!depSearch.trim() || departure) return;
@@ -29,13 +29,10 @@ export function useDepartureSearch(step: Step, departure: Location | null, onCha
     const t = setTimeout(async () => {
       try {
         const results = await searchLocation(depSearch);
-        if (!cancelled) setDepResults(results.map(({ displayName, address, coords }) => ({ displayName, address, coords })));
-      } catch {
         if (cancelled) return;
-        setSearchFailed(true);
-        setDepResults([]);
-      } finally {
-        if (!cancelled) setSearching(false);
+        setResponse({ query: depSearch, results: results.map(({ displayName, address, coords }) => ({ displayName, address, coords })) });
+      } catch {
+        if (!cancelled) setResponse({ query: depSearch, results: null });
       }
     }, 150);
     return () => {
@@ -47,12 +44,8 @@ export function useDepartureSearch(step: Step, departure: Location | null, onCha
   function changeQuery(value: string) {
     departureTouchedRef.current = true;
     setGeoError("");
-    if (value !== depSearch || departure) {
-      setSearchFailed(false);
-      setSearching(!!value.trim());
-    }
     setDepSearch(value);
-    if (value.length < 3) setDepResults([]);
+    if (value.length < 3) setResponse(null);
     if (departure) onChange(null);
   }
 
@@ -60,12 +53,9 @@ export function useDepartureSearch(step: Step, departure: Location | null, onCha
     captureEvent("departure_selected", { source });
     onChange({ id: `dep-${Date.now()}`, name: r.displayName.split(",")[0], coords: r.coords, type: "departure", address: r.address });
     setDepSearch(r.displayName);
-    setDepResults([]);
-    setSearching(false);
-    setSearchFailed(false);
+    setResponse(null);
   }
 
-  // A venue can be chosen while geolocation is still pending.
   const selectRef = useRef(select);
   useEffect(() => {
     selectRef.current = select;
@@ -91,12 +81,12 @@ export function useDepartureSearch(step: Step, departure: Location | null, onCha
   const autoLocate = useEffectEvent(() => void handleUseMyPosition("auto"));
   const autoLocateRef = useRef(false);
   useEffect(() => {
-    if (step !== "home" || departure || autoLocateRef.current) return;
+    if (!allowAutofill || departure || autoLocateRef.current) return;
     autoLocateRef.current = true;
     isGeolocationGranted().then((granted) => {
       if (granted && !departureTouchedRef.current) autoLocate();
     });
-  }, [step, departure]);
+  }, [allowAutofill, departure]);
 
   const handlePickDeparture = (r: DepartureSuggestion, source: "search" | "home_address" | "home_address_auto" = "search") => {
     departureTouchedRef.current = true;
@@ -106,23 +96,22 @@ export function useDepartureSearch(step: Step, departure: Location | null, onCha
 
   const pickHome = useEffectEvent((home: HomeAddress) => handlePickDeparture(homeSuggestion(home), "home_address_auto"));
   useEffect(() => {
-    if (step !== "home" || !homeAddress || departureTouchedRef.current) return;
+    if (!allowAutofill || !homeAddress || departureTouchedRef.current) return;
     if (departure && !departureFromGeoRef.current) return;
     pickHome(homeAddress);
-  }, [step, homeAddress, departure]);
+  }, [allowAutofill, homeAddress, departure]);
 
   function clearDeparture() {
     departureTouchedRef.current = true;
     setDepSearch("");
-    setSearching(false);
-    setSearchFailed(false);
+    setResponse(null);
     onChange(null);
   }
 
   return {
     searching, searchFailed,
     fields: {
-      depSearch, depResults, homeAddress, locating, geoError,
+      depSearch, depResults: response?.results ?? [], homeAddress, locating, geoError,
       setDepSearch: changeQuery,
       onPickDeparture: handlePickDeparture,
       onClearDeparture: clearDeparture,

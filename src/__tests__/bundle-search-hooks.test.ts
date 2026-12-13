@@ -5,9 +5,9 @@ import { useDepartureSearch } from "@/src/hooks/useDepartureSearch";
 import { useVenueSearch } from "@/src/hooks/useVenueSearch";
 import { useHotelSearch } from "@/src/hooks/useHotelSearch";
 import { captureEvent } from "@/src/lib/consent";
-import { searchLocation } from "@/src/services/geocoding";
+import { reverseGeocode, searchLocation } from "@/src/services/geocoding";
 import { cachedAddressSearch, searchAddresses, searchEvents } from "@/src/services/events";
-import { isGeolocationGranted } from "@/src/utils/geolocation";
+import { getCurrentCoords, isGeolocationGranted } from "@/src/utils/geolocation";
 import { emptySnapshot, type GeocodingResult, type Location, type Venue } from "@/src/types";
 
 vi.mock("@/src/lib/consent", () => ({ captureEvent: vi.fn() }));
@@ -42,7 +42,7 @@ describe("useDepartureSearch", () => {
     const lyon = { displayName: "Lyon, France", coords, address: "Lyon" };
     vi.mocked(searchLocation).mockReturnValueOnce(first.promise).mockResolvedValueOnce([{ ...lyon, type: "city" }]);
     const change = vi.fn();
-    const { result } = renderHook(() => useDepartureSearch("home", null, change));
+    const { result } = renderHook(() => useDepartureSearch(true, null, change));
     act(() => result.current.fields.setDepSearch("Paris"));
     await tick(149);
     expect(searchLocation).not.toHaveBeenCalled();
@@ -57,11 +57,24 @@ describe("useDepartureSearch", () => {
     expect(captureEvent).toHaveBeenCalledWith("departure_selected", { source: "search" });
   });
 
+  it("still autofills an empty departure once loading has finished", async () => {
+    vi.mocked(isGeolocationGranted).mockResolvedValue(true);
+    vi.mocked(getCurrentCoords).mockResolvedValue(coords);
+    vi.mocked(reverseGeocode).mockResolvedValue("Paris, France");
+    const change = vi.fn();
+    const { rerender } = renderHook((ready) => useDepartureSearch(ready, null, change), { initialProps: false });
+    expect(isGeolocationGranted).not.toHaveBeenCalled();
+    rerender(true);
+    await tick(0);
+    expect(change).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: "Paris", coords }));
+    expect(captureEvent).toHaveBeenCalledExactlyOnceWith("departure_selected", { source: "geolocation_auto" });
+  });
+
   it("does not override typed input when permission arrives late", async () => {
     const permission = Promise.withResolvers<boolean>();
     vi.mocked(isGeolocationGranted).mockReturnValue(permission.promise);
     vi.mocked(searchLocation).mockRejectedValue(new Error("offline"));
-    const { result } = renderHook(() => useDepartureSearch("home", null, vi.fn()), { reactStrictMode: true });
+    const { result } = renderHook(() => useDepartureSearch(true, null, vi.fn()), { reactStrictMode: true });
     act(() => result.current.fields.setDepSearch("Paris"));
     await act(async () => permission.resolve(true));
     await tick(150);
@@ -90,6 +103,20 @@ describe("useVenueSearch", () => {
     await tick(200);
     expect(searchEvents).toHaveBeenCalledTimes(1);
     expect(searchAddresses).toHaveBeenCalledTimes(1);
+  });
+
+  it("only reports failure if every requested source failed", async () => {
+    vi.mocked(searchEvents).mockResolvedValueOnce([event]).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(searchAddresses).mockRejectedValue(new Error("offline"));
+    const { result } = renderHook(() => useVenueSearch("home", "id", vi.fn()));
+    act(() => result.current.fields.setVenueSearch("concert"));
+    await tick(150);
+    expect(result.current.fields.venueResults).toEqual([event]);
+    expect(result.current.searchFailed).toBe(false);
+    act(() => result.current.fields.setVenueSearch("concerts"));
+    await tick(150);
+    expect(result.current.searchFailed).toBe(true);
+    expect(result.current.fields.venueResults).toEqual([]);
   });
 
   it("prefills dates from a link and records one selection even in Strict Mode", () => {

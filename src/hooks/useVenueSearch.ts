@@ -20,14 +20,14 @@ export function useVenueSearch(
   onChange: (venue: Location | null, dates?: DateSelection) => void,
 ) {
   const [venueSearch, setVenueSearch] = useState("");
-  const [venueEvents, setVenueEvents] = useState<Venue[]>([]);
-  const [venueAddresses, setVenueAddresses] = useState<Venue[]>([]);
+  const [venueEvents, setVenueEvents] = useState<Venue[] | null>([]);
+  const [venueAddresses, setVenueAddresses] = useState<Venue[] | null>([]);
   const [venueSearching, setVenueSearching] = useState(false);
   const [venueManual, setVenueManual] = useState(false);
   const venueMetaRef = useRef<{ city: string; provider: string } | null>(null);
-  const [searchFailed, setSearchFailed] = useState(false);
+  const searchFailed = venueAddresses === null && (venueManual || venueEvents === null);
   const venueResults = useMemo(
-    () => venueManual ? venueAddresses : mergeVenueSuggestions(venueEvents, venueAddresses, venueSearch),
+    () => venueManual ? venueAddresses ?? [] : mergeVenueSuggestions(venueEvents ?? [], venueAddresses ?? [], venueSearch),
     [venueManual, venueEvents, venueAddresses, venueSearch],
   );
 
@@ -39,14 +39,10 @@ export function useVenueSearch(
     if (!needEvents && !needAddresses) return;
     const controller = new AbortController();
     const live = () => !controller.signal.aborted;
-    function failed(): Venue[] {
-      if (live()) setSearchFailed(true);
-      return [];
-    }
     const t = setTimeout(() => {
       if (needAddresses) {
         searchAddresses(q)
-          .catch(failed)
+          .catch(() => null)
           .then((r) => {
             if (!live()) return;
             setVenueAddresses(r);
@@ -55,7 +51,7 @@ export function useVenueSearch(
       }
       if (needEvents) {
         searchEvents(q, controller.signal)
-          .catch(failed)
+          .catch(() => null)
           .then((r) => {
             if (!live()) return;
             setVenueEvents(r);
@@ -70,7 +66,6 @@ export function useVenueSearch(
   }, [venueSearch, venueManual]);
 
   const handleVenueSearchChange = (val: string) => {
-    if (val !== venueSearch) setSearchFailed(false);
     setVenueSearch(val);
     const q = val.trim();
     if (q.length < VENUE_SEARCH_MIN_CHARS) {
@@ -81,13 +76,12 @@ export function useVenueSearch(
     }
     const events = cachedEventSearch(q);
     const addresses = cachedAddressSearch(q);
-    if (events) setVenueEvents(events);
-    if (addresses) setVenueAddresses(addresses);
+    if (events || venueEvents === null) setVenueEvents(events ?? []);
+    if (addresses || venueAddresses === null) setVenueAddresses(addresses ?? []);
     setVenueSearching(venueManual ? !addresses : !events);
   };
 
   function resetSearch() {
-    setSearchFailed(false);
     setVenueSearch("");
     setVenueEvents([]);
     setVenueAddresses([]);

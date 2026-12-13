@@ -84,11 +84,6 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
   });
   const { outbound, ret, optionsLoading } = routes.summary;
 
-  const departureSearch = useDepartureSearch(step, departure, (next) => {
-    setDeparture(next);
-    routes.reset(!!(next && venue));
-    setBooked({});
-  });
   const venueSearch = useVenueSearch(step, uuid, (next, eventDates) => {
     setVenue(next);
     if (eventDates) {
@@ -108,8 +103,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
 
   function handleDates(d: DateSelection, track = true) {
     const changed = d.checkin !== dateOnly(checkin) || d.checkout !== dateOnly(checkout);
-    const timesChanged =
-      changed || d.arriveBy !== arriveBy || d.leaveAfter !== leaveAfter;
+    const timesChanged = changed || d.arriveBy !== arriveBy || d.leaveAfter !== leaveAfter;
     if (changed && track) {
       const oneDay = isSameDayTrip(roundTrip, d.checkin, d.checkout);
       captureEvent("dates_selected", {
@@ -137,7 +131,6 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
   };
 
   const handleToggleBooked = (key: BookingKey) => {
-    // Lu hors du setBooked : booking_marked ne part qu'une fois, même en StrictMode.
     const value = !booked[key];
     captureEvent("booking_marked", { item: key, booked: value });
     setBooked((b) => ({ ...b, [key]: value }));
@@ -175,6 +168,12 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
       routes.restore(data);
       hotels.restore(data);
     },
+  });
+
+  const departureSearch = useDepartureSearch(step === "home" && hydrated, departure, (next) => {
+    setDeparture(next);
+    routes.reset(!!(next && venue));
+    setBooked({});
   });
 
   const openPanel = (p: PanelKind) => setPanel(p);
