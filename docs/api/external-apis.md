@@ -45,7 +45,7 @@ Chaque besoin a une source principale et des sources de secours. On passe à la 
 |---|---|---|
 | Événements | Ticketmaster → OpenAgenda → Open Data IDF (les lieux Mapbox POI + Nominatim sont toujours ajoutés en parallèle) | `services/event-search.ts` |
 | Hôtels | LiteAPI → hôtels déjà vus autour de la salle (sans prix) → Overpass | `/api/hotels/search` (en-tête `X-Data-Source`) |
-| Adresse de départ | API Adresse → Mapbox → Nominatim | `services/geocoding.ts` |
+| Adresse de départ | API Adresse → Mapbox → Nominatim (4 s max par appel ; `searchLocation` lève une erreur seulement si tous les géocodeurs appelés échouent) | `services/geocoding.ts` |
 | Adresse inverse | API Adresse → Mapbox → coordonnées brutes | `services/geocoding.ts` |
 | Itinéraire route/marche | Mapbox Directions → OSRM | `services/road-routing.ts` |
 | Carte | Mapbox GL (style `outdoors-v12` : relief, forêts, bâtiments) → MapLibre + OpenFreeMap (sans token, ou si l'API de style Mapbox ne répond pas) | `lib/map-engine.ts` |
