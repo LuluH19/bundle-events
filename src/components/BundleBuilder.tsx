@@ -156,6 +156,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
   const { hydrated, go, canCompose, composing, handleCompose } = useBundlePersistence({
     uuid, step, cached, trip, checkout, booked, hotelOptIn: hotels.hotelOptIn,
     venueMetaRef: venueSearch.venueMetaRef,
+    pendingRouteIds: routes.pendingRouteIds,
     getCache: () => ({ ...routes.getCache(), ...hotels.getCache() }),
     onLoadFailed: routes.loadFailed,
     onRestore(data) {

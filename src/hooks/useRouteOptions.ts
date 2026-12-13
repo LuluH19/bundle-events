@@ -54,13 +54,15 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
   const enabled = params.step !== "home" && !!date;
 
   const [options, setOptions] = useState<RouteOption[]>((outbound ? cached?.outboundOptions : cached?.returnOptions) ?? []);
-  const [selectedId, setSelectedId] = useState((outbound ? cached?.snapshot.outboundOption : cached?.snapshot.returnOption)?.id ?? null);
+  const initialOption = outbound ? cached?.snapshot.outboundOption : cached?.snapshot.returnOption;
+  const [selectedId, setSelectedId] = useState(cached?.pendingRouteIds?.[direction] ?? initialOption?.id ?? null);
   const [trains, setTrains] = useState<TrainJourney[]>((outbound ? cached?.outboundTrains : cached?.returnTrains) ?? []);
   const [flights, setFlights] = useState<FlightInfo[]>((outbound ? cached?.outboundFlights : cached?.returnFlights) ?? []);
   const [pricesLoading, setPricesLoading] = useState(false);
   const timesKey = useRef((outbound ? cached?.outTimesKey : cached?.retTimesKey) ?? "");
   const pricesKey = useRef((outbound ? cached?.outPricesKey : cached?.retPricesKey) ?? "");
   const selected = options.find((o) => o.id === selectedId) ?? null;
+  const pendingId = selected ? undefined : selectedId ?? undefined;
   const needTrain = selected?.route.segments.some((s) => s.mode === "train");
   const needPlane = selected?.mode === "plane";
   const optionId = selected?.id;
@@ -134,6 +136,7 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
   }, [enabled, direction, date, time, dayTrip, minTime, optionsKey, options.length, optionsLoading]);
 
   function receive(list: RouteOption[]) {
+    if (pendingId && !list.length) return;
     setOptions(list);
     setSelectedId((prev) => prev && list.some((o) => o.id === prev) ? prev : pickOption(list, preference ?? "fast")?.id ?? null);
   }
@@ -175,7 +178,7 @@ function useRouteLeg(direction: Direction, params: RouteParams, optionsKey: RefO
   }
 
   return {
-    options, selected, selectedId, trains, flights, pricesLoading, timesKey, pricesKey,
+    options, selected, selectedId, pendingId, trains, flights, pricesLoading, timesKey, pricesKey,
     receive, restore, reset, changeDates, applyPreference, choose,
   };
 }
@@ -187,6 +190,9 @@ export function useRouteOptions(params: RouteParams) {
   const out = useRouteLeg("outbound", params, optionsKey, optionsLoading);
   const back = useRouteLeg("return", params, optionsKey, optionsLoading);
   const pricesLoading = out.pricesLoading || back.pricesLoading;
+  const pendingRouteIds = out.pendingId || back.pendingId
+    ? { outbound: out.pendingId, return: back.pendingId }
+    : undefined;
 
   const receive = useEffectEvent(([outbound, returning]: RouteOption[][]) => {
     out.receive(outbound);
@@ -210,6 +216,7 @@ export function useRouteOptions(params: RouteParams) {
         optionsKey.current = key;
         receive(options);
       })
+      .catch(() => {})
       .finally(() => !cancelled && setOptionsLoading(false));
     return () => {
       cancelled = true;
@@ -242,7 +249,7 @@ export function useRouteOptions(params: RouteParams) {
   }
 
   return {
-    reset, restore, applyPreference, changeDates,
+    reset, restore, applyPreference, changeDates, pendingRouteIds,
     loadFailed: () => setOptionsLoading(false),
     summary: {
       outbound: out.selected, ret: back.selected, optionsLoading, pricesLoading,
@@ -255,7 +262,7 @@ export function useRouteOptions(params: RouteParams) {
       onSelectOutbound: out.choose, onSelectReturn: back.choose,
     },
     getCache: () => ({
-      outboundOptions: out.options, returnOptions: back.options, optionsKey: optionsKey.current,
+      outboundOptions: out.options, returnOptions: back.options, optionsKey: pendingRouteIds ? "" : optionsKey.current,
       outboundTrains: out.trains, returnTrains: back.trains,
       outboundFlights: out.flights, returnFlights: back.flights,
       outTimesKey: out.timesKey.current, retTimesKey: back.timesKey.current,

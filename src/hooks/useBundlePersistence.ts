@@ -15,6 +15,7 @@ interface PersistenceParams {
   step: Step;
   cached: TripCache | null;
   trip: TripSummary;
+  pendingRouteIds?: TripCache["pendingRouteIds"];
   checkout: string;
   booked: BookedState;
   hotelOptIn: boolean;
@@ -25,7 +26,7 @@ interface PersistenceParams {
 }
 
 export function useBundlePersistence({
-  uuid, step, cached, trip, checkout, booked, hotelOptIn, venueMetaRef, getCache, onRestore, onLoadFailed,
+  uuid, step, cached, trip, checkout, booked, hotelOptIn, pendingRouteIds, venueMetaRef, getCache, onRestore, onLoadFailed,
 }: PersistenceParams) {
   const router = useRouter();
   const [hydrated, setHydrated] = useState(!uuid || !!cached);
@@ -93,13 +94,13 @@ export function useBundlePersistence({
   }, [uuid, hydrated, router]);
 
   useEffect(() => {
-    if (!uuid || !hydrated || loadFailed) return;
+    if (!uuid || !hydrated || loadFailed || pendingRouteIds) return;
     const snapshot = buildSnapshot();
     const t = setTimeout(() => {
       updateBundle(uuid, snapshot).catch(() => {});
     }, 600);
     return () => clearTimeout(t);
-  }, [uuid, hydrated, loadFailed, buildSnapshot]);
+  }, [uuid, hydrated, loadFailed, pendingRouteIds, buildSnapshot]);
 
   const pathFor = useCallback(
     (s: Step, id = uuid) => {
@@ -112,7 +113,7 @@ export function useBundlePersistence({
 
   const liveTripRef = useRef<{ buildSnapshot: () => BundleSnapshot; cache: CacheData } | null>(null);
   useEffect(() => {
-    liveTripRef.current = { buildSnapshot, cache: getCache() };
+    liveTripRef.current = { buildSnapshot, cache: { ...getCache(), pendingRouteIds } };
   });
 
   const rememberTrip = useCallback((id: string): BundleSnapshot | null => {
@@ -120,7 +121,7 @@ export function useBundlePersistence({
     if (!live) return null;
     const snapshot = live.buildSnapshot();
     writeTripCache({ ...live.cache, uuid: id, snapshot });
-    return snapshot;
+    return live.cache.pendingRouteIds ? null : snapshot;
   }, []);
 
   const go = useCallback(

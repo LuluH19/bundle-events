@@ -48,7 +48,9 @@ C'est l'unique objet persisté (JSONB) dans Supabase (voir [schéma](../database
 
 Au montage, `readTripCache(uuid)` (`src/utils/trip-cache.ts`, cache mémoire côté client) fournit le snapshot, les options aller/retour, les hôtels, les horaires et les clés de calcul (`optionsKey`, `hotelsKey`, `outTimesKey`, `retTimesKey`, `outPricesKey`, `retPricesKey`). Les effets réutilisent les résultats si la clé correspond. Dans `useBundlePersistence`, `liveTripRef` regroupe le snapshot, les résultats et les clés du même rendu pour que `rememberTrip` écrive un ensemble cohérent.
 
-Sans cache, `fetchBundle(uuid)` recharge le voyage. Si une ancienne option n’a pas de liste `route.segments`, `useRouteLeg` conserve son identifiant pour retrouver le choix au recalcul. Sur la page de modification, la géolocalisation et le domicile automatiques attendent la fin de la lecture et respectent le départ restauré.
+Sans cache, `fetchBundle(uuid)` recharge le voyage. Sur la page de modification, la géolocalisation et le domicile automatiques attendent la fin de la lecture et respectent le départ restauré.
+
+Si une ancienne option n’a pas de liste `route.segments`, `useRouteLeg` conserve son identifiant pour retrouver le choix au recalcul. Pendant ce temps, la sauvegarde automatique et l’écriture avant navigation sont suspendues. Le cache mémoire transmet les identifiants en attente (`pendingRouteIds`) à l’étape suivante sans marquer les options comme chargées. Ces identifiants restent locaux. Si le calcul échoue ou ne donne aucune option pour ce trajet, le voyage enregistré reste intact. Les écritures reprennent après reconstruction ou changement du départ ou du lieu.
 
 Si le voyage n’existe pas, le navigateur revient à `/`. En cas d’échec de lecture (réseau, 500), `loadFailed` bloque la sauvegarde automatique et celle de `go()` pour éviter d’écraser le voyage par un état vide.
 
