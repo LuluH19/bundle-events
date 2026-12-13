@@ -18,8 +18,10 @@ import { venueProvider } from "@/src/utils/analytics";
 import { loadingCopy } from "@/src/utils/loading";
 import { captureEvent } from "@/src/lib/consent";
 import { useCurrentUser, useSession } from "@/src/hooks/useCurrentUser";
-import { CityIdeas, SearchField } from "@/src/components/views/HomeView";
-import { IconCalendar, IconPin, IconSearch, IconTicket } from "@/src/components/ui";
+import { CityIdeas, ComposeButton, DatesField, MissingFieldsNotice, SearchField } from "@/src/components/views/HomeView";
+import { IconPin, IconTicket } from "@/src/components/ui";
+import { missingFields, SEARCH_MIN_CHARS } from "@/src/utils/missing-fields";
+import { useMissingFieldsPrompt } from "@/src/hooks/useMissingFieldsPrompt";
 import type { DateSelection } from "@/src/components/DateRangePicker";
 
 const DateRangePicker = lazy(() => import("@/src/components/DateRangePicker").then((m) => ({ default: m.DateRangePicker })));
@@ -27,7 +29,6 @@ const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({
 const LoadingScreen = lazy(() => import("@/src/components/LoadingScreen").then((m) => ({ default: m.LoadingScreen })));
 
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-const VENUE_SEARCH_MIN_CHARS = 2;
 const VENUE_SEARCH_DEBOUNCE_MS = 150;
 const MY_POSITION = "my-position";
 const HOME = "home";
@@ -117,7 +118,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
 
   useEffect(() => {
     const q = venueSearch.trim();
-    if (q.length < VENUE_SEARCH_MIN_CHARS) return;
+    if (q.length < SEARCH_MIN_CHARS) return;
     const controller = new AbortController();
     const live = () => !controller.signal.aborted;
     const t = setTimeout(async () => {
@@ -363,7 +364,9 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const canCompose = !!(departure && venue && checkin && (!roundTrip || checkout));
+  const missing = missingFields({ departure, venue, checkin, checkout, roundTrip });
+  const canCompose = missing.length === 0;
+  const missingPrompt = useMissingFieldsPrompt(missing, { departureQuery: depSearch, venueQuery: venueSearch, venueManual, roundTrip });
 
   const handleCompose = useCallback(async () => {
     if (!canCompose) return;
@@ -436,11 +439,13 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
         <div className="relative mx-auto max-w-6xl px-4 md:px-8">
           {heroHeading}
 
+          <MissingFieldsNotice message={composing ? "" : missingPrompt.message} />
           <form
             id="search-card"
             onSubmit={(e) => {
               e.preventDefault();
               if (canCompose) void handleCompose();
+              else missingPrompt.prompt();
             }}
             className="mt-8 grid gap-1 rounded-2xl bg-white p-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.5)] md:grid-cols-[1fr_1.2fr_1fr_auto] md:items-center"
           >
@@ -484,6 +489,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
                 setDepSearch("");
                 resetPrewarm();
               }}
+              invalid={missingPrompt.highlighted.includes("departure")}
             />
             <SearchField
               divided
@@ -495,7 +501,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
               query={venueSearch}
               onQuery={(val) => {
                 setVenueSearch(val);
-                if (val.trim().length < VENUE_SEARCH_MIN_CHARS) {
+                if (val.trim().length < SEARCH_MIN_CHARS) {
                   setVenueResults([]);
                   setVenueSearching(false);
                 } else {
@@ -522,6 +528,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
                 hotelResultsRef.current = [];
                 resetPrewarm();
               }}
+              invalid={missingPrompt.highlighted.includes("venue")}
               loading={venueSearching}
               emptyText={venueManual ? "Aucune adresse trouvée. Essaie avec la ville ou le code postal." : "Aucun événement trouvé pour cette recherche."}
               action={
@@ -530,28 +537,8 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
                   : { label: "Tu ne trouves pas ton événement ? Saisis son adresse", onSelect: () => handleVenueManual(true) }
               }
             />
-            <button
-              type="button"
-              onClick={() => setDatesOpen(true)}
-              className="search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-visible:bg-ink group-focus-visible:text-white">
-                <IconCalendar size={18} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[12px] font-semibold text-slate-500">Quand ?</span>
-                <span className={`block truncate text-[16px] font-semibold ${dateLabel ? "text-ink" : "font-medium text-slate-400"}`}>
-                  {dateLabel || "Choisir les dates"}
-                </span>
-              </span>
-            </button>
-            <button
-              type="submit"
-              disabled={!canCompose || composing}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-billet px-6 text-[16px] font-bold text-white transition-colors hover:bg-billet-600 disabled:opacity-45"
-            >
-              <IconSearch size={18} /> {composing ? "Préparation…" : "Voir mon voyage"}
-            </button>
+            <DatesField label={dateLabel} onOpen={() => setDatesOpen(true)} invalid={missingPrompt.highlighted.includes("dates")} />
+            <ComposeButton canCompose={canCompose} composing={composing} />
           </form>
           {geoError && (
             <p role="status" className="mt-3 text-[14px] text-white/85">

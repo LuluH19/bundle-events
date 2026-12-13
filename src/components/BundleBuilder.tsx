@@ -34,6 +34,7 @@ import { cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents }
 import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
 import { createBundle, updateBundle, fetchBundle } from "@/src/services/bundles";
 import { HomeView } from "@/src/components/views/HomeView";
+import { missingFields, SEARCH_MIN_CHARS } from "@/src/utils/missing-fields";
 import type { Panel } from "@/src/components/trip/TripPanels";
 import { loadingCopy } from "@/src/utils/loading";
 import { parseVenueLink } from "@/src/utils/venue-link";
@@ -57,7 +58,6 @@ interface BundleBuilderProps {
 
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-const VENUE_SEARCH_MIN_CHARS = 2;
 const VENUE_SEARCH_DEBOUNCE_MS = 150;
 
 export default function BundleBuilder({ uuid, step, initialIdeas, header, footer, heroBackground }: BundleBuilderProps) {
@@ -260,7 +260,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
 
   useEffect(() => {
     const q = venueSearch.trim();
-    if (q.length < VENUE_SEARCH_MIN_CHARS) return;
+    if (q.length < SEARCH_MIN_CHARS) return;
     const needEvents = !venueManual && !cachedEventSearch(q);
     const needAddresses = !cachedAddressSearch(q);
     if (!needEvents && !needAddresses) return;
@@ -597,7 +597,7 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
   const handleVenueSearchChange = (val: string) => {
     setVenueSearch(val);
     const q = val.trim();
-    if (q.length < VENUE_SEARCH_MIN_CHARS) {
+    if (q.length < SEARCH_MIN_CHARS) {
       setVenueEvents([]);
       setVenueAddresses([]);
       setVenueSearching(false);
@@ -855,7 +855,8 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     [uuid, hydrated, loadFailed, rememberTrip, router, pathFor, roundTrip, withHotel, selectedHotel]
   );
 
-  const canCompose = !!(departure && venue && checkin && (!roundTrip || checkout));
+  const missing = missingFields({ departure, venue, checkin, checkout, roundTrip });
+  const canCompose = missing.length === 0;
   const total = tripTotal({ outbound, ret, hotel: selectedHotel, nights, roundTrip, withHotel });
 
   const handleCompose = useCallback(async () => {
@@ -957,7 +958,8 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
             onClearVenue={handleClearVenue}
             dateLabel={dateLabel}
             onOpenDates={() => openPanel("dates")}
-            canCompose={canCompose}
+            roundTrip={roundTrip}
+            missingFields={missing}
             composing={composing}
             onCompose={handleCompose}
             initialIdeas={initialIdeas}

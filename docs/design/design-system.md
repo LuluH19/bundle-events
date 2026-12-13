@@ -47,7 +47,7 @@ Source unique : `MODE_COLOR` dans `src/utils/constants/transport.ts`, utilisée 
 - `.font-display`, `.eyebrow` (label uppercase 12px, `letter-spacing: 0.12em`), `.scroll-slim`, `.no-scrollbar`.
 - Animations `animate-fade-in`, `animate-sheet-up`, `md:animate-slide-in`, `md:animate-fade-up` (panneaux), désactivées si `prefers-reduced-motion`.
 - Contour de focus clavier bleu (`--color-train`) sur `:focus-visible`. Exception : la liste ouverte d'un `Dropdown` (`.dropdown-list`) n'a pas de contour, l'option active est déjà surlignée et suivie par `aria-activedescendant`.
-- Champs de la barre de recherche (`.search-field`, `globals.css`) : pas de contour bleu. Le champ actif passe en blanc avec un filet `ink` de 2 px et une ombre douce, et sa pastille d'icône passe en `ink` avec l'icône blanche. Même traitement pour le bouton « Quand ? » au focus clavier.
+- Champs de la barre de recherche (`.search-field`, `globals.css`) : pas de contour bleu. Le champ actif passe en blanc avec un filet `ink` de 2 px et une ombre douce, et sa pastille d'icône passe en `ink` avec l'icône blanche. Même traitement pour le bouton « Quand ? » au focus clavier. Un champ signalé manquant par « Voir mon voyage » (`.search-field-missing`, issue #190) garde un filet `ember-ink` de 2 px, même au focus, et le message, au-dessus de la barre pour ne pas passer sous les listes de suggestions, est en blanc sur le fond `nuit`, comme les autres messages de la barre. Le bouton reste rouge mais atténué (`aria-disabled:opacity-45`) : il n'est pas `disabled`, pour pouvoir expliquer ce qui manque.
 
 ## Composants
 

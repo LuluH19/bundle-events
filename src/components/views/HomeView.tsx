@@ -8,13 +8,13 @@ import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
 import { nearestCity } from "@/src/utils/places";
 import { ideaPickedMessage } from "@/src/utils/idea-pick";
+import { MISSING_NOTICE_ID, SEARCH_MIN_CHARS } from "@/src/utils/missing-fields";
 import { Chip, IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 import { ALL_CATEGORIES, ALL_CITIES, EventFilters } from "@/src/components/EventFilters";
 import { featureMajorEvents } from "@/src/utils/algorithms/event-prominence";
 import { useEventDateFilter } from "@/src/hooks/useEventDateFilter";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
-
-const SEARCH_MIN_CHARS = 2;
+import { useMissingFieldsPrompt } from "@/src/hooks/useMissingFieldsPrompt";
 
 const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({ default: m.MyBundles })));
 
@@ -40,6 +40,8 @@ interface SearchFieldProps {
   emptyText?: string;
   action?: SearchAction;
   editable?: boolean;
+  /** Flagged by a blocked « Voir mon voyage »: red outline, described by the notice. */
+  invalid?: boolean;
 }
 
 interface SearchAction {
@@ -48,8 +50,15 @@ interface SearchAction {
   always?: boolean;
 }
 
-export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, action, editable = false }: SearchFieldProps) {
+export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, action, editable = false, invalid = false }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (blurTimer.current) clearTimeout(blurTimer.current);
+    },
+    [],
+  );
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
@@ -94,7 +103,7 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
     <div className="relative min-w-0">
       <div
         onClick={() => inputRef.current?.focus()}
-        className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 ${showValue ? "" : "cursor-text hover:bg-page"} ${divided ? "md:border-l md:border-line" : ""}`}
+        className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 ${showValue ? "" : "cursor-text hover:bg-page"} ${divided ? "md:border-l md:border-line" : ""} ${invalid ? "search-field-missing" : ""}`}
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-within:bg-ink group-focus-within:text-white">
           {icon}
@@ -130,21 +139,25 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
               role="combobox"
               aria-expanded={open}
               aria-controls={`${id}-list`}
+              aria-invalid={invalid || undefined}
+              aria-describedby={invalid ? MISSING_NOTICE_ID : undefined}
               onChange={(e) => {
                 onQuery(e.target.value);
                 setActive(0);
               }}
               autoFocus={editing}
               onFocus={(e) => {
+                // A blur just before (tap on « Voir mon voyage ») must not close the list we reopen.
+                if (blurTimer.current) clearTimeout(blurTimer.current);
                 setFocus(true);
                 if (editing) e.currentTarget.select();
               }}
-              onBlur={() =>
-                setTimeout(() => {
+              onBlur={() => {
+                blurTimer.current = setTimeout(() => {
                   setFocus(false);
                   setEditing(false);
-                }, 150)
-              }
+                }, 150);
+              }}
               onKeyDown={onKeyDown}
               placeholder={placeholder}
               className="w-full bg-transparent text-[16px] font-semibold text-ink outline-none placeholder:font-medium placeholder:text-slate-400"
@@ -202,6 +215,55 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
         </ul>
       )}
     </div>
+  );
+}
+
+export function DatesField({ label, onOpen, invalid = false }: { label: string; onOpen: () => void; invalid?: boolean }) {
+  return (
+    <button
+      id="dates"
+      type="button"
+      onClick={onOpen}
+      aria-describedby={invalid ? MISSING_NOTICE_ID : undefined}
+      className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line ${invalid ? "search-field-missing" : ""}`}
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-visible:bg-ink group-focus-visible:text-white">
+        <IconCalendar size={18} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[12px] font-semibold text-slate-500">Quand ?</span>
+        <span className={`block truncate text-[16px] font-semibold ${label ? "text-ink" : "font-medium text-slate-400"}`}>{label || "Choisir les dates"}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Stays clickable while a field is missing (`aria-disabled`, dimmed) so the
+ * form can say what is missing; only `composing` really disables it.
+ */
+export function ComposeButton({ canCompose, composing }: { canCompose: boolean; composing: boolean }) {
+  return (
+    <button
+      type="submit"
+      aria-disabled={!canCompose || undefined}
+      disabled={composing}
+      className="flex h-12 items-center justify-center gap-2 rounded-xl bg-billet px-6 text-[16px] font-bold text-white transition-colors hover:bg-billet-600 disabled:opacity-45 aria-disabled:opacity-45 aria-disabled:hover:bg-billet"
+    >
+      <IconSearch size={18} /> {composing ? "Préparation…" : "Voir mon voyage"}
+    </button>
+  );
+}
+
+/**
+ * Always mounted so screen readers announce the text when it appears. Sits
+ * above the search card: the suggestion lists open downwards and would cover it.
+ */
+export function MissingFieldsNotice({ message }: { message: string }) {
+  return (
+    <p id={MISSING_NOTICE_ID} aria-live="polite" className={message ? "mt-6 -mb-5 text-[14px] font-semibold text-white" : "sr-only"}>
+      {message}
+    </p>
   );
 }
 
@@ -338,7 +400,8 @@ export function HomeView(props: HomeViewProps) {
     onClearVenue,
     dateLabel,
     onOpenDates,
-    canCompose,
+    roundTrip,
+    missingFields,
     composing,
     onCompose,
     initialIdeas,
@@ -346,6 +409,8 @@ export function HomeView(props: HomeViewProps) {
   } = props;
   const user = useCurrentUser();
   const [pickedIdea, setPickedIdea] = useState<string | null>(null);
+  const canCompose = missingFields.length === 0;
+  const missingPrompt = useMissingFieldsPrompt(missingFields, { departureQuery: depSearch, venueQuery: venueSearch, venueManual, roundTrip });
 
   return (
     <div>
@@ -357,11 +422,13 @@ export function HomeView(props: HomeViewProps) {
             Tu veux aller à un évènement&nbsp;? On t&apos;organise le déplacement.
           </h1>
 
+          <MissingFieldsNotice message={composing ? "" : missingPrompt.message} />
           <form
             id="search-card"
             onSubmit={(e) => {
               e.preventDefault();
               if (canCompose) onCompose();
+              else missingPrompt.prompt();
             }}
             className="mt-8 grid gap-1 rounded-2xl bg-white p-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.5)] md:grid-cols-[1fr_1.2fr_1fr_auto] md:items-center"
           >
@@ -396,6 +463,7 @@ export function HomeView(props: HomeViewProps) {
                 if (r) onPickDeparture(r);
               }}
               onClear={onClearDeparture}
+              invalid={missingPrompt.highlighted.includes("departure")}
             />
             <SearchField
               divided
@@ -416,6 +484,7 @@ export function HomeView(props: HomeViewProps) {
                 if (v) onPickVenue(v, venueManual ? "manual" : "search");
               }}
               onClear={onClearVenue}
+              invalid={missingPrompt.highlighted.includes("venue")}
               loading={venueSearching}
               emptyText={venueManual ? "Aucune adresse trouvée. Essaie avec la ville ou le code postal." : "Aucun événement trouvé pour cette recherche."}
               action={
@@ -424,30 +493,10 @@ export function HomeView(props: HomeViewProps) {
                   : { label: "Tu ne trouves pas ton événement ? Saisis son adresse", onSelect: () => onVenueManual(true) }
               }
             />
-            <button
-              type="button"
-              onClick={onOpenDates}
-              className="search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-visible:bg-ink group-focus-visible:text-white">
-                <IconCalendar size={18} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[12px] font-semibold text-slate-500">Quand ?</span>
-                <span className={`block truncate text-[16px] font-semibold ${dateLabel ? "text-ink" : "font-medium text-slate-400"}`}>
-                  {dateLabel || "Choisir les dates"}
-                </span>
-              </span>
-            </button>
-            <button
-              type="submit"
-              disabled={!canCompose || composing}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-billet px-6 text-[16px] font-bold text-white transition-colors hover:bg-billet-600 disabled:opacity-45"
-            >
-              <IconSearch size={18} /> {composing ? "Préparation…" : "Voir mon voyage"}
-            </button>
+            <DatesField label={dateLabel} onOpen={onOpenDates} invalid={missingPrompt.highlighted.includes("dates")} />
+            <ComposeButton canCompose={canCompose} composing={composing} />
           </form>
-          {pickedIdea && venue?.name === pickedIdea && !composing && (
+          {pickedIdea && venue?.name === pickedIdea && !composing && !missingPrompt.message && (
             <p role="status" className="mt-3 text-[14px] font-semibold text-white">
               {ideaPickedMessage(pickedIdea, Boolean(departure), Boolean(dateLabel))}
             </p>
