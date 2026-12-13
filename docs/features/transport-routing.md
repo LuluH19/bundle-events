@@ -52,7 +52,7 @@ La loi vit **uniquement dans le routing** ; aucun garde-fou dans `booking.ts`.
 
 ## Prix des transports
 
-`computeOptions` pose d'abord un `price` via `priceEstimate(mode, km)` (classement rapide). Dès que les dates sont connues, `BundleBuilder` appelle `quoteOptions` (`services/prices.ts`) :
+`computeOptions` pose d'abord un `price` via `priceEstimate(mode, km)` (classement rapide). Sur les étapes voyage et réservation, dès que les dates sont connues, `useRouteOptions` appelle `quoteOptions` (`services/prices.ts`) :
 
 | Mode | Source live | Repli |
 |---|---|---|

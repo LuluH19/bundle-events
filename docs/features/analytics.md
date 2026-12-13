@@ -16,11 +16,11 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 
 | Événement | Fichier | Propriétés |
 |---|---|---|
-| `departure_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `source` (`search`, `geolocation`, `geolocation_auto`, `home_address` : option « Domicile », `home_address_auto` : départ rempli avec l'adresse du compte) |
-| `venue_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `source` (`search` : champ de recherche, `manual` : adresse saisie après « Saisis son adresse », `home_ideas` : carte « Des idées de sortie », `events_page` : carte de la page `/evenements`), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `address` : adresse choisie dans le champ événement, `opendata`), `city`, `has_date` |
+| `departure_selected` | `HomeClient.tsx` (accueil), `useDepartureSearch.ts` | `source` (`search`, `geolocation`, `geolocation_auto`, `home_address` : option « Domicile », `home_address_auto` : départ rempli avec l'adresse du compte) |
+| `venue_selected` | `HomeClient.tsx` (accueil), `useVenueSearch.ts` | `source` (`search` : champ de recherche, `manual` : adresse saisie après « Saisis son adresse », `home_ideas` : carte « Des idées de sortie », `events_page` : carte de la page `/evenements`), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `address` : adresse choisie dans le champ événement, `opendata`), `city`, `has_date` |
 | `event_ideas_filtered` | `views/HomeView.tsx` | `city` (ville choisie, ou `Toutes`), `category` (id de la catégorie, ou `Tout`), `date` (période « Quand » : `all`, `today`, `weekend`, `week`, `month` ou `day`) |
 | `dates_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `round_trip`, `same_day`, `nights` (nuits entre l'aller et le retour, 0 en aller simple ou dans la journée), `has_arrive_by`, `has_leave_after`. Envoyé seulement si les dates changent. |
-| `bundle_composed` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `round_trip`, `same_day`, `hotel_nights`, `city`, `venue_provider`, `outbound_mode`, `return_mode`, `preference`, `estimated_total_eur` (arrondi, `null` si inconnu) |
+| `bundle_composed` | `HomeClient.tsx` (accueil), `useBundlePersistence.ts` | `round_trip`, `same_day`, `hotel_nights`, `city`, `venue_provider`, `outbound_mode`, `return_mode`, `preference`, `estimated_total_eur` (arrondi, `null` si inconnu) |
 
 `venue_provider` est déduit du préfixe de l'identifiant posé par `src/adapters/events` (`src/utils/analytics.ts`).
 
@@ -29,10 +29,10 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 | Événement | Fichier | Propriétés |
 |---|---|---|
 | `preference_selected` | `BundleBuilder.tsx` | `preference` (`fast`, `cheap`, `green`) |
-| `travel_option_selected` | `BundleBuilder.tsx` | `direction` (`outbound`, `return`), `transport_mode` |
+| `travel_option_selected` | `useRouteOptions.ts` | `direction` (`outbound`, `return`), `transport_mode` |
 | `transport_filter_changed` | `trip/OptionList.tsx` | `direction` (`outbound`, `return`), `modes` (modes cochés, ou `["all"]`), `results` (trajets affichés) |
-| `hotel_selected` | `BundleBuilder.tsx` | `has_price`, `has_rating` |
-| `hotel_opt_in` | `BundleBuilder.tsx` | `enabled` (ajout ou retrait de l'hôtel sur un aller-retour dans la journée) |
+| `hotel_selected` | `useHotelSearch.ts` | `has_price`, `has_rating` |
+| `hotel_opt_in` | `useHotelSearch.ts` | `enabled` (ajout ou retrait de l'hôtel sur un aller-retour dans la journée) |
 | `hotel_availability_opened` | `trip/HotelPicker.tsx` | `provider` (`Booking.com`) |
 
 ### Réservation
@@ -41,7 +41,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 |---|---|---|
 | `transport_booking_opened` | `views/BookView.tsx` | `booking_type` (`round_trip`, `one_way`), `direction`, `provider`, `transport_mode` |
 | `hotel_booking_opened` | `views/BookView.tsx` | `provider` |
-| `book_step_opened` | `BundleBuilder.tsx` | `round_trip`, `with_hotel`. `with_hotel` : un hôtel est choisi. Envoyé au clic sur « Réserver » dans Ton voyage (carte du total ou barre mobile), à chaque passage de Ton voyage à Réserver. Pas envoyé à l'ouverture directe d'un lien `/{uuid}/reserver` (issue #260). |
+| `book_step_opened` | `useBundlePersistence.ts` | `round_trip`, `with_hotel`. `with_hotel` : un hôtel est choisi. Envoyé au clic sur « Réserver » dans Ton voyage (carte du total ou barre mobile), à chaque passage de Ton voyage à Réserver. Pas envoyé à l'ouverture directe d'un lien `/{uuid}/reserver` (issue #260). |
 | `booking_marked` | `BundleBuilder.tsx` | `item` (`outbound`, `hotel`, `return`), `booked` |
 | `bundle_fully_booked` | `views/BookView.tsx` | `items` (réservations à cocher : aller, retour d'un aller-retour, même quand il est « Inclus » dans l'A/R, hôtel s'il y en a un), `round_trip`, `with_hotel` (un hôtel est choisi). Envoyé quand le dernier « J'ai réservé » est coché, ou quand « Retirer l'hôtel » laisse uniquement des trajets déjà cochés (« Tout est réservé, bon concert ! »). Rien n'est envoyé tant que le retour ou l'hôtel manquent parce qu'ils chargent encore. Décocher puis recocher le renvoie (issue #260). |
 
@@ -55,7 +55,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 | `bundle_qr_shown` | `SaveBundleModal.tsx` | `step`. Envoyé quand « Afficher le QR code » ouvre le QR code (pas quand on le masque). |
 | `bundle_email_saved` | `SaveBundleModal.tsx` | `email_sent`, `step` |
 | `feedback_quiz_opened` | `feedback/quiz.ts` | `source` (`floating_button` : bouton flottant « Ton avis », `end_popup` : fenêtre de fin de parcours sur Réserver) |
-| `bundle_opened` | `BundleBuilder.tsx` | `step`, `round_trip`. Envoyé quand un bundle est chargé depuis Supabase (lien partagé, rechargement sans cache local). |
+| `bundle_opened` | `useBundlePersistence.ts` | `step`, `round_trip`. Envoyé quand un bundle est chargé depuis Supabase (lien partagé, rechargement sans cache local). |
 
 Côté serveur, `src/lib/posthog-logs.ts` envoie des **logs** OpenTelemetry (pas des événements) pour la création d'un bundle et la demande d'email.
 
