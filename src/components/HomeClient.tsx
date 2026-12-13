@@ -14,10 +14,18 @@ import type {
 } from "@/src/types";
 import { addDaysIso, dateOnly, eventDays, formatDay, isSameDayTrip, localIsoDate } from "@/src/utils/date";
 import { eventTripDates } from "@/src/utils/places";
+import {
+  runVenueSearch,
+  VENUE_SEARCH_DEBOUNCE_MS,
+  VENUE_SEARCH_MIN_CHARS,
+  venueEmptyMessage,
+  venueErrorMessage,
+  type VenueSearchDeps,
+} from "@/src/utils/venue-search";
 import { venueProvider } from "@/src/utils/analytics";
-import { cachedVenueRequest, reportVenueSearch, settleVenueRequest, venueFieldFocused, type VenueRequestResult } from "@/src/utils/venue-search-analytics";
 import { loadingCopy } from "@/src/utils/loading";
 import { captureEvent } from "@/src/lib/consent";
+import { instrumentVenueSearch } from "@/src/utils/venue-search-analytics";
 import { useCurrentUser, useSession } from "@/src/hooks/useCurrentUser";
 import { CityIdeas, SearchField } from "@/src/components/views/HomeView";
 import { IconCalendar, IconPin, IconSearch, IconTicket } from "@/src/components/ui";
@@ -28,8 +36,6 @@ const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({
 const LoadingScreen = lazy(() => import("@/src/components/LoadingScreen").then((m) => ({ default: m.LoadingScreen })));
 
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-const VENUE_SEARCH_MIN_CHARS = 2;
-const VENUE_SEARCH_DEBOUNCE_MS = 150;
 const MY_POSITION = "my-position";
 const HOME = "home";
 
@@ -64,7 +70,10 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
   const [venueSearch, setVenueSearch] = useState("");
   const [venueResults, setVenueResults] = useState<Venue[]>([]);
   const [venueSearching, setVenueSearching] = useState(false);
+  const [venueError, setVenueError] = useState("");
   const [venueManual, setVenueManual] = useState(false);
+  const venueReqIdRef = useRef(0);
+  const venueDepsRef = useRef<VenueSearchDeps | null>(null);
 
   const [datesOpen, setDatesOpen] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -116,79 +125,69 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
     return () => clearTimeout(t);
   }, [depSearch, departure]);
 
+  const trimmedVenueSearch = venueSearch.trim();
+
   useEffect(() => {
-    const q = venueSearch.trim();
-    if (q.length < VENUE_SEARCH_MIN_CHARS) return;
+    if (trimmedVenueSearch.length < VENUE_SEARCH_MIN_CHARS) return;
+    const loaded = venueDepsRef.current;
+    if (loaded) {
+      const needEvents = !venueManual && loaded.cachedEventSearch(trimmedVenueSearch) === undefined;
+      const needAddresses = loaded.cachedAddressSearch(trimmedVenueSearch) === undefined;
+      if (!needEvents && !needAddresses) return;
+    }
+    const reqId = ++venueReqIdRef.current;
     const controller = new AbortController();
-    const live = () => !controller.signal.aborted;
+    const isCurrent = () => !controller.signal.aborted && venueReqIdRef.current === reqId;
     const t = setTimeout(async () => {
-      const [{ cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents }, { mergeVenueSuggestions }] = await Promise.all([
-        import("@/src/services/events"),
-        import("@/src/utils/venue-suggestions"),
-      ]);
-      if (!live()) return;
-      const report = (events: Promise<VenueRequestResult>, addresses: Promise<VenueRequestResult>, startedAt: number) =>
-        void reportVenueSearch({
-          query: q,
+      try {
+        let deps = venueDepsRef.current;
+        if (!deps) {
+          const [{ cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents }, { mergeVenueSuggestions }] = await Promise.all([
+            import("@/src/services/events"),
+            import("@/src/utils/venue-suggestions"),
+          ]);
+          deps = {
+            cachedEventSearch,
+            cachedAddressSearch,
+            searchEvents,
+            searchAddresses,
+            mergeSuggestions: mergeVenueSuggestions,
+          };
+          venueDepsRef.current = deps;
+        }
+        if (!isCurrent()) return;
+        const tracked = instrumentVenueSearch(deps, {
+          query: trimmedVenueSearch,
           manual: venueManual,
           signal: controller.signal,
-          startedAt,
-          events,
-          addresses,
-          count: (e, a) => (venueManual ? a.length : mergeVenueSuggestions(e, a, q).length),
-          now: () => performance.now(),
-          isFieldFocused: venueFieldFocused,
           capture: captureEvent,
         });
-      if (venueManual) {
-        const cached = cachedAddressSearch(q);
-        if (cached) {
-          setVenueResults(cached);
-          setVenueSearching(false);
-          return;
-        }
-        const startedAt = performance.now();
-        const addressesReq = settleVenueRequest(searchAddresses(q), controller.signal);
-        addressesReq.then((r) => {
-          if (!live()) return;
-          setVenueResults(r.venues);
-          setVenueSearching(false);
+        const search = runVenueSearch({
+          query: trimmedVenueSearch,
+          manual: venueManual,
+          signal: controller.signal,
+          isCurrent,
+          deps: tracked.deps,
+          onUpdate: ({ results, searching, error }) => {
+            setVenueResults(results);
+            setVenueSearching(searching);
+            setVenueError(error);
+          },
         });
-        report(cachedVenueRequest([]), addressesReq, startedAt);
-        return;
+        tracked.report();
+        await search;
+      } catch {
+        if (!isCurrent()) return;
+        setVenueResults([]);
+        setVenueSearching(false);
+        setVenueError(venueErrorMessage(venueManual));
       }
-      let events = cachedEventSearch(q) ?? [];
-      let addresses = cachedAddressSearch(q) ?? [];
-      if (events.length || addresses.length) setVenueResults(mergeVenueSuggestions(events, addresses, q));
-      const needEvents = !cachedEventSearch(q);
-      const needAddresses = !cachedAddressSearch(q);
-      if (!needEvents) setVenueSearching(false);
-      if (!needEvents && !needAddresses) return;
-      const startedAt = performance.now();
-      const addressesReq = needAddresses ? settleVenueRequest(searchAddresses(q), controller.signal) : cachedVenueRequest(addresses);
-      const eventsReq = needEvents ? settleVenueRequest(searchEvents(q, controller.signal), controller.signal) : cachedVenueRequest(events);
-      if (needAddresses) {
-        addressesReq.then((r) => {
-          if (!live()) return;
-          addresses = r.venues;
-          setVenueResults(mergeVenueSuggestions(events, addresses, q));
-        });
-      }
-      if (needEvents) {
-        eventsReq.then((r) => {
-          if (!live()) return;
-          events = r.venues;
-          setVenueResults(mergeVenueSuggestions(events, addresses, q));
-          setVenueSearching(false);
-        });
-      }
-      report(eventsReq, addressesReq, startedAt);
     }, VENUE_SEARCH_DEBOUNCE_MS);
     return () => {
       controller.abort();
       clearTimeout(t);
     };
-  }, [venueSearch, venueManual]);
+  }, [trimmedVenueSearch, venueManual]);
 
   useEffect(() => {
     if (!departure || !venue) return;
@@ -341,16 +340,19 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
   };
 
   const handleVenueManual = (manual: boolean) => {
+    venueReqIdRef.current += 1;
     setVenueManual(manual);
     setVenueSearch("");
     setVenueResults([]);
     setVenueSearching(false);
+    setVenueError("");
   };
 
-  const handlePickVenue = (v: Venue, source: VenuePickSource) => {
+  const handlePickVenue = (v: Venue, source: VenuePickSource, category?: string) => {
     const provider = venueProvider(v.id);
     venueMetaRef.current = { city: v.city, provider };
-    captureEvent("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
+    venueReqIdRef.current += 1;
+    captureEvent("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel), ...(category ? { category } : {}) });
     setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address, startDate: v.startDate, endDate: v.endDate });
     const eventDates = eventTripDates(v.startDate, v.endDate, localIsoDate(new Date()));
     if (eventDates) {
@@ -359,6 +361,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
     }
     setVenueSearch("");
     setVenueSearching(false);
+    setVenueError("");
     setVenueResults([]);
     selectedHotelRef.current = null;
     hotelResultsRef.current = [];
@@ -506,17 +509,38 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
               id="venue"
               label={venueManual ? "Où a lieu ton événement ?" : "Pour quel événement ?"}
               icon={venueManual ? <IconPin size={18} /> : <IconTicket size={18} />}
-              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, festival, salle, ville…"}
+              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, salle, stade ou ville"}
               selected={venue?.name ?? null}
               query={venueSearch}
               onQuery={(val) => {
+                const prev = venueSearch.trim();
+                const q = val.trim();
                 setVenueSearch(val);
-                if (val.trim().length < VENUE_SEARCH_MIN_CHARS) {
+                if (q === prev) return;
+                venueReqIdRef.current += 1;
+                setVenueError("");
+                if (q.length < VENUE_SEARCH_MIN_CHARS) {
                   setVenueResults([]);
                   setVenueSearching(false);
-                } else {
-                  setVenueSearching(true);
+                  return;
                 }
+                const loaded = venueDepsRef.current;
+                if (!loaded) {
+                  setVenueResults([]);
+                  setVenueSearching(true);
+                  return;
+                }
+                const cachedAddresses = loaded.cachedAddressSearch(q);
+                if (venueManual) {
+                  setVenueResults(cachedAddresses ?? []);
+                  setVenueSearching(cachedAddresses === undefined);
+                  return;
+                }
+                const cachedEvents = loaded.cachedEventSearch(q);
+                const events = cachedEvents ?? [];
+                const addresses = cachedAddresses ?? [];
+                setVenueResults(events.length || addresses.length ? loaded.mergeSuggestions(events, addresses, q) : []);
+                setVenueSearching(cachedEvents === undefined || (events.length === 0 && cachedAddresses === undefined));
               }}
               suggestions={venueResults.map((v) => ({
                 key: v.id,
@@ -527,20 +551,22 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
                 const v = venueResults.find((x) => x.id === k);
                 if (v) handlePickVenue(v, venueManual ? "manual" : "search");
               }}
-              onSuggestionsShown={(n) => captureEvent("venue_suggestions_shown", { results_count: n, manual: venueManual })}
               onClear={() => {
                 venueMetaRef.current = null;
+                venueReqIdRef.current += 1;
                 setVenue(null);
                 setVenueManual(false);
                 setVenueSearch("");
                 setVenueSearching(false);
+                setVenueError("");
                 setVenueResults([]);
                 selectedHotelRef.current = null;
                 hotelResultsRef.current = [];
                 resetPrewarm();
               }}
               loading={venueSearching}
-              emptyText={venueManual ? "Aucune adresse trouvée. Essaie avec la ville ou le code postal." : "Aucun événement trouvé pour cette recherche."}
+              error={venueError}
+              emptyText={venueEmptyMessage(venueSearch, venueManual)}
               action={
                 venueManual
                   ? { label: "Revenir à la recherche d'événement", onSelect: () => handleVenueManual(false), always: true }
@@ -589,8 +615,8 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
       <CityIdeas
         near={departure?.coords ?? null}
         initialIdeas={initialIdeas}
-        onPick={(v) => {
-          handlePickVenue(v, "home_ideas");
+        onPick={(v, category) => {
+          handlePickVenue(v, "home_ideas", category);
           const card = document.getElementById("search-card");
           if (!card) return;
           const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

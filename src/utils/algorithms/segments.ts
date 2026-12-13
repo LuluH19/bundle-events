@@ -32,7 +32,7 @@ export function isSameStation(a: Stop, b: Stop): boolean {
 }
 
 function sameLine(a: RouteSegment, b: RouteSegment): boolean {
-  if (a.mode !== b.mode) return false;
+  if (a.mode !== b.mode || !!a.access !== !!b.access || a.localMode !== b.localMode || a.waitTimeMinutes) return false;
   if (a.mode === "walking") return true;
   return (a.label || "") === (b.label || "") && (a.color || "") === (b.color || "");
 }
@@ -43,11 +43,21 @@ function joinSegments(a: RouteSegment, b: RouteSegment): RouteSegment {
   const skipFirst = last && first && last[0] === first[0] && last[1] === first[1];
   return {
     ...a,
+    waitTimeMinutes: b.waitTimeMinutes,
     to: b.to,
     coordinates: [...a.coordinates, ...(skipFirst ? b.coordinates.slice(1) : b.coordinates)],
     distanceKm: a.distanceKm + b.distanceKm,
     durationMinutes: a.durationMinutes + b.durationMinutes,
   };
+}
+
+/** No wait after arrival: an empty final walk can be dropped and leave its preceding wait at the end. */
+export function dropTrailingWait(segments: RouteSegment[]): RouteSegment[] {
+  const last = segments.at(-1);
+  if (!last?.waitTimeMinutes) return segments;
+  const end = { ...last };
+  delete end.waitTimeMinutes;
+  return [...segments.slice(0, -1), end];
 }
 
 /**
@@ -64,9 +74,10 @@ export function mergeSegments(segments: RouteSegment[]): RouteSegment[] {
 }
 
 function mergePass(segments: RouteSegment[]): RouteSegment[] {
-  const kept = segments.filter(
-    (s) => !(isSameStation(s.from, s.to) && s.distanceKm < DEGENERATE_SEGMENT_KM)
-  );
+  const kept = segments.filter(s => {
+    if (s.localMode || s.waitTimeMinutes || (s.access && Math.round(s.durationMinutes) > 0)) return true;
+    return !(isSameStation(s.from, s.to) && s.distanceKm < DEGENERATE_SEGMENT_KM);
+  });
   // Never erase the whole route (e.g. a very short trip).
   if (kept.length === 0) return segments.slice(0, 1);
 
@@ -95,7 +106,7 @@ export function countTransports(segments: RouteSegment[]): TransportCount {
   const byMode: Partial<Record<TransportMode, number>> = {};
   let total = 0;
   for (const s of segments) {
-    if (s.access || !COUNTED_MODES.includes(s.mode)) continue;
+    if ((s.access && !s.localMode) || !COUNTED_MODES.includes(s.mode)) continue;
     byMode[s.mode] = (byMode[s.mode] || 0) + 1;
     total++;
   }
@@ -109,3 +120,7 @@ export function countTransfers(count: TransportCount): number {
   return Math.max(0, count.total - 1);
 }
 
+/** Elapsed minutes, including the transfers already supplied by the local network. */
+export function segmentMinutes(segments: RouteSegment[]): number {
+  return segments.reduce((sum, s) => sum + s.durationMinutes + (s.waitTimeMinutes ?? 0), 0);
+}

@@ -1,5 +1,9 @@
 import type { Airport } from "@/src/types";
 
+export const AIRPORT_CHECKIN_MIN = 90;
+export const AIRPORT_EXIT_MIN = 20;
+export const AIRPORT_TIME_MIN = AIRPORT_CHECKIN_MIN + AIRPORT_EXIT_MIN;
+
 export const airports: Airport[] = [
   {
     id: "cdg",

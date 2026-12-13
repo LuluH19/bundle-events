@@ -14,8 +14,7 @@ import { featureMajorEvents } from "@/src/utils/algorithms/event-prominence";
 import { useEventDateFilter } from "@/src/hooks/useEventDateFilter";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
 import { useSuggestionsShown } from "@/src/hooks/useSuggestionsShown";
-
-const SEARCH_MIN_CHARS = 2;
+import { resolveSearchFieldState, venueEmptyMessage } from "@/src/utils/venue-search";
 
 const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({ default: m.MyBundles })));
 
@@ -39,9 +38,9 @@ interface SearchFieldProps {
   onClear: () => void;
   loading?: boolean;
   emptyText?: string;
+  error?: string;
   action?: SearchAction;
   editable?: boolean;
-  /** Called once per set of suggestions that stays visible (analytics). */
   onSuggestionsShown?: (count: number) => void;
 }
 
@@ -51,17 +50,27 @@ interface SearchAction {
   always?: boolean;
 }
 
-export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, action, editable = false, onSuggestionsShown }: SearchFieldProps) {
+export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, error, action, editable = false, onSuggestionsShown }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
-  const showValue = selected && !(editable && editing);
-  const typed = query.trim().length >= SEARCH_MIN_CHARS;
-  const showAction = !!action && (action.always || (typed && !loading));
-  const showEmpty = !!emptyText && typed && !loading && suggestions.length === 0;
-  const count = suggestions.length + (showAction ? 1 : 0);
-  const open = focus && !showValue && (count > 0 || loading);
+  const { showValue, showError, showEmpty, showAction, count, open } = resolveSearchFieldState({
+    focus,
+    selected,
+    editable,
+    editing,
+    query,
+    suggestionsCount: suggestions.length,
+    loading,
+    error,
+    emptyText,
+    hasAction: Boolean(action),
+    actionAlways: action?.always,
+  });
+
+  const safeActive = count > 0 ? Math.min(active, count - 1) : -1;
+
   const commitShown = useSuggestionsShown(
     open,
     loading,
@@ -92,13 +101,13 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => Math.min(a + 1, count - 1));
+      if (count > 0) setActive((a) => Math.min(a + 1, count - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((a) => Math.max(a - 1, 0));
+      if (count > 0) setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (count > 0) choose(Math.min(active, count - 1));
+      if (safeActive >= 0) choose(safeActive);
     } else if (e.key === "Escape") {
       commitShown();
       setFocus(false);
@@ -145,8 +154,9 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
               autoComplete="off"
               role="combobox"
               aria-expanded={open}
-              aria-controls={`${id}-list`}
+              aria-controls={open && count > 0 ? `${id}-list` : undefined}
               onChange={(e) => {
+                setFocus(true);
                 onQuery(e.target.value);
                 setActive(0);
               }}
@@ -169,54 +179,60 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
           )}
         </div>
       </div>
+      <p className="sr-only" role="status" aria-live="polite">
+        {open ? (loading ? "Recherche…" : showEmpty ? emptyText : "") : ""}
+      </p>
       {open && (
-        <ul
-          id={`${id}-list`}
-          role="listbox"
-          aria-busy={loading}
-          className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line"
-        >
+        <div className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
           {loading && (
-            <li role="presentation" className="flex items-center gap-2 px-3 py-2 text-[13px] text-slate-500">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-line border-t-billet" aria-hidden />
+            <p className="flex items-center gap-2 px-3 py-2 text-[13px] text-slate-500">
+              <span className="h-3 w-3 rounded-full border-2 border-line border-t-billet motion-safe:animate-spin" aria-hidden />
               Recherche…
-            </li>
+            </p>
           )}
-          {suggestions.map((s, i) => (
-            <li key={s.key} role="option" aria-selected={i === active}>
-              <button
-                type="button"
-                onMouseDown={() => pick(s.key)}
-                className={`flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-[14px] ${i === active ? "bg-page" : "hover:bg-page"}`}
-              >
-                <IconPin size={14} className="mt-0.5 shrink-0 text-billet" />
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold text-ink">{s.title}</span>
-                  {s.subtitle && <span className="block truncate text-[12px] text-slate-500">{s.subtitle}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-          {showEmpty && (
-            <li role="presentation" className="px-3 py-2 text-[13px] text-slate-500">
-              {emptyText}
-            </li>
+          {showError && (
+            <p
+              role="alert"
+              className={`rounded-lg bg-billet-soft px-3 py-2 text-[13px] font-medium text-ember-ink ${count > 0 ? "mb-1" : ""}`}
+            >
+              {error}
+            </p>
           )}
-          {showAction && (
-            <li role="option" aria-selected={active === suggestions.length}>
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  runAction();
-                }}
-                className={`w-full rounded-lg px-3 py-2.5 text-left text-[14px] font-semibold text-billet underline underline-offset-4 ${active === suggestions.length ? "bg-page" : "hover:bg-page"}`}
-              >
-                {action.label}
-              </button>
-            </li>
+          {showEmpty && <p className="px-3 py-2 text-[13px] text-slate-500">{emptyText}</p>}
+          {count > 0 && (
+            <ul id={`${id}-list`} role="listbox" aria-label={label} aria-busy={loading}>
+              {suggestions.map((s, i) => (
+                <li key={s.key} role="option" aria-selected={i === safeActive}>
+                  <button
+                    type="button"
+                    onMouseDown={() => pick(s.key)}
+                    className={`flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-[14px] ${i === safeActive ? "bg-page" : "hover:bg-page"}`}
+                  >
+                    <IconPin size={14} className="mt-0.5 shrink-0 text-billet" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-ink">{s.title}</span>
+                      {s.subtitle && <span className="block truncate text-[12px] text-slate-500">{s.subtitle}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {showAction && action && (
+                <li role="option" aria-selected={safeActive === suggestions.length}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      runAction();
+                    }}
+                    className={`w-full rounded-lg px-3 py-2.5 text-left text-[14px] font-semibold text-billet underline underline-offset-4 ${safeActive === suggestions.length ? "bg-page" : "hover:bg-page"}`}
+                  >
+                    {action.label}
+                  </button>
+                </li>
+              )}
+            </ul>
           )}
-        </ul>
+        </div>
       )}
     </div>
   );
@@ -227,7 +243,7 @@ const HOME = "home";
 
 const CITIES = EVENT_CITIES;
 
-export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) => void; near: LatLng | null; initialIdeas?: Venue[] }) {
+export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue, category: string) => void; near: LatLng | null; initialIdeas?: Venue[] }) {
   const [chosenCity, setCity] = useState<string | null | undefined>(undefined);
   const nearby = near ? nearestCity(near, CITIES) : null;
   const city = chosenCity === undefined ? nearby : chosenCity;
@@ -304,7 +320,7 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
             <button
               key={v.id}
               type="button"
-              onClick={() => onPick(v)}
+              onClick={() => onPick(v, category || ALL_CATEGORIES.label)}
               className={`flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left transition-shadow ${featured ? "ring-2 ring-billet hover:ring-ink" : "ring-1 ring-line hover:ring-ink/40"}`}
             >
               <span className="flex w-full items-center justify-between gap-2">
@@ -349,6 +365,7 @@ export function HomeView(props: HomeViewProps) {
     setVenueSearch,
     venueResults,
     venueSearching,
+    venueError,
     venueManual,
     onVenueManual,
     onPickVenue,
@@ -419,7 +436,7 @@ export function HomeView(props: HomeViewProps) {
               id="venue"
               label={venueManual ? "Où a lieu ton événement ?" : "Pour quel événement ?"}
               icon={venueManual ? <IconPin size={18} /> : <IconTicket size={18} />}
-              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, festival, salle, ville…"}
+              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, salle, stade ou ville"}
               selected={venue?.name ?? null}
               query={venueSearch}
               onQuery={setVenueSearch}
@@ -435,7 +452,8 @@ export function HomeView(props: HomeViewProps) {
               onClear={onClearVenue}
               onSuggestionsShown={(n) => captureEvent("venue_suggestions_shown", { results_count: n, manual: venueManual })}
               loading={venueSearching}
-              emptyText={venueManual ? "Aucune adresse trouvée. Essaie avec la ville ou le code postal." : "Aucun événement trouvé pour cette recherche."}
+              error={venueError}
+              emptyText={venueEmptyMessage(venueSearch, venueManual)}
               action={
                 venueManual
                   ? { label: "Revenir à la recherche d'événement", onSelect: () => onVenueManual(false), always: true }
@@ -506,8 +524,8 @@ export function HomeView(props: HomeViewProps) {
       <CityIdeas
         near={departure?.coords ?? null}
         initialIdeas={initialIdeas}
-        onPick={(v) => {
-          onPickVenue(v, "home_ideas");
+        onPick={(v, category) => {
+          onPickVenue(v, "home_ideas", category);
           setPickedIdea(v.name);
           const card = document.getElementById("search-card");
           if (!card) return;

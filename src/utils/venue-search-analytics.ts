@@ -1,4 +1,5 @@
 import type { Venue } from "@/src/types";
+import type { VenueSearchDeps } from "@/src/utils/venue-search";
 
 export const VENUE_FIELD_ID = "venue";
 export const SUGGESTIONS_SHOWN_DELAY_MS = 300;
@@ -108,4 +109,58 @@ export function createSuggestionsShownTracker(emit: (count: number) => void, del
     commit,
     dispose: cancel,
   };
+}
+
+interface InstrumentOptions {
+  query: string;
+  manual: boolean;
+  signal: AbortSignal;
+  capture: Capture;
+  now?: () => number;
+  isFieldFocused?: () => boolean;
+}
+
+/**
+ * Wraps the network calls of `runVenueSearch` so the requests it actually
+ * sends are reported as one `venue_search` event. Call `report()` right after
+ * starting the search: it does nothing when every source came from the cache.
+ */
+export function instrumentVenueSearch(deps: VenueSearchDeps, options: InstrumentOptions) {
+  const now = options.now ?? (() => performance.now());
+  const q = options.query.trim();
+  const startedAt = now();
+  let fetched = false;
+  let events = cachedVenueRequest(options.manual ? [] : deps.cachedEventSearch(q));
+  let addresses = cachedVenueRequest(deps.cachedAddressSearch(q));
+  const wrapped: VenueSearchDeps = {
+    ...deps,
+    searchEvents: (query, signal) => {
+      fetched = true;
+      const request = deps.searchEvents(query, signal);
+      events = settleVenueRequest(request, options.signal);
+      return request;
+    },
+    searchAddresses: (query, signal) => {
+      fetched = true;
+      const request = deps.searchAddresses(query, signal);
+      addresses = settleVenueRequest(request, options.signal);
+      return request;
+    },
+  };
+  const report = () => {
+    if (!fetched) return;
+    void reportVenueSearch({
+      query: q,
+      manual: options.manual,
+      signal: options.signal,
+      startedAt,
+      events,
+      addresses,
+      count: (e, a) => (options.manual ? a.length : deps.mergeSuggestions(e, a, q).length),
+      now,
+      isFieldFocused: options.isFieldFocused ?? venueFieldFocused,
+      capture: options.capture,
+    });
+  };
+  return { deps: wrapped, report };
 }
