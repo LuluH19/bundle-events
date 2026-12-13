@@ -26,7 +26,7 @@ Règles :
 - Pour mesurer la latence réelle depuis Vercel : chaque appel au store plus lent que 800 ms (`storeSlowLogMs`) est journalisé `[api-cache] Supabase store slow (op, N ms)`, au plus une fois par minute et par instance. Si ces durées dépassent souvent 1,5 s, vérifier la région du projet Supabase par rapport à celle des fonctions Vercel, que le projet n'est pas en pause, et l'index sur `api_cache.key` (clé primaire), avant d'augmenter `storeTimeoutMs`.
 - `prime()` écrit une valeur calculée ailleurs, `peek()` lit sans jamais appeler le fournisseur (utilisés par le repli hôtels).
 
-Chaque route renvoie l'en-tête `X-Cache: hit | miss | stale`. Les dégradations (`error`, `quota`, `circuit_open`) sont envoyées à PostHog Logs (`logApiDegraded`, au plus une par fournisseur et par raison chaque minute).
+Chaque route renvoie l'en-tête `X-Cache: hit | miss | stale`. Les dégradations (`error`, `quota`, `circuit_open`) sont journalisées sur `console.warn` (message nettoyé via `sanitizeErrorMessage`, sans clé ni jeton) et envoyées à PostHog Logs (`logApiDegraded`), au plus une fois par minute par fournisseur et par raison.
 
 ## Durées (`src/config/api-cache.ts`)
 
