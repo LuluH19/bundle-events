@@ -9,6 +9,7 @@ import { eventArriveBy, eventTripDates } from "@/src/utils/places";
 import { venueProvider } from "@/src/utils/analytics";
 import { cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents } from "@/src/services/events";
 import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
+import { instrumentVenueSearch } from "@/src/utils/venue-search-analytics";
 import { runVenueSearch, VENUE_SEARCH_DEBOUNCE_MS, VENUE_SEARCH_MIN_CHARS } from "@/src/utils/venue-search";
 import { parseVenueLink } from "@/src/utils/venue-link";
 
@@ -42,18 +43,19 @@ export function useVenueSearch(
     const controller = new AbortController();
     const isCurrent = () => !controller.signal.aborted && venueReqIdRef.current === reqId;
     const t = setTimeout(() => {
+      const tracked = instrumentVenueSearch({
+        cachedEventSearch,
+        cachedAddressSearch,
+        searchEvents,
+        searchAddresses,
+        mergeSuggestions: mergeVenueSuggestions,
+      }, { query: trimmedVenueSearch, manual: venueManual, signal: controller.signal, capture: captureEvent });
       void runVenueSearch({
         query: trimmedVenueSearch,
         manual: venueManual,
         signal: controller.signal,
         isCurrent,
-        deps: {
-          cachedEventSearch,
-          cachedAddressSearch,
-          searchEvents,
-          searchAddresses,
-          mergeSuggestions: mergeVenueSuggestions,
-        },
+        deps: tracked.deps,
         onUpdate: ({ events, addresses, searching, error }) => {
           setVenueEvents(events);
           setVenueAddresses(addresses);
@@ -61,6 +63,7 @@ export function useVenueSearch(
           setVenueError(error);
         },
       });
+      tracked.report();
     }, VENUE_SEARCH_DEBOUNCE_MS);
     return () => {
       controller.abort();

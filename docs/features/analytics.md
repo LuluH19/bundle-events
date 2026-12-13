@@ -29,11 +29,32 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 |---|---|---|
 | `departure_selected` | `HomeClient.tsx` (accueil), `useDepartureSearch.ts` | `source` (`search`, `geolocation`, `geolocation_auto`, `home_address` : option « Domicile », `home_address_auto` : départ rempli avec l'adresse du compte) |
 | `venue_selected` | `HomeClient.tsx` (accueil), `useVenueSearch.ts` | `source` (`search` : champ de recherche, `manual` : adresse saisie après « Saisis son adresse », `home_ideas` : carte « Des idées de sortie », `events_page` : carte de la page `/evenements`), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `address` : adresse choisie dans le champ événement, `opendata`), `city`, `has_date`, `category` (seulement pour `home_ideas` : filtre de catégorie actif au moment du clic, id comme `concert`, ou `Tout`) |
+| `venue_search` | `HomeClient.tsx` (accueil), `useVenueSearch.ts` | `query_length` (nombre de caractères tapés, sans espaces autour), `results_count` (suggestions affichées à la fin de la recherche), `had_error` (`true` si la requête `/api/events/search` a échoué), `duration_ms` (de l'envoi des requêtes à la dernière réponse), `manual` (`true` en mode « Saisis son adresse »), `field_focused` (`false` si le champ n'avait plus le focus à la réponse). Voir ci-dessous. |
+| `venue_suggestions_shown` | `HomeClient.tsx` (accueil), `views/HomeView.tsx` (`SearchField`, champ `#venue`) | `results_count`, `manual`. Voir ci-dessous. |
 | `event_ideas_filtered` | `views/HomeView.tsx` | `city` (ville choisie, ou `Toutes`), `category` (id de la catégorie, ou `Tout`), `date` (période « Quand » : `all`, `today`, `weekend`, `week`, `month` ou `day`) |
 | `dates_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `round_trip`, `same_day`, `nights` (nuits entre l'aller et le retour, 0 en aller simple ou dans la journée), `has_arrive_by`, `has_leave_after`. Envoyé seulement si les dates changent. |
 | `bundle_composed` | `HomeClient.tsx` (accueil), `useBundlePersistence.ts` | `round_trip`, `same_day`, `hotel_nights`, `city`, `venue_provider`, `outbound_mode`, `return_mode`, `preference`, `estimated_total_eur` (arrondi, `null` si inconnu) |
 
 `venue_provider` est déduit du préfixe de l'identifiant posé par `src/adapters/events` (`src/utils/analytics.ts`).
+
+#### Recherche d'événement sans sélection (issue #193)
+
+`venue_selected` confirme un choix, mais son absence ne dit pas pourquoi. `venue_search` et `venue_suggestions_shown` (`src/utils/venue-search-analytics.ts`, hook `src/hooks/useSuggestionsShown.ts`) permettent de distinguer, dans une session :
+
+| Cas | Signal |
+|---|---|
+| 0 résultat | `venue_search` avec `results_count` = 0 (aucune suggestion, ni événement ni adresse) |
+| API en erreur | `venue_search` avec `had_error` = `true` |
+| Réponse reçue après la sortie du champ | `venue_search` avec `field_focused` = `false` |
+| Suggestions affichées sans sélection | `venue_suggestions_shown` sans `venue_selected` ensuite |
+| Sortie de la page (ou nouvelle frappe) avant la réponse | aucun `venue_search` : la recherche est annulée |
+
+Règles d'envoi :
+
+- `venue_search` part une fois par recherche, quand toutes ses requêtes (événements et adresses) ont répondu. Les frappes ne déclenchent rien : la recherche part après le délai de saisie (150 ms). Une recherche annulée (nouvelle frappe, changement de mode, choix d'une suggestion, sortie de la page) n'envoie rien, même si sa réponse arrive ensuite. Une recherche servie entièrement par le cache de session (`cachedEventSearch`, `cachedAddressSearch`) n'envoie rien non plus.
+- `had_error` ne voit que l'échec de la requête du navigateur. La recherche d'adresse (`searchLocation`) absorbe ses pannes et renvoie une liste vide. Une panne d'un fournisseur (Ticketmaster, OpenAgenda...) absorbée par `/api/events/search` retire seulement ses résultats : `had_error` reste `false`, et `results_count` compte ce que les autres sources (et la recherche d'adresse) ont renvoyé.
+- `venue_suggestions_shown` part quand la liste de suggestions reste visible 300 ms (champ actif, chargement terminé, au moins une suggestion), une fois par jeu de suggestions : un nouveau rendu, une fermeture puis réouverture avec les mêmes suggestions ou un résultat partiel remplacé avant 300 ms ne le renvoient pas. Il part aussi tout de suite, pour les suggestions à l'écran (même pendant le chargement), au choix d'une suggestion (juste avant `venue_selected`), à la sortie du champ, sur Échap ou au clic sur le lien de changement de mode (« Saisis son adresse », « Revenir à la recherche d'événement »). Quand la liste se vide (choix, effacement, changement de mode, moins de 2 caractères), le même jeu peut être renvoyé à la recherche suivante. Un résultat partiel qui reste affiché plus de 300 ms (événements reçus bien avant les adresses) compte comme un jeu à part : une recherche peut donc donner deux `venue_suggestions_shown`, dont le `results_count` diffère de celui de `venue_search`.
+- RGPD : le texte tapé n'est jamais envoyé, seulement sa longueur. Les identifiants des suggestions servent à comparer les jeux de résultats dans le navigateur et ne sont pas envoyés.
 
 ### Voyage
 
@@ -127,6 +148,7 @@ Ce que font les visiteurs sur le site.
 | Bundles composés | `bundle_composed` par jour, ventilé par `round_trip` |
 | Événements choisis par ville | `venue_selected` ventilé par `city` |
 | Origine du choix d'événement | `venue_selected` ventilé par `source` |
+| Recherches d'événement sans sélection | **À créer** (issue #193) : tendance `venue_search` par jour, ventilée par `had_error`, avec une série filtrée sur `results_count` = 0 et une sur `field_focused` = `false` ; funnel `venue_suggestions_shown` puis `venue_selected` filtré sur `source` = `search` ou `manual` (même session) pour le taux de suggestions affichées sans sélection |
 | Préférences de voyage | `preference_selected` ventilé par `preference` |
 | Clics de réservation transport | `transport_booking_opened` ventilé par `transport_mode` |
 | Clics de réservation par fournisseur | `transport_booking_opened` et `hotel_booking_opened` ventilés par `provider` |

@@ -25,6 +25,7 @@ import {
 import { venueProvider } from "@/src/utils/analytics";
 import { loadingCopy } from "@/src/utils/loading";
 import { captureEvent } from "@/src/lib/consent";
+import { instrumentVenueSearch } from "@/src/utils/venue-search-analytics";
 import { useCurrentUser, useSession } from "@/src/hooks/useCurrentUser";
 import { CityIdeas, SearchField } from "@/src/components/views/HomeView";
 import { IconCalendar, IconPin, IconSearch, IconTicket } from "@/src/components/ui";
@@ -155,18 +156,26 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
           venueDepsRef.current = deps;
         }
         if (!isCurrent()) return;
-        await runVenueSearch({
+        const tracked = instrumentVenueSearch(deps, {
+          query: trimmedVenueSearch,
+          manual: venueManual,
+          signal: controller.signal,
+          capture: captureEvent,
+        });
+        const search = runVenueSearch({
           query: trimmedVenueSearch,
           manual: venueManual,
           signal: controller.signal,
           isCurrent,
-          deps,
+          deps: tracked.deps,
           onUpdate: ({ results, searching, error }) => {
             setVenueResults(results);
             setVenueSearching(searching);
             setVenueError(error);
           },
         });
+        tracked.report();
+        await search;
       } catch {
         if (!isCurrent()) return;
         setVenueResults([]);

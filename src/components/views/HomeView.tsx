@@ -13,6 +13,7 @@ import { ALL_CATEGORIES, ALL_CITIES, EventFilters } from "@/src/components/Event
 import { featureMajorEvents } from "@/src/utils/algorithms/event-prominence";
 import { useEventDateFilter } from "@/src/hooks/useEventDateFilter";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
+import { useSuggestionsShown } from "@/src/hooks/useSuggestionsShown";
 import { resolveSearchFieldState, venueEmptyMessage } from "@/src/utils/venue-search";
 
 const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({ default: m.MyBundles })));
@@ -40,6 +41,7 @@ interface SearchFieldProps {
   error?: string;
   action?: SearchAction;
   editable?: boolean;
+  onSuggestionsShown?: (count: number) => void;
 }
 
 interface SearchAction {
@@ -48,7 +50,7 @@ interface SearchAction {
   always?: boolean;
 }
 
-export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, error, action, editable = false }: SearchFieldProps) {
+export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, error, action, editable = false, onSuggestionsShown }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -69,13 +71,26 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
 
   const safeActive = count > 0 ? Math.min(active, count - 1) : -1;
 
+  const commitShown = useSuggestionsShown(
+    open,
+    loading,
+    suggestions.map((s) => s.key),
+    onSuggestionsShown,
+  );
+
+  const pick = (key: string) => {
+    commitShown();
+    onPick(key);
+  };
+
   const runAction = () => {
+    commitShown();
     setActive(0);
     action?.onSelect();
   };
 
   const choose = (index: number) => {
-    if (index < suggestions.length) onPick(suggestions[index].key);
+    if (index < suggestions.length) pick(suggestions[index].key);
     else if (showAction) runAction();
   };
 
@@ -94,6 +109,7 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
       e.preventDefault();
       if (safeActive >= 0) choose(safeActive);
     } else if (e.key === "Escape") {
+      commitShown();
       setFocus(false);
       setEditing(false);
     }
@@ -149,12 +165,13 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
                 setFocus(true);
                 if (editing) e.currentTarget.select();
               }}
-              onBlur={() =>
+              onBlur={() => {
+                commitShown();
                 setTimeout(() => {
                   setFocus(false);
                   setEditing(false);
-                }, 150)
-              }
+                }, 150);
+              }}
               onKeyDown={onKeyDown}
               placeholder={placeholder}
               className="w-full bg-transparent text-[16px] font-semibold text-ink outline-none placeholder:font-medium placeholder:text-slate-400"
@@ -188,7 +205,7 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
                 <li key={s.key} role="option" aria-selected={i === safeActive}>
                   <button
                     type="button"
-                    onMouseDown={() => onPick(s.key)}
+                    onMouseDown={() => pick(s.key)}
                     className={`flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-[14px] ${i === safeActive ? "bg-page" : "hover:bg-page"}`}
                   >
                     <IconPin size={14} className="mt-0.5 shrink-0 text-billet" />
@@ -433,6 +450,7 @@ export function HomeView(props: HomeViewProps) {
                 if (v) onPickVenue(v, venueManual ? "manual" : "search");
               }}
               onClear={onClearVenue}
+              onSuggestionsShown={(n) => captureEvent("venue_suggestions_shown", { results_count: n, manual: venueManual })}
               loading={venueSearching}
               error={venueError}
               emptyText={venueEmptyMessage(venueSearch, venueManual)}
