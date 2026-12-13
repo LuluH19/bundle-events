@@ -44,12 +44,38 @@ describe("api-cache", () => {
     expect(await cached({ ...base, fetcher })).toEqual({ data: ["new"], status: "miss" });
   });
 
-  it("serves the expired copy when the provider fails", async () => {
-    await cached({ ...base, fetcher: async () => ["old"] });
-    vi.advanceTimersByTime(11 * MIN);
-    const res = await cached({ ...base, fetcher: () => Promise.reject(new Error("429")) });
-    expect(res).toEqual({ data: ["old"], status: "stale" });
-    expect(logApiDegraded).toHaveBeenCalledWith("sncf", "error", true);
+  it("serves the expired copy when the provider fails and logs a sanitized warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await cached({ ...base, fetcher: async () => ["old"] });
+      vi.advanceTimersByTime(11 * MIN);
+      const res = await cached({
+        ...base,
+        fetcher: () => Promise.reject(new Error("GET https://api.example.test?apikey=secret123 failed")),
+      });
+      expect(res).toEqual({ data: ["old"], status: "stale" });
+      expect(logApiDegraded).toHaveBeenCalledWith("sncf", "error", true);
+      expect(warn).toHaveBeenCalledWith(
+        "[api-cache] sncf degraded (error, stale=true): GET https://api.example.test?apikey=[REDACTED] failed"
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("still serves stale data if console.warn throws", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {
+      throw new Error("console failure");
+    });
+    try {
+      await cached({ ...base, fetcher: async () => ["old"] });
+      vi.advanceTimersByTime(11 * MIN);
+      const res = await cached({ ...base, fetcher: () => Promise.reject(new Error("503")) });
+      expect(res).toEqual({ data: ["old"], status: "stale" });
+      expect(logApiDegraded).toHaveBeenCalledWith("sncf", "error", true);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("does not serve a copy older than staleMs", async () => {

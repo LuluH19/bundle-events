@@ -9,10 +9,8 @@ import { eventArriveBy, eventTripDates } from "@/src/utils/places";
 import { venueProvider } from "@/src/utils/analytics";
 import { cachedAddressSearch, cachedEventSearch, searchAddresses, searchEvents } from "@/src/services/events";
 import { mergeVenueSuggestions } from "@/src/utils/venue-suggestions";
+import { runVenueSearch, VENUE_SEARCH_DEBOUNCE_MS, VENUE_SEARCH_MIN_CHARS } from "@/src/utils/venue-search";
 import { parseVenueLink } from "@/src/utils/venue-link";
-
-const VENUE_SEARCH_MIN_CHARS = 2;
-const VENUE_SEARCH_DEBOUNCE_MS = 150;
 
 export function useVenueSearch(
   step: Step,
@@ -20,72 +18,87 @@ export function useVenueSearch(
   onChange: (venue: Location | null, dates?: DateSelection) => void,
 ) {
   const [venueSearch, setVenueSearch] = useState("");
-  const [venueEvents, setVenueEvents] = useState<Venue[] | null>([]);
-  const [venueAddresses, setVenueAddresses] = useState<Venue[] | null>([]);
+  const [venueEvents, setVenueEvents] = useState<Venue[]>([]);
+  const [venueAddresses, setVenueAddresses] = useState<Venue[]>([]);
   const [venueSearching, setVenueSearching] = useState(false);
+  const [venueError, setVenueError] = useState("");
   const [venueManual, setVenueManual] = useState(false);
+  const venueReqIdRef = useRef(0);
   const venueMetaRef = useRef<{ city: string; provider: string } | null>(null);
-  const searchFailed = venueAddresses === null && (venueManual || venueEvents === null);
+  const searchFailed = Boolean(venueError);
   const venueResults = useMemo(
-    () => venueManual ? venueAddresses ?? [] : mergeVenueSuggestions(venueEvents ?? [], venueAddresses ?? [], venueSearch),
+    () => venueManual ? venueAddresses : mergeVenueSuggestions(venueEvents, venueAddresses, venueSearch),
     [venueManual, venueEvents, venueAddresses, venueSearch],
   );
 
+  const trimmedVenueSearch = venueSearch.trim();
+
   useEffect(() => {
-    const q = venueSearch.trim();
-    if (q.length < VENUE_SEARCH_MIN_CHARS) return;
-    const needEvents = !venueManual && !cachedEventSearch(q);
-    const needAddresses = !cachedAddressSearch(q);
+    if (trimmedVenueSearch.length < VENUE_SEARCH_MIN_CHARS) return;
+    const needEvents = !venueManual && !cachedEventSearch(trimmedVenueSearch);
+    const needAddresses = !cachedAddressSearch(trimmedVenueSearch);
     if (!needEvents && !needAddresses) return;
+    const reqId = ++venueReqIdRef.current;
     const controller = new AbortController();
-    const live = () => !controller.signal.aborted;
+    const isCurrent = () => !controller.signal.aborted && venueReqIdRef.current === reqId;
     const t = setTimeout(() => {
-      if (needAddresses) {
-        searchAddresses(q)
-          .catch(() => null)
-          .then((r) => {
-            if (!live()) return;
-            setVenueAddresses(r);
-            if (venueManual) setVenueSearching(false);
-          });
-      }
-      if (needEvents) {
-        searchEvents(q, controller.signal)
-          .catch(() => null)
-          .then((r) => {
-            if (!live()) return;
-            setVenueEvents(r);
-            setVenueSearching(false);
-          });
-      }
+      void runVenueSearch({
+        query: trimmedVenueSearch,
+        manual: venueManual,
+        signal: controller.signal,
+        isCurrent,
+        deps: {
+          cachedEventSearch,
+          cachedAddressSearch,
+          searchEvents,
+          searchAddresses,
+          mergeSuggestions: mergeVenueSuggestions,
+        },
+        onUpdate: ({ events, addresses, searching, error }) => {
+          setVenueEvents(events);
+          setVenueAddresses(addresses);
+          setVenueSearching(searching);
+          setVenueError(error);
+        },
+      });
     }, VENUE_SEARCH_DEBOUNCE_MS);
     return () => {
       controller.abort();
       clearTimeout(t);
     };
-  }, [venueSearch, venueManual]);
+  }, [trimmedVenueSearch, venueManual]);
 
   const handleVenueSearchChange = (val: string) => {
-    setVenueSearch(val);
+    const prev = venueSearch.trim();
     const q = val.trim();
+    setVenueSearch(val);
+    if (q === prev) return;
+    venueReqIdRef.current += 1;
+    setVenueError("");
     if (q.length < VENUE_SEARCH_MIN_CHARS) {
       setVenueEvents([]);
       setVenueAddresses([]);
       setVenueSearching(false);
       return;
     }
-    const events = cachedEventSearch(q);
+    const events = venueManual ? undefined : cachedEventSearch(q);
     const addresses = cachedAddressSearch(q);
-    if (events || venueEvents === null) setVenueEvents(events ?? []);
-    if (addresses || venueAddresses === null) setVenueAddresses(addresses ?? []);
-    setVenueSearching(venueManual ? !addresses : !events);
+    setVenueEvents(events ?? []);
+    setVenueAddresses(addresses ?? []);
+    if (venueManual) {
+      setVenueSearching(addresses === undefined);
+    } else {
+      setVenueSearching(events === undefined || (events.length === 0 && addresses === undefined));
+    }
   };
 
   function resetSearch() {
+    venueReqIdRef.current += 1;
     setVenueSearch("");
     setVenueEvents([]);
     setVenueAddresses([]);
     setVenueSearching(false);
+    setVenueError("");
   }
 
   function changeManual(manual: boolean) {
@@ -130,7 +143,7 @@ export function useVenueSearch(
   return {
     venueMetaRef, searchFailed,
     fields: {
-      venueSearch, venueResults, venueSearching, venueManual,
+      venueSearch, venueResults, venueSearching, venueError, venueManual,
       setVenueSearch: handleVenueSearchChange,
       onVenueManual: changeManual,
       onPickVenue: handlePickVenue,
