@@ -618,10 +618,10 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     setVenueSearching(false);
   };
 
-  const handlePickVenue = (v: Venue, source: VenuePickSource) => {
+  const handlePickVenue = (v: Venue, source: VenuePickSource, category?: string) => {
     const provider = venueProvider(v.id);
     venueMetaRef.current = { city: v.city, provider };
-    captureEvent("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
+    captureEvent("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel), ...(category ? { category } : {}) });
     setVenue({ id: v.id, name: v.name, coords: v.coords, type: "venue", address: v.address, startDate: v.startDate, endDate: v.endDate });
     const now = new Date();
     const eventDates = eventTripDates(v.startDate, v.endDate, localIsoDate(now));

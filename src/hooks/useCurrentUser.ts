@@ -3,8 +3,10 @@
 import { useSyncExternalStore } from "react";
 import type { HomeAddress } from "@/src/types";
 import { fetchSession, type SessionInfo } from "@/src/services/account";
+import { identifyUser, resetUser } from "@/src/lib/consent";
 
 export interface SessionUser {
+  id?: string;
   email: string | null;
   pseudo?: string | null;
   home?: HomeAddress | null;
@@ -16,12 +18,20 @@ let state: SessionInfo | undefined;
 let pending: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
+// Keeps the PostHog identity in step with the session. An unavailable or failed session says nothing about the account.
+function syncAnalyticsUser(s: SessionInfo) {
+  if (!s.available) return;
+  if (s.user?.id) identifyUser(s.user.id);
+  else if (!s.user) resetUser();
+}
+
 function load() {
   if (pending) return;
   pending = fetchSession()
     .catch((): SessionInfo => ({ available: false, user: null }))
     .then((s) => {
       state = s;
+      syncAnalyticsUser(s);
       listeners.forEach((l) => l());
     });
 }
@@ -51,6 +61,7 @@ export function setSessionPseudo(pseudo: string) {
 export async function refreshSession(): Promise<SessionInfo> {
   const next = await fetchSession().catch((): SessionInfo => ({ available: false, user: null }));
   state = next;
+  syncAnalyticsUser(next);
   pending = Promise.resolve();
   notify();
   return next;

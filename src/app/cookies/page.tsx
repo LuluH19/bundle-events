@@ -28,7 +28,8 @@ const COOKIES = [
   {
     name: "ph_…_posthog",
     kind: "Mesure d'audience (avec ton accord)",
-    purpose: "Identifiant aléatoire de PostHog pour compter les visites et comprendre l'usage de l'app.",
+    purpose:
+      "Identifiant aléatoire de PostHog pour compter les visites et comprendre l'usage de l'app. Si tu es connecté, relié à l'identifiant interne de ton compte (sans e-mail ni pseudo).",
     duration: "13 mois au plus",
   },
   {
