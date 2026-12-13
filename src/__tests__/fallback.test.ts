@@ -30,8 +30,8 @@ describe("firstNonEmpty", () => {
     expect(warnSpy).toHaveBeenCalledWith('[fallback] provider "a" failed: quota');
   });
 
-  it("n'interrompt pas la chaîne si le gestionnaire d'erreur échoue", async () => {
-    const result = await firstNonEmpty(
+  it("n'interrompt pas la chaîne si le gestionnaire d'erreur échoue ou rejette", async () => {
+    const syncThrow = await firstNonEmpty(
       [
         { name: "a", run: async () => Promise.reject(new Error("down")) },
         { name: "b", run: async () => ["ok"] },
@@ -40,7 +40,29 @@ describe("firstNonEmpty", () => {
         throw new Error("logger broken");
       }
     );
-    expect(result).toEqual({ source: "b", value: ["ok"] });
+    expect(syncThrow).toEqual({ source: "b", value: ["ok"] });
+
+    const asyncReject = await firstNonEmpty(
+      [
+        { name: "a", run: async () => Promise.reject(new Error("down")) },
+        { name: "b", run: async () => ["ok"] },
+      ],
+      async () => {
+        throw new Error("async logger broken");
+      }
+    );
+    expect(asyncReject).toEqual({ source: "b", value: ["ok"] });
+  });
+
+  it("ne duplique pas les logs pour UpstreamUnavailableError déjà journalisé par api-cache", async () => {
+    const cacheErr = new Error("ticketmaster unavailable (circuit_open)");
+    cacheErr.name = "UpstreamUnavailableError";
+    const result = await firstNonEmpty([
+      { name: "ticketmaster", run: async () => Promise.reject(cacheErr) },
+      { name: "openagenda", run: async () => ["ok"] },
+    ]);
+    expect(result.source).toBe("openagenda");
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it("renvoie une liste vide quand tout est vide ou en erreur", async () => {
@@ -53,12 +75,13 @@ describe("firstNonEmpty", () => {
 });
 
 describe("firstSuccess", () => {
-  it("renvoie le premier succès", async () => {
+  it("renvoie le premier succès et journalise l'échec du précédent", async () => {
     const result = await firstSuccess([
       { name: "mapbox", run: async () => Promise.reject(new Error("401")) },
       { name: "osrm", run: async () => "route" },
     ]);
     expect(result).toEqual({ source: "osrm", value: "route" });
+    expect(warnSpy).toHaveBeenCalledWith('[fallback] provider "mapbox" failed: 401');
   });
 
   it("relance la dernière erreur quand tout échoue", async () => {
@@ -99,7 +122,7 @@ describe("firstNonEmptyParallel", () => {
 });
 
 describe("sanitizeErrorMessage", () => {
-  it("masque les clés d'API, tokens et en-têtes d'autorisation", () => {
+  it("masque les clés d'API, tokens, champs JSON et en-têtes d'autorisation sans faux positifs", () => {
     expect(
       sanitizeErrorMessage(
         new Error("GET https://app.ticketmaster.com/discovery/v2/events.json?apikey=tm-secret-123&keyword=Orelsan failed")
@@ -110,13 +133,26 @@ describe("sanitizeErrorMessage", () => {
       sanitizeErrorMessage(new Error("https://api.mapbox.com/search?access_token=pk.eyJ123&q=bercy"))
     ).toBe("https://api.mapbox.com/search?access_token=[REDACTED]&q=bercy");
 
+    expect(sanitizeErrorMessage(new Error("access_token=bare-secret"))).toBe("access_token=[REDACTED]");
+    expect(sanitizeErrorMessage(new Error("?client_secret=cs123&apiToken=at456"))).toBe(
+      "?client_secret=[REDACTED]&apiToken=[REDACTED]"
+    );
+    expect(sanitizeErrorMessage(new Error('{"X-API-Key":"json-secret","status":401}'))).toBe(
+      '{"X-API-Key":"[REDACTED]","status":401}'
+    );
+    expect(sanitizeErrorMessage(new Error("X-Api-Key: hdr-secret"))).toBe("X-Api-Key: [REDACTED]");
     expect(sanitizeErrorMessage(new Error("Authorization: Bearer eyJhbGciOi123"))).toBe("Authorization: Bearer [REDACTED]");
+    expect(sanitizeErrorMessage(new Error("Authorization: Basic dXNlcjpwYXNz"))).toBe("Authorization: Basic [REDACTED]");
+    expect(sanitizeErrorMessage(new Error("Basic plan quota exceeded"))).toBe("Basic plan quota exceeded");
   });
 
-  it("inclut la cause sans exposer de secret et supporte les références circulaires", () => {
-    const root = new Error("Ticketmaster error: 429 rate limit");
-    const wrapped = new Error("ticketmaster unavailable (error)", { cause: root });
-    expect(sanitizeErrorMessage(wrapped)).toBe("ticketmaster unavailable (error) (Ticketmaster error: 429 rate limit)");
+  it("inclut la cause, préserve les parenthèses et gère les timeouts, causes fetch et boucles", () => {
+    const root = new Error("GET https://app.ticketmaster.com/events?apikey=secret999");
+    const wrapped = new TypeError("fetch failed", { cause: root });
+    expect(sanitizeErrorMessage(wrapped)).toBe("TypeError: fetch failed (GET https://app.ticketmaster.com/events?apikey=[REDACTED])");
+
+    const timeout = new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    expect(sanitizeErrorMessage(timeout)).toBe("TimeoutError: The operation was aborted due to timeout");
 
     const circular = new Error("loop") as Error & { cause?: unknown };
     circular.cause = circular;

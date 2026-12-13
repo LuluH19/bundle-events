@@ -8,10 +8,15 @@ export interface FallbackResult<T> {
   value: T;
 }
 
-export type FallbackErrorHandler = (name: string, error: unknown) => void;
+export type FallbackErrorHandler = (name: string, error: unknown) => void | Promise<void>;
 
-const SECRET_PARAM = /([?&](?:api[_-]?key|apikey|access_token|token|key|secret|password|auth)=)[^&\s"'`]+/gi;
-const AUTH_HEADER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi;
+const SECRET_NAME = "(?:[a-z0-9_-]{0,32}(?:api[_-]?key|apikey|token|secret|password)|key|auth)";
+const SECRET_KV = new RegExp(`((?:^|[?&\\s"'({[,;])${SECRET_NAME}\\s*=\\s*)[^&\\s"'\\x60,;}\\])]+`, "gi");
+const SECRET_COLON = new RegExp(
+  `((?:^|[\\s"'({[,;])"?(?:[a-z0-9_-]{0,32}(?:api[_-]?key|apikey|token|secret|password)|authorization)"?\\s*:\\s*(?:(?:Bearer|Basic)\\s+)?"?)[^"\\s,;}\\])]+`,
+  "gi"
+);
+const BEARER_AUTH = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi;
 const MAX_ERROR_LEN = 200;
 
 function extractErrorMessage(err: unknown, depth = 0): string {
@@ -37,24 +42,34 @@ function extractErrorMessage(err: unknown, depth = 0): string {
   return String(err);
 }
 
-/** Formats an error into a concise single-line string with query secrets and auth tokens redacted. */
+/** Formats an error into a concise single-line string with credentials and tokens redacted. */
 export function sanitizeErrorMessage(err: unknown): string {
   const cleaned = extractErrorMessage(err)
-    .replace(SECRET_PARAM, "$1[REDACTED]")
-    .replace(AUTH_HEADER, "$1 [REDACTED]")
+    .replace(SECRET_KV, "$1[REDACTED]")
+    .replace(SECRET_COLON, "$1[REDACTED]")
+    .replace(BEARER_AUTH, "$1[REDACTED]")
     .replace(/[\r\n]+/g, " ")
     .trim();
   if (!cleaned) return "unknown error";
   return cleaned.length > MAX_ERROR_LEN ? `${cleaned.slice(0, MAX_ERROR_LEN)}…` : cleaned;
 }
 
+const isCacheDegradedError = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && (err as { name?: unknown }).name === "UpstreamUnavailableError";
+
 const logProviderFailure: FallbackErrorHandler = (name, error) => {
+  // Keep browser consoles quiet on routine client-side fallbacks (geocoding, road routing),
+  // and skip errors already logged and rate-limited by `lib/api-cache.ts`.
+  if (typeof window !== "undefined" || isCacheDegradedError(error)) return;
   console.warn(`[fallback] provider "${name}" failed: ${sanitizeErrorMessage(error)}`);
 };
 
 function notifyError(onError: FallbackErrorHandler, name: string, error: unknown) {
   try {
-    onError(name, error);
+    const result = onError(name, error);
+    if (result && typeof result.then === "function") {
+      void Promise.resolve(result).catch(() => undefined);
+    }
   } catch {
     // Logging must never break a fallback chain.
   }

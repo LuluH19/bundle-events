@@ -106,11 +106,24 @@ const coord = (value: unknown): number => {
 
 export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
   return events.flatMap((e) => {
+    if (!e || typeof e !== "object") return [];
     const name = text(e.name);
     const v = e._embedded?.venues?.[0];
     const lat = coord(v?.location?.latitude);
     const lng = coord(v?.location?.longitude);
-    if (!name || !v || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return [];
+    if (
+      !name ||
+      !v ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180 ||
+      (lat === 0 && lng === 0)
+    ) {
+      return [];
+    }
     const details = mapTicketmasterDetails(e, v);
     const startTime = hourMinute(e.dates?.start?.localTime);
     return [
@@ -130,6 +143,27 @@ export function mapTicketmasterEvents(events: TicketmasterEvent[]): Venue[] {
   });
 }
 
+function parseTicketmasterPayload(data: unknown): TicketmasterEvent[] {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Ticketmaster error: invalid response");
+  }
+  const body = data as Record<string, unknown>;
+  if ("fault" in body || "errors" in body) {
+    throw new Error("Ticketmaster error: provider error envelope");
+  }
+  const embedded = body._embedded;
+  if (embedded === undefined) return [];
+  if (!embedded || typeof embedded !== "object" || Array.isArray(embedded)) {
+    throw new Error("Ticketmaster error: invalid _embedded payload");
+  }
+  const events = (embedded as Record<string, unknown>).events;
+  if (events === undefined) return [];
+  if (!Array.isArray(events)) {
+    throw new Error("Ticketmaster error: invalid events collection");
+  }
+  return events as TicketmasterEvent[];
+}
+
 export class TicketmasterEventAdapter implements EventProvider {
   private async fetchEvents(params: Record<string, string>): Promise<TicketmasterEvent[]> {
     const { apiKey, baseUrl, countryCode, locale } = eventsConfig.ticketmaster;
@@ -139,8 +173,7 @@ export class TicketmasterEventAdapter implements EventProvider {
       const detail = res.status === 429 ? "429 rate limit" : String(res.status);
       throw new Error(`Ticketmaster error: ${detail}`);
     }
-    const data: { _embedded?: { events?: unknown } } = await res.json();
-    return Array.isArray(data._embedded?.events) ? (data._embedded.events as TicketmasterEvent[]) : [];
+    return parseTicketmasterPayload(await res.json());
   }
 
   async searchEvents({ query, city, limit = eventsConfig.defaultLimit, ticketmasterClassification, from, to }: EventSearchCriteria): Promise<Venue[]> {
@@ -159,8 +192,6 @@ export class TicketmasterEventAdapter implements EventProvider {
       }
       return mapTicketmasterEvents(await this.fetchEvents(params));
     }
-    const byKeyword = await this.fetchEvents({ keyword: q, size });
-    const events = byKeyword.length > 0 ? byKeyword : await this.fetchEvents({ city: q, size });
-    return mapTicketmasterEvents(events);
+    return mapTicketmasterEvents(await this.fetchEvents({ keyword: q, size }));
   }
 }

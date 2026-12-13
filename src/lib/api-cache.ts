@@ -105,9 +105,9 @@ function degrade<T>(provider: ApiProvider, reason: ApiDegradedReason, stale: Ent
   const now = Date.now();
   if (now - (lastDegradedLog.get(logKey) ?? 0) >= apiCacheConfig.degradedLogIntervalMs) {
     lastDegradedLog.set(logKey, now);
-    const detail = cause ? `: ${sanitizeErrorMessage(cause)}` : "";
-    console.warn(`[api-cache] ${provider} degraded (${reason}, stale=${!!stale})${detail}`);
     try {
+      const detail = cause ? `: ${sanitizeErrorMessage(cause)}` : "";
+      console.warn(`[api-cache] ${provider} degraded (${reason}, stale=${!!stale})${detail}`);
       logApiDegraded(provider, reason, !!stale);
     } catch {
       // logging must never break a request

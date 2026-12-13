@@ -31,8 +31,6 @@ export const VENUE_ALIASES: Readonly<Record<string, string>> = {
   "stade france": "Stade de France",
 
   // Stade Vélodrome (Marseille)
-  velodrome: "Stade Vélodrome",
-  "le velodrome": "Stade Vélodrome",
   "stade vel": "Stade Vélodrome",
 
   // Groupama Stadium (Décines-Charpieu / Lyon)
@@ -49,7 +47,6 @@ export const VENUE_ALIASES: Readonly<Record<string, string>> = {
   "pierre mauroy": "Stade Pierre-Mauroy",
   "grand stade lille": "Stade Pierre-Mauroy",
   "grand stade de lille": "Stade Pierre-Mauroy",
-  "decathlon arena": "Stade Pierre-Mauroy",
 
   // Adidas Arena (Paris 18e)
   "arena porte de la chapelle": "Adidas Arena",
@@ -65,9 +62,8 @@ export const VENUE_ALIASES: Readonly<Record<string, string>> = {
   "park and suites arena": "Sud de France Arena",
   "arena montpellier": "Sud de France Arena",
 
-  // Matmut Atlantique (Bordeaux)
+  // Stade de Bordeaux (ex Matmut Atlantique)
   "nouveau stade de bordeaux": "Matmut Atlantique",
-  "stade atlantique": "Matmut Atlantique",
 
   // Allianz Riviera (Nice)
   "stade de nice": "Allianz Riviera",
@@ -98,10 +94,6 @@ export const VENUE_ALIASES: Readonly<Record<string, string>> = {
 
   // Roazhon Park (Rennes)
   "stade de la route de lorient": "Roazhon Park",
-  "route de lorient": "Roazhon Park",
-
-  // Paris Expo Porte de Versailles
-  "porte de versailles": "Paris Expo Porte de Versailles",
 };
 
 /** Normalises a user query for alias lookup (strips accents, case, punctuation, and acronym dots). */
