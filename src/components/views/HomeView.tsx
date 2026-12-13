@@ -226,7 +226,7 @@ const HOME = "home";
 
 const CITIES = EVENT_CITIES;
 
-export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) => void; near: LatLng | null; initialIdeas?: Venue[] }) {
+export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue, category: string) => void; near: LatLng | null; initialIdeas?: Venue[] }) {
   const [chosenCity, setCity] = useState<string | null | undefined>(undefined);
   const nearby = near ? nearestCity(near, CITIES) : null;
   const city = chosenCity === undefined ? nearby : chosenCity;
@@ -303,7 +303,7 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
             <button
               key={v.id}
               type="button"
-              onClick={() => onPick(v)}
+              onClick={() => onPick(v, category || ALL_CATEGORIES.label)}
               className={`flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left transition-shadow ${featured ? "ring-2 ring-billet hover:ring-ink" : "ring-1 ring-line hover:ring-ink/40"}`}
             >
               <span className="flex w-full items-center justify-between gap-2">
@@ -506,8 +506,8 @@ export function HomeView(props: HomeViewProps) {
       <CityIdeas
         near={departure?.coords ?? null}
         initialIdeas={initialIdeas}
-        onPick={(v) => {
-          onPickVenue(v, "home_ideas");
+        onPick={(v, category) => {
+          onPickVenue(v, "home_ideas", category);
           setPickedIdea(v.name);
           const card = document.getElementById("search-card");
           if (!card) return;

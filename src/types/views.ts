@@ -84,7 +84,8 @@ export interface HomeViewProps {
   venueError: string;
   venueManual: boolean;
   onVenueManual: (manual: boolean) => void;
-  onPickVenue: (v: Venue, source: VenuePickSource) => void;
+  /** `category`: the « Des idées de sortie » filter (id, or `Tout`), sent only for `home_ideas` picks. */
+  onPickVenue: (v: Venue, source: VenuePickSource, category?: string) => void;
   onClearVenue: () => void;
   dateLabel: string;
   onOpenDates: () => void;

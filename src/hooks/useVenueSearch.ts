@@ -106,10 +106,10 @@ export function useVenueSearch(
     resetSearch();
   }
 
-  const handlePickVenue = (v: Venue, source: VenuePickSource) => {
+  const handlePickVenue = (v: Venue, source: VenuePickSource, category?: string) => {
     const provider = venueProvider(v.id);
     venueMetaRef.current = { city: v.city, provider };
-    captureEvent("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel) });
+    captureEvent("venue_selected", { source, venue_provider: provider, city: v.city, has_date: Boolean(v.dateLabel), ...(category ? { category } : {}) });
     const now = new Date();
     const eventDates = eventTripDates(v.startDate, v.endDate, localIsoDate(now));
     const dates = eventDates ? {
