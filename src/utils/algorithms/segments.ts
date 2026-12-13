@@ -51,10 +51,6 @@ function joinSegments(a: RouteSegment, b: RouteSegment): RouteSegment {
   };
 }
 
-/**
- * Removes zero-length hops on a single station and merges consecutive legs
- * on the same line (or consecutive walks), so each station shows up once.
- */
 /** No wait after arrival: an empty final walk can be dropped and leave its preceding wait at the end. */
 export function dropTrailingWait(segments: RouteSegment[]): RouteSegment[] {
   const last = segments.at(-1);
@@ -64,6 +60,10 @@ export function dropTrailingWait(segments: RouteSegment[]): RouteSegment[] {
   return [...segments.slice(0, -1), end];
 }
 
+/**
+ * Removes zero-length hops on a single station and merges consecutive legs
+ * on the same line (or consecutive walks), so each station shows up once.
+ */
 export function mergeSegments(segments: RouteSegment[]): RouteSegment[] {
   let current = segments;
   for (;;) {
