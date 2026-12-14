@@ -2,11 +2,11 @@
 
 [← Sommaire](../README.md)
 
-Tout est piloté par l'URL ; un seul composant client (`BundleBuilder`) est rendu par toutes les pages avec une prop `step`.
+Sur les pages avec UUID, le segment de l’URL détermine la prop `step` de `BundleBuilder`.
 
 ## Pages
 
-- `src/app/page.tsx` → `/` → `<BundleBuilder step="home" />` (sans uuid). Accepte un lien d'événement `/?evenement=…&lat=…&lng=…` (page Événements) : l'événement est présélectionné puis l'URL revient à `/` (voir [../features/news-and-events.md](../features/news-and-events.md)).
+- `src/app/page.tsx` → `/` → `HomeClient` (sans uuid). Accepte un lien d'événement `/?evenement=…&lat=…&lng=…` (page Événements) : l'événement est présélectionné puis l'URL revient à `/` (voir [../features/news-and-events.md](../features/news-and-events.md)).
 - `src/app/evenements/page.tsx` → `/evenements` (serveur, régénéré toutes les 6 h) ; `src/app/actualites/page.tsx` → `/actualites` ; `src/app/actualites/[slug]/page.tsx` → `/actualites/{slug}` (statique, slug inconnu → 404). Ces routes statiques passent avant `[uuid]`.
 - `src/app/[uuid]/[[...step]]/page.tsx` → `/{uuid}/{segment?}` (catch-all optionnel) ; un `uuid` mal formé (`isUuid`, `src/utils/uuid.ts`) → `notFound()` :
   - vide → `home` (modifier la recherche d'un bundle existant)
@@ -31,9 +31,9 @@ Tout est piloté par l'URL ; un seul composant client (`BundleBuilder`) est rend
 
 ## Navigation
 
-`go(step)` met l'état en cache (`writeTripCache`), sauvegarde le snapshot en arrière-plan puis fait `router.push(pathFor(step))` → chaque changement d'étape est un changement de route : `BundleBuilder` est démonté/remonté et se réhydrate depuis le cache mémoire (sinon depuis Supabase).
+`go(step)` dans `useBundlePersistence` met l'état en cache (`writeTripCache`), sauvegarde le snapshot en arrière-plan puis fait `router.push(pathFor(step))` → chaque changement d'étape est un changement de route : `BundleBuilder` est démonté/remonté et se réhydrate depuis le cache mémoire (sinon depuis Supabase).
 
-L'uuid est créé au clic sur « Voir mon voyage » (`handleCompose` → `createBundle` → `router.push('/{id}/voyage')`).
+Sur `/`, `HomeClient` crée l’UUID au clic sur « Voir mon voyage » (`createBundle`), remplit le cache et ouvre `/{id}/voyage`. Sur `/{uuid}`, le même bouton appelle `go("trip")` et garde l’UUID existant.
 
 ## Progression
 

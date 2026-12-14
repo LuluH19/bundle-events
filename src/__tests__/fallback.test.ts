@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { firstNonEmpty, firstNonEmptyParallel, firstSuccess, withBudget } from "@/src/utils/fallback";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { firstNonEmpty, firstNonEmptyParallel, firstSuccess, sanitizeErrorMessage, withBudget } from "@/src/utils/fallback";
+
+let warnSpy: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  warnSpy.mockRestore();
+});
 
 describe("firstNonEmpty", () => {
   it("garde le premier fournisseur qui renvoie des résultats", async () => {
@@ -17,6 +27,56 @@ describe("firstNonEmpty", () => {
       { name: "b", run: async () => ["ok"] },
     ]);
     expect(result.source).toBe("b");
+    expect(warnSpy).toHaveBeenCalledWith('[fallback] provider "a" failed: quota');
+  });
+
+  it("n'interrompt pas la chaîne si le gestionnaire d'erreur échoue ou rejette", async () => {
+    const syncThrow = await firstNonEmpty(
+      [
+        { name: "a", run: async () => Promise.reject(new Error("down")) },
+        { name: "b", run: async () => ["ok"] },
+      ],
+      () => {
+        throw new Error("logger broken");
+      }
+    );
+    expect(syncThrow).toEqual({ source: "b", value: ["ok"] });
+
+    const asyncReject = await firstNonEmpty(
+      [
+        { name: "a", run: async () => Promise.reject(new Error("down")) },
+        { name: "b", run: async () => ["ok"] },
+      ],
+      async () => {
+        throw new Error("async logger broken");
+      }
+    );
+    expect(asyncReject).toEqual({ source: "b", value: ["ok"] });
+  });
+
+  it("ne duplique pas les logs pour UpstreamUnavailableError déjà journalisé par api-cache", async () => {
+    const cacheErr = new Error("ticketmaster unavailable (circuit_open)");
+    cacheErr.name = "UpstreamUnavailableError";
+    const result = await firstNonEmpty([
+      { name: "ticketmaster", run: async () => Promise.reject(cacheErr) },
+      { name: "openagenda", run: async () => ["ok"] },
+    ]);
+    expect(result.source).toBe("openagenda");
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("n'émet pas de console.warn dans le navigateur", async () => {
+    vi.stubGlobal("window", {});
+    try {
+      const result = await firstNonEmpty([
+        { name: "mapbox", run: async () => Promise.reject(new Error("no result")) },
+        { name: "osrm", run: async () => ["ok"] },
+      ]);
+      expect(result.source).toBe("osrm");
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("renvoie une liste vide quand tout est vide ou en erreur", async () => {
@@ -29,12 +89,13 @@ describe("firstNonEmpty", () => {
 });
 
 describe("firstSuccess", () => {
-  it("renvoie le premier succès", async () => {
+  it("renvoie le premier succès et journalise l'échec du précédent", async () => {
     const result = await firstSuccess([
       { name: "mapbox", run: async () => Promise.reject(new Error("401")) },
       { name: "osrm", run: async () => "route" },
     ]);
     expect(result).toEqual({ source: "osrm", value: "route" });
+    expect(warnSpy).toHaveBeenCalledWith('[fallback] provider "mapbox" failed: 401');
   });
 
   it("relance la dernière erreur quand tout échoue", async () => {
@@ -64,12 +125,66 @@ describe("firstNonEmptyParallel", () => {
     expect(Date.now() - t0).toBeLessThan(55);
   });
 
-  it("ignore une source en erreur", async () => {
+  it("ignore une source en erreur et la journalise", async () => {
     const res = await firstNonEmptyParallel([
       { name: "ko", run: () => Promise.reject(new Error("401")) },
       { name: "ok", run: async () => [1] },
     ]);
     expect(res.source).toBe("ok");
+    expect(warnSpy).toHaveBeenCalledWith('[fallback] provider "ko" failed: 401');
+  });
+});
+
+describe("sanitizeErrorMessage", () => {
+  it("masque les clés d'API, tokens, champs JSON et en-têtes d'autorisation sans faux positifs", () => {
+    expect(
+      sanitizeErrorMessage(
+        new Error("GET https://app.ticketmaster.com/discovery/v2/events.json?apikey=tm-secret-123&keyword=Orelsan failed")
+      )
+    ).toBe("GET https://app.ticketmaster.com/discovery/v2/events.json?apikey=[REDACTED]&keyword=Orelsan failed");
+
+    expect(
+      sanitizeErrorMessage(new Error("https://api.mapbox.com/search?access_token=pk.eyJ123&q=bercy"))
+    ).toBe("https://api.mapbox.com/search?access_token=[REDACTED]&q=bercy");
+
+    expect(sanitizeErrorMessage(new Error("access_token=bare-secret"))).toBe("access_token=[REDACTED]");
+    expect(sanitizeErrorMessage(new Error('apikey="example-secret"'))).toBe('apikey="[REDACTED]"');
+    expect(sanitizeErrorMessage(new Error("access_token='example-secret'"))).toBe("access_token='[REDACTED]'");
+    expect(sanitizeErrorMessage(new Error("secret_key=sk_live_1"))).toBe("secret_key=[REDACTED]");
+    expect(sanitizeErrorMessage(new Error("?client_secret=cs123&apiToken=at456"))).toBe(
+      "?client_secret=[REDACTED]&apiToken=[REDACTED]"
+    );
+    expect(sanitizeErrorMessage(new Error('{"X-API-Key":"json-secret","status":401}'))).toBe(
+      '{"X-API-Key":"[REDACTED]","status":401}'
+    );
+    expect(sanitizeErrorMessage(new Error("{'apikey': 'single-quoted-secret'}"))).toBe("{'apikey': '[REDACTED]'}");
+    expect(sanitizeErrorMessage(new Error('{"Authorization":"Bearer abc-secret"}'))).toBe(
+      '{"Authorization":"Bearer [REDACTED]"}'
+    );
+    expect(sanitizeErrorMessage(new Error('{"Authorization":"Basic dXNlcjpwYXNz"}'))).toBe(
+      '{"Authorization":"Basic [REDACTED]"}'
+    );
+    expect(sanitizeErrorMessage(new Error('Authorization: "Bearer quoted-token"'))).toBe(
+      'Authorization: "Bearer [REDACTED]"'
+    );
+    expect(sanitizeErrorMessage(new Error("Authorization: Token tok-secret"))).toBe("Authorization: Token [REDACTED]");
+    expect(sanitizeErrorMessage(new Error("X-Api-Key: hdr-secret"))).toBe("X-Api-Key: [REDACTED]");
+    expect(sanitizeErrorMessage(new Error("Authorization: Bearer eyJhbGciOi123"))).toBe("Authorization: Bearer [REDACTED]");
+    expect(sanitizeErrorMessage(new Error("Authorization: Basic dXNlcjpwYXNz"))).toBe("Authorization: Basic [REDACTED]");
+    expect(sanitizeErrorMessage(new Error("Basic plan quota exceeded"))).toBe("Basic plan quota exceeded");
+  });
+
+  it("inclut la cause, préserve les parenthèses et gère les timeouts, causes fetch et boucles", () => {
+    const root = new Error("GET https://app.ticketmaster.com/events?apikey=secret999");
+    const wrapped = new TypeError("fetch failed", { cause: root });
+    expect(sanitizeErrorMessage(wrapped)).toBe("TypeError: fetch failed (GET https://app.ticketmaster.com/events?apikey=[REDACTED])");
+
+    const timeout = new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    expect(sanitizeErrorMessage(timeout)).toBe("TimeoutError: The operation was aborted due to timeout");
+
+    const circular = new Error("loop") as Error & { cause?: unknown };
+    circular.cause = circular;
+    expect(sanitizeErrorMessage(circular)).toBe("loop");
   });
 });
 

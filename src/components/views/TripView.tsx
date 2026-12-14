@@ -85,6 +85,7 @@ function LegBlock({
             departureTime={legDepartureTime}
             arrivalTime={legArrivalTime}
             departureDate={legDepartureDate}
+            totalWaitMinutes={timedSegments.length ? timedSegments.reduce((sum, s) => sum + (s.waitTimeMinutes ?? 0), 0) : undefined}
           />
         ) : (
           <p className="text-[14px] text-slate-500">Aucun trajet trouvé. Touche « Changer » pour voir les options.</p>

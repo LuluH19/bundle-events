@@ -122,6 +122,8 @@ const segment = object(
     coordinates: req(arrayOf(point, maxPointsPerSegment)),
     distanceKm: req(num),
     durationMinutes: req(num),
+    localMode: opt(oneOf("metro", "rer", "tram", "bus", "transilien", "shuttle")),
+    access: opt(bool),
     color: opt(str()),
     label: opt(str()),
     departureTime: opt(str()),
@@ -148,7 +150,7 @@ const routeOption = object(
   {
     id: req(str()),
     mode: req(oneOf(...TRANSPORT_MODES)),
-    accessMode: opt(oneOf(...TRANSPORT_MODES)),
+    accessMode: opt(oneOf(...TRANSPORT_MODES, "transit")),
     route: req(
       object(
         {

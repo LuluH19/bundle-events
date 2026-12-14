@@ -11,6 +11,7 @@ import {
 import { firstNonEmpty, firstNonEmptyParallel, withBudget } from "@/src/utils/fallback";
 import { capitalizeFirst } from "@/src/utils/format";
 import { cityFromQuery } from "@/src/utils/places";
+import { resolveVenueAlias } from "@/src/utils/constants/venue-aliases";
 import { dedupeVenues, isInCity, rankVenues } from "@/src/utils/algorithms/venue-dedupe";
 import { isDatedEvent, isInDateWindow, type EventDateWindow } from "@/src/utils/event-dates";
 
@@ -45,7 +46,8 @@ const normalise = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 /** Shared cache per provider (issue #153): a failure still throws, so the chain moves on. */
 async function searchSource({ name, adapter, policy, enabled }: Source, criteria: EventSearchCriteria): Promise<Venue[]> {
   if (enabled && !enabled()) return [];
-  const key = `events:v6:${normalise(criteria.query)}:${normalise(criteria.city ?? "")}:${criteria.limit ?? ""}:${(criteria.keywords ?? []).join("+")}:${criteria.from ?? ""}:${criteria.to ?? ""}`;
+  const version = name === "ticketmaster" ? "v7" : "v6";
+  const key = `events:${version}:${normalise(criteria.query)}:${normalise(criteria.city ?? "")}:${criteria.limit ?? ""}:${(criteria.keywords ?? []).join("+")}:${criteria.from ?? ""}:${criteria.to ?? ""}`;
   // These adapters throw on failure, so an empty list is a real answer: cache it too,
   // otherwise every query without results (e.g. a venue name used as a city) calls again.
   const { data } = await cached({
@@ -68,23 +70,30 @@ export interface EventSearchResult {
 const NO_RESULT = { source: null, value: [] as Venue[] };
 
 export async function searchEventsAndVenues(query: string): Promise<EventSearchResult> {
+  const trimmed = query.trim();
+  if (!trimmed) return { venues: [], eventSource: null };
+
+  const aliased = resolveVenueAlias(trimmed);
+  const searchQuery = aliased ?? trimmed;
   const { events: eventBudget, venues: venueBudget } = eventsConfig.searchBudgetMs;
   const [inCity, eventResult, placeResult] = await Promise.all([
-    withBudget(eventsInCity(cityFromQuery(query), eventsConfig.defaultLimit), eventBudget, [] as Venue[]),
+    aliased
+      ? Promise.resolve([] as Venue[])
+      : withBudget(eventsInCity(cityFromQuery(searchQuery), eventsConfig.defaultLimit), eventBudget, [] as Venue[]),
     withBudget(
-      firstNonEmptyParallel(eventChain.map((source) => ({ name: source.name, run: () => searchSource(source, { query }) }))),
+      firstNonEmptyParallel(eventChain.map((source) => ({ name: source.name, run: () => searchSource(source, { query: searchQuery }) }))),
       eventBudget,
       NO_RESULT
     ),
     withBudget(
-      firstNonEmpty(venueProviders.map((source) => ({ name: source.name, run: () => searchSource(source, { query }) }))),
+      firstNonEmpty(venueProviders.map((source) => ({ name: source.name, run: () => searchSource(source, { query: searchQuery }) }))),
       venueBudget,
       NO_RESULT
     ),
   ]);
   const places = placeResult.value;
   return {
-    venues: withTitle(dedupeVenues([...inCity, ...rankVenues(dedupeVenues([...eventResult.value, ...places]), query)])),
+    venues: withTitle(dedupeVenues([...inCity, ...rankVenues(dedupeVenues([...eventResult.value, ...places]), searchQuery)])),
     eventSource: eventResult.source,
   };
 }

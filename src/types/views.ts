@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { FlightInfo, HomeAddress, HotelMapItem, LatLng, Location, RouteOption, TrainJourney, Venue } from "./index";
 import type { BookedState, BookingKey, TripPreference, TripTotal } from "./trip";
 import type { Step } from "./step";
+import type { MissingField } from "./search";
 
 export type PanelKind = "outbound" | "return" | "hotel" | "dates";
 
@@ -81,13 +82,17 @@ export interface HomeViewProps {
   setVenueSearch: (v: string) => void;
   venueResults: Venue[];
   venueSearching: boolean;
+  venueError: string;
   venueManual: boolean;
   onVenueManual: (manual: boolean) => void;
-  onPickVenue: (v: Venue, source: VenuePickSource) => void;
+  /** `category`: the « Des idées de sortie » filter (id, or `Tout`), sent only for `home_ideas` picks. */
+  onPickVenue: (v: Venue, source: VenuePickSource, category?: string) => void;
   onClearVenue: () => void;
   dateLabel: string;
   onOpenDates: () => void;
-  canCompose: boolean;
+  roundTrip: boolean;
+  /** What still blocks « Voir mon voyage » (`missingFields`, src/utils/missing-fields.ts). */
+  missingFields: MissingField[];
   composing: boolean;
   onCompose: () => void;
   initialIdeas?: Venue[];

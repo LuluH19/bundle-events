@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as EngineMap, MapGeoJSONFeature, MapMouseEvent, Marker } from "maplibre-gl";
 import type { Location, TravelMapProps } from "@/src/types";
-import { MODE_COLOR } from "@/src/utils/constants/transport";
+import { segmentColor } from "@/src/utils/constants/transport";
 import { loadMapEngine, type MapEngine } from "@/src/lib/map-engine";
 import { escapeHtml } from "@/src/utils/format";
 
@@ -317,14 +317,14 @@ export default function TravelMap({
               geometry: { type: "LineString", coordinates: seg.coordinates.map(([lat, lng]) => [lng, lat]) },
             },
           });
-          const dash = MODE_DASH[seg.mode] || [];
+          const dash = seg.localMode ? [] : MODE_DASH[seg.mode] || [];
           map.addLayer({
             id,
             type: "line",
             source: id,
             layout: { "line-cap": "round", "line-join": "round" },
             paint: {
-              "line-color": MODE_COLOR[seg.mode] ?? "#16153a",
+              "line-color": segmentColor(seg) ?? "#16153a",
               "line-width": seg.mode === "walking" ? 3 : 4,
               "line-opacity": 0.9,
               ...(dash.length ? { "line-dasharray": dash } : {}),
