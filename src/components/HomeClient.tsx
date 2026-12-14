@@ -78,6 +78,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
   const venueDepsRef = useRef<VenueSearchDeps | null>(null);
 
   const [datesOpen, setDatesOpen] = useState(false);
+  const [dateAnchor, setDateAnchor] = useState<HTMLButtonElement | null>(null);
   const [composing, setComposing] = useState(false);
 
   const outboundOptionsRef = useRef<RouteOption[]>([]);
@@ -581,7 +582,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
                   : { label: "Tu ne trouves pas ton événement ? Saisis son adresse", onSelect: () => handleVenueManual(true) }
               }
             />
-            <DatesField label={dateLabel} onOpen={() => setDatesOpen(true)} invalid={missingPrompt.highlighted.includes("dates")} />
+            <DatesField label={dateLabel} onOpen={() => setDatesOpen(true)} buttonRef={setDateAnchor} expanded={datesOpen} invalid={missingPrompt.highlighted.includes("dates")} />
             <ComposeButton canCompose={canCompose} composing={composing} />
           </form>
           {geoError && (
@@ -631,6 +632,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
             value={{ checkin, checkout, arriveBy, leaveAfter }}
             onApply={handleDates}
             eventDates={eventDays(venue?.startDate, venue?.endDate)}
+            anchor={dateAnchor}
           />
         </Suspense>
       )}

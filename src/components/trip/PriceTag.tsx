@@ -4,7 +4,7 @@ import type { PriceQuote, RouteOption } from "@/src/types";
 import { legCost } from "@/src/utils/format";
 
 function amountLabel(quote: PriceQuote, mode?: string): string {
-  if (quote.source === "tariff" && quote.max != null && quote.max > quote.amount) {
+  if (quote.source !== "live" && quote.max != null && quote.max > quote.amount) {
     return `de ${quote.amount} à ${quote.max} €`;
   }
   if (quote.source === "estimate") return mode === "car" && quote.amount < 1 ? legCost(quote.amount, mode) : `≈ ${quote.amount} €`;
@@ -25,6 +25,7 @@ function caption(quote: PriceQuote): string {
   if (quote.provider?.includes("Trainline") || quote.provider?.includes("Aviasales") || quote.provider?.includes("FlixBus")) {
     return `Prix partiel (${quote.provider}) · reste estimé`;
   }
+  if (quote.max != null && quote.max > quote.amount) return "Estimation : le prix dépend de la date de réservation";
   return "Prix estimé";
 }
 

@@ -66,7 +66,7 @@ La loi vit **uniquement dans le routing** ; aucun garde-fou dans `booking.ts`.
 
 | Mode | Source live | Repli |
 |---|---|---|
-| avion | Travelpayouts (`/api/flights/search`) | estimation km |
+| avion | Travelpayouts (`/api/flights/search`) | fourchette estimée (`planeEstimate`) : estimation au km, haut de fourchette × 5 si départ sous 3 jours, × 3 sous 14 jours, × 2 au-delà (`pricesConfig.planeEstimateRange`) ; affichée « de X à Y € » |
 | train | tarifs SNCF open data min/max (`/api/prices/train`, codes UIC des gares proches retrouvés par distance dans le jeu open data `gares-de-voyageurs`, `sncf-tariffs.adapter.ts`) ; Trainline seulement si `TRAINLINE_LIVE_PRICES=true` | estimation km (liaisons TER absentes des grilles) |
 | bus | FlixBus (`/api/prices/bus`) | estimation (BlaBlaCar Bus non coté) |
 | voiture | `/api/prices/fuel` × conso + péages ; un trajet de moins d'1 € s'affiche « < 1 € » (`legCost`, `utils/format.ts`), pas « ≈ 0 € » | `pricesConfig.fallbackFuelPrice` |
@@ -96,11 +96,7 @@ Pour permettre au voyageur de savoir quand partir et de ne pas attendre inutilem
 - **Train SNCF** : aligne les segments avec les sections réelles de `TrainJourney.trains` (horaires et numéros de train SNCF), calcule le temps d'attente entre l'arrivée du premier train et le départ du suivant (`waitTimeAfterMinutes`). L'accès amont est calé à rebours pour arriver à temps en gare.
 - **Avion** : cale le vol sur `FlightInfo.departureAt`, intègre la marge aéroportuaire (`AIRPORT_CHECKIN_MIN`, 90 min) et la récupération des bagages (`AIRPORT_EXIT_MIN`, 20 min), définies dans `constants/airports.ts`. Sans vol connu (pas d'horaire Aviasales), l'horaire général compte aussi ces deux marges avant et après l'avion : départ, arrivée et durée affichée concordent. Les cartes « Ton voyage » et « Réserver » affichent la durée entre l'heure de départ et l'heure d'arrivée quand elles sont connues (`spanMinutes`, `utils/format.ts`), attentes de correspondance comprises.
 - **Voiture, bus, repli** : horodatage séquentiel à partir de l'heure cible (départ calculé depuis `arriveBy` pour l'aller, ou à partir de `leaveAfter` pour le retour), avec temps de battement en correspondance inter-modes.
-- **Jamais de `NaN` ni de « Invalid Date »** : toute date-heure passe par `toLocalIso` (`utils/date.ts`), qui garde l'heure locale écrite, ignore un décalage (`+01:00` de Travelpayouts), un `Z` ou des millisecondes, et renvoie `null` pour une date impossible. Trois niveaux de garde :
-  1. **Entrée** : `normalizeFlights` (route `/api/flights/search`, après le cache) et `formatSncfDate` ne laissent passer que des horaires valides.
-  2. **Calcul** : `resolveTimedSegments` nettoie aussi ce qui vient d'un voyage enregistré. Une durée invalide compte pour 0 min, un vol ou un train sans horaire lisible bascule sur l'horaire général, une date, un `arriveBy` ou un `leaveAfter` invalide prend la valeur par défaut, et un horaire encore invalide en sortie est retiré (`undefined`).
-  3. **Affichage** : `timeOf`, `formatDay`, `spanMinutes`, `formatDuration` et `formatDistance` renvoient `""` ou `null` au lieu d'afficher la valeur brute ; les cartes cachent l'horaire s'il manque.
-- La date et l'heure de départ sont affichées sur chaque bloc aller et retour (`LegBlock`, `LegFacts`), sur chaque segment de transport (`SegmentList`), dans le détail des horaires SNCF (`TrainTimes`) et dans la feuille de route (`RoadmapLeg`).
+- La date et l'heure de départ sont affichées sur chaque bloc aller et retour (`LegBlock`, `LegFacts`), sur chaque segment de transport (`SegmentList`), dans le détail des horaires SNCF (`TrainTimes`) et dans le programme jour par jour de Réserver (`RoadmapLeg`).
 
 ## Datasets (`src/utils/constants/`)
 

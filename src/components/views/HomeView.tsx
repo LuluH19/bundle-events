@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { captureEvent } from "@/src/lib/consent";
 import type { HomeViewProps, LatLng, Venue } from "@/src/types";
@@ -253,11 +253,26 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
   );
 }
 
-export function DatesField({ label, onOpen, invalid = false }: { label: string; onOpen: () => void; invalid?: boolean }) {
+export function DatesField({
+  label,
+  onOpen,
+  invalid = false,
+  buttonRef,
+  expanded,
+}: {
+  label: string;
+  onOpen: () => void;
+  invalid?: boolean;
+  buttonRef?: Ref<HTMLButtonElement>;
+  expanded?: boolean;
+}) {
   return (
     <button
+      ref={buttonRef}
       id="dates"
       type="button"
+      aria-haspopup="dialog"
+      aria-expanded={expanded}
       onClick={onOpen}
       aria-describedby={invalid ? MISSING_NOTICE_ID : undefined}
       className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line ${invalid ? "search-field-missing" : ""}`}
