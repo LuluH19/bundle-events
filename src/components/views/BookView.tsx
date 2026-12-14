@@ -4,11 +4,11 @@ import Image from "next/image";
 import { captureEvent } from "@/src/lib/consent";
 import type { BookingKey, BookViewProps, HotelMapItem, RouteOption, TripSummary } from "@/src/types";
 import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/utils/booking";
-import { formatDay } from "@/src/utils/date";
-import { MODE_COLOR } from "@/src/utils/constants/transport";
+import { formatDay, toLocalIso } from "@/src/utils/date";
+import { MODE_COLOR, segmentColor } from "@/src/utils/constants/transport";
 import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
 import { formatDistance, formatDuration, timeOf, legCost, spanMinutes } from "@/src/utils/format";
-import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
+import { getLegTiming, resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
 import { formatTransferPlatforms } from "@/src/utils/sncf-display";
 import type { FlightInfo, TrainJourney } from "@/src/types";
 import { LegFacts, ModeChip } from "@/src/components/trip/Leg";
@@ -38,7 +38,7 @@ function legLinks(trip: TripSummary): { outbound: BookingLink[]; ret: BookingLin
   const { outbound, ret, departure, venue, checkin, returnDate, roundTrip } = trip;
   if (!outbound) return { outbound: [], ret: [], roundTripModes: new Set() };
   const retLinks = roundTrip && ret ? getBookingLinks(ret, venue, departure, returnDate) : [];
-  const retModes = new Set(retLinks.map((l) => l.mode));
+  const retModes = new Set(retLinks.filter(l => l.provider !== "Google Maps").map(l => l.mode));
   const combined =
     roundTrip && ret ? getBookingLinks(outbound, departure, venue, checkin, { returnDateISO: returnDate }).filter((l) => l.roundTrip && retModes.has(l.mode)) : [];
   const roundTripModes = new Set<string>(combined.map((l) => l.mode));
@@ -76,7 +76,7 @@ function ActionLinks({
     <>
       {links.map((l, i) => {
         const primary = i === 0 && !booked;
-        const verb = bookable || TICKETED.has(l.mode) ? (booked ? "Revoir sur" : "Réserver sur") : "Itinéraire sur";
+        const verb = bookable || (l.provider !== "Google Maps" && TICKETED.has(l.mode)) ? (booked ? "Revoir sur" : "Réserver sur") : "Itinéraire sur";
         const price = option ? linkPriceLabel(option, l) : null;
         return (
           <a
@@ -204,6 +204,11 @@ function LegCard({
 }) {
   const { option } = item;
   const journeys = item.key === "outbound" ? trip.outboundTrains : trip.returnTrains;
+  const isReturn = item.key === "return";
+  const timing = getLegTiming({
+    option, isReturn, journey: journeys[0], flights: isReturn ? trip.returnFlights : trip.outboundFlights,
+    date: isReturn ? trip.returnDate : trip.checkin, arriveBy: trip.arriveBy, leaveAfter: trip.leaveAfter,
+  });
   const Icon = option.mode === "bus" ? IconBus : option.mode === "train" ? IconTrain : MODE_ICON[option.mode];
   const color = MODE_COLOR[option.mode];
   return (
@@ -226,7 +231,10 @@ function LegCard({
         <LegFacts
           option={option}
           journey={option.mode === "train" ? journeys[0] : undefined}
-          departureDate={item.key === "outbound" ? trip.checkin : trip.returnDate}
+          departureDate={timing.departureDate}
+          departureTime={timing.departureTime}
+          arrivalTime={timing.arrivalTime}
+          totalWaitMinutes={timing.segments.length ? timing.totalWaitMinutes : undefined}
         />
         <div className="mt-1 flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5">
           {item.includedInRoundTrip ? (
@@ -237,7 +245,7 @@ function LegCard({
           ) : (
             <PriceTag option={option} loading={trip.pricesLoading} size="lg" className="justify-items-start" />
           )}
-          {!item.includedInRoundTrip && (
+          {!item.includedInRoundTrip && item.links[0]?.provider !== "Google Maps" && (
             <span className="text-[12px] text-slate-500">Vendu par {item.links[0]?.provider ?? "le transporteur"}</span>
           )}
         </div>
@@ -414,13 +422,11 @@ function EventCard({ trip, onEditDates, wide }: { trip: TripSummary; onEditDates
   );
 }
 
-function compactModes(option: RouteOption): RouteOption["mode"][] {
-  const modes: RouteOption["mode"][] = [];
-  option.route.segments.forEach((seg) => {
-    if (seg.mode === "walking" && seg.durationMinutes <= 0) return;
-    if (modes[modes.length - 1] !== seg.mode) modes.push(seg.mode);
+function compactModes(option: RouteOption) {
+  return option.route.segments.filter((seg, i, steps) => {
+    if (seg.mode === "walking" && seg.durationMinutes <= 0) return false;
+    return seg.localMode || steps[i - 1]?.localMode || steps[i - 1]?.mode !== seg.mode;
   });
-  return modes;
 }
 
 function RoadmapLeg({
@@ -431,6 +437,8 @@ function RoadmapLeg({
   flights,
   date,
   isReturn,
+  arriveBy,
+  leaveAfter,
 }: {
   option: RouteOption;
   from: string;
@@ -439,6 +447,8 @@ function RoadmapLeg({
   flights?: FlightInfo[];
   date?: string;
   isReturn?: boolean;
+  arriveBy?: string;
+  leaveAfter?: string;
 }) {
   const timedSegments = resolveTimedSegments({
     option,
@@ -446,22 +456,24 @@ function RoadmapLeg({
     flights,
     date,
     isReturn,
+    arriveBy,
+    leaveAfter,
   });
   const segments = timedSegments.length > 0 ? timedSegments : option.route.segments;
-  const depTime = segments[0]?.departureTime;
-  const arrTime = segments[segments.length - 1]?.arrivalTime;
+  const depTime = toLocalIso(segments[0]?.departureTime) ?? undefined;
+  const arrTime = toLocalIso(segments[segments.length - 1]?.arrivalTime) ?? undefined;
 
   return (
     <details className="group rounded-xl bg-page">
       <summary className="flex cursor-pointer list-none items-center gap-2 p-3 [&::-webkit-details-marker]:hidden">
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[13px] font-semibold text-ink">
           <span className="break-words">{from}</span>
-          {compactModes(option).map((m, i) => {
-            const Icon = MODE_ICON[m];
+          {compactModes(option).map((seg, i) => {
+            const Icon = MODE_ICON[seg.mode];
             return (
               <span key={i} className="flex items-center gap-1.5">
                 <span className="text-slate-400">→</span>
-                <span className="flex h-6 w-6 items-center justify-center rounded-md text-white" style={{ backgroundColor: MODE_COLOR[m] }}>
+                <span className="flex h-6 w-6 items-center justify-center rounded-md text-white" style={{ backgroundColor: segmentColor(seg) }}>
                   <Icon size={14} />
                 </span>
               </span>
@@ -490,11 +502,11 @@ function RoadmapLeg({
               : null;
           return (
             <li key={i} className="flex min-w-0 flex-col items-start gap-1 text-[13px]">
-              <ModeChip mode={seg.mode} label={seg.label} />
+              <ModeChip mode={seg.mode} label={seg.label} localMode={seg.localMode} />
               <span className="min-w-0 max-w-full break-words text-ink">
                 {seg.from.name} → {seg.to.name}
                 <span className="block text-[12px] text-slate-500">
-                  {seg.departureTime && seg.arrivalTime && (
+                  {timeOf(seg.departureTime) && timeOf(seg.arrivalTime) && (
                     <span className="font-mono font-bold text-ink mr-1.5">
                       {timeOf(seg.departureTime)} → {timeOf(seg.arrivalTime)} ·
                     </span>
@@ -506,9 +518,9 @@ function RoadmapLeg({
                     </span>
                   )}
                 </span>
-                {seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0 && (
+                {next && seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0 && (
                   <span className="mt-0.5 inline-flex flex-wrap items-center gap-1.5 rounded bg-billet-soft px-1.5 py-0.5 text-[11px] font-semibold text-ink">
-                    <span>Correspondance · {formatDuration(seg.waitTimeMinutes)} d&apos;attente</span>
+                    <span>{formatDuration(seg.waitTimeMinutes)} d&apos;attente à {seg.to.name}</span>
                     {transferPlatforms && (
                       <span className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px] font-bold text-ink">
                         {transferPlatforms}
@@ -540,6 +552,7 @@ function Roadmap({ trip }: { trip: TripSummary }) {
           journey={trip.outboundTrains[0]}
           flights={trip.outboundFlights}
           date={trip.checkin}
+          arriveBy={trip.arriveBy}
           isReturn={false}
         />
       )}
@@ -559,6 +572,7 @@ function Roadmap({ trip }: { trip: TripSummary }) {
             journey={trip.returnTrains[0]}
             flights={trip.returnFlights}
             date={trip.returnDate}
+            leaveAfter={trip.leaveAfter}
             isReturn={true}
           />
         </>
@@ -601,6 +615,21 @@ export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenP
   const hasHotel = trip.withHotel && !!trip.hotel;
   const keys: BookingKey[] = [...legs.map((l) => l.key), ...(hasHotel ? (["hotel"] as BookingKey[]) : [])];
   const done = keys.filter((k) => booked[k]).length;
+  // Retour ou hôtel encore en chargement : la liste des réservations n'est pas complète.
+  // Un trajet restauré du bundle compte même pendant le recalcul des options.
+  const itemsSettled = !!trip.outbound && (!trip.roundTrip || !!trip.ret || !trip.optionsLoading) && !(trip.withHotel && !trip.hotel && trip.hotelLoading);
+  const toggleBooked = (key: BookingKey) => {
+    onToggleBooked(key);
+    if (itemsSettled && !booked[key] && keys.includes(key) && done === keys.length - 1) {
+      captureEvent("bundle_fully_booked", { items: keys.length, round_trip: trip.roundTrip, with_hotel: hasHotel });
+    }
+  };
+  const removeHotel = () => {
+    onRemoveHotel();
+    if (itemsSettled && hasHotel && !booked.hotel && legs.length > 0 && legs.every((l) => booked[l.key])) {
+      captureEvent("bundle_fully_booked", { items: legs.length, round_trip: trip.roundTrip, with_hotel: false });
+    }
+  };
   const outboundLeg = legs.find((l) => l.key === "outbound");
   const returnLeg = legs.find((l) => l.key === "return");
   const subtitles = {
@@ -616,7 +645,7 @@ export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenP
           item={l}
           trip={trip}
           booked={!!booked[l.key]}
-          onToggle={() => onToggleBooked(l.key)}
+          onToggle={() => toggleBooked(l.key)}
           onEdit={() => onOpenPanel(l.key)}
         />
       </div>
@@ -640,9 +669,9 @@ export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenP
                 hotel={trip.hotel}
                 trip={trip}
                 booked={!!booked.hotel}
-                onToggle={() => onToggleBooked("hotel")}
+                onToggle={() => toggleBooked("hotel")}
                 onEdit={() => onOpenPanel("hotel")}
-                onRemove={trip.sameDay ? onRemoveHotel : undefined}
+                onRemove={trip.sameDay ? removeHotel : undefined}
               />
             </div>
           )}

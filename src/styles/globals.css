@@ -266,6 +266,16 @@ body {
     inset 0 0 0 2px var(--color-ink),
     0 10px 24px -14px color-mix(in srgb, var(--color-ink) 55%, transparent);
 }
+/* Field still missing after a blocked « Voir mon voyage » (issue #190). */
+.search-field.search-field-missing {
+  box-shadow: inset 0 0 0 2px var(--color-ember-ink);
+}
+.search-field.search-field-missing:focus-within,
+.search-field.search-field-missing:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px var(--color-ember-ink),
+    0 10px 24px -14px color-mix(in srgb, var(--color-ink) 55%, transparent);
+}
 .field-input:focus-visible {
   outline: none;
   border-color: var(--color-ink);

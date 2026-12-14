@@ -17,3 +17,4 @@ export * from "./views";
 export * from "./bus";
 export * from "./news";
 export * from "./account";
+export * from "./search";
