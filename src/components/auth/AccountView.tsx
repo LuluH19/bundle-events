@@ -8,7 +8,7 @@ import { authConfig } from "@/src/config/auth";
 import { setSessionPseudo, useSession, type SessionUser } from "@/src/hooks/useCurrentUser";
 import { changePassword, updatePseudo } from "@/src/services/account";
 import { normalizePseudo } from "@/src/utils/auth";
-import { isStrongPassword } from "@/src/utils/password";
+import { isSamePassword, isStrongPassword } from "@/src/utils/password";
 import { Button, IconHome, IconLock, IconUser } from "@/src/components/ui";
 import { HomeAddressModal } from "@/src/components/HomeAddressModal";
 import { AuthModal } from "@/src/components/auth/AuthModal";
@@ -130,6 +130,10 @@ function PasswordSection({ user }: { user: SessionUser }) {
     e.preventDefault();
     if (!strong || (needsCurrent && !current)) {
       setError(needsCurrent && !current ? "Indique ton mot de passe actuel." : "Ton nouveau mot de passe ne respecte pas tous les critères.");
+      return;
+    }
+    if (needsCurrent && isSamePassword(current, password)) {
+      setError("Ton nouveau mot de passe doit être différent de ton mot de passe actuel.");
       return;
     }
     setBusy(true);
