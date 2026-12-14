@@ -1,6 +1,6 @@
 import type { BusConnection, LatLng, RouteResult, RouteSegment, TransportMode, DynamicStation } from "@/src/types";
 import { pickStationPair } from "@/src/utils/algorithms/stations";
-import { airports } from "@/src/utils/constants/airports";
+import { airports, AIRPORT_TIME_MIN } from "@/src/utils/constants/airports";
 import { busStations } from "@/src/utils/constants/bus-stations";
 import {
   haversineDistance,
@@ -8,8 +8,10 @@ import {
   estimateFlightDuration,
 } from "./geodesic";
 import { openRailwayRoutingConfig } from "@/src/config/openrailwayrouting";
+import { fetchLocalTransit } from "@/src/services/transit";
+import { localModeFor } from "@/src/utils/sncf-display";
 import { fetchRoadRoute } from "@/src/services/road-routing";
-import { mergeSegments, countTransports } from "./segments";
+import { mergeSegments, countTransports, dropTrailingWait, segmentMinutes } from "./segments";
 import { removeEmptySegments } from "@/src/utils/algorithms/empty-segments";
 
 const stationCache = new Map<string, DynamicStation[]>();
@@ -108,6 +110,7 @@ async function trainSegments(
               durationMinutes,
               color: sect.color,
               label: sect.label,
+              localMode: sect.mode === "train" && sect.label ? localModeFor(sect.label) : undefined,
             };
           });
         }
@@ -152,65 +155,53 @@ const ACCESS_LABELS: Record<AccessHub, { to: string; from: string }> = {
   busStop: { to: "Accès à l'arrêt de bus", from: "Depuis l'arrêt de bus" },
 };
 
-async function accessSegment(
-  from: { name: string; coords: LatLng },
-  to: { name: string; coords: LatLng },
-  allowedAccessModes: TransportMode[],
+type AccessMode = TransportMode | "transit";
+
+/** Longest walk to a station or airport when the transit access finds no local line. */
+const TRANSIT_MAX_WALK_KM = 2;
+
+async function accessSegments(
+  from: RouteSegment["from"],
+  to: RouteSegment["to"],
+  modes: AccessMode[],
   hub: AccessHub,
   direction: "to" | "from"
-): Promise<RouteSegment> {
+): Promise<RouteSegment[]> {
   const dist = haversineDistance(from.coords, to.coords);
-  const viable = allowedAccessModes.filter((m) => !(m === "walking" && dist > 8));
-
-  const labelled = (seg: RouteSegment): RouteSegment => ({ ...seg, label: ACCESS_LABELS[hub][direction], access: true });
-
-  if (viable.length === 0) {
-    return labelled(await fetchRoadSegment(from, to, (allowedAccessModes[0] === "train" ? "car" : allowedAccessModes[0]) as "walking" | "car" || "walking"));
+  const local = modes.some(m => m === "transit" || m === "train" || m === "bus");
+  if (local && dist >= 0.5 && dist <= 60 && isInMetropolitanFrance(from.coords) && isInMetropolitanFrance(to.coords)) {
+    const segments = await fetchLocalTransit(from, to);
+    if (segments.length) return segments;
   }
 
-  const results = await Promise.all(
-    viable.map(async (m) => {
-      if (m === "train") {
-        const seg = await fetchRoadSegment(from, to, "car").catch(() => null);
-        if (seg) return { ...seg, mode: "car", durationMinutes: seg.durationMinutes * 0.8 } as RouteSegment;
-      }
-      if (m === "bus") {
-        const seg = await fetchRoadSegment(from, to, "car").catch(() => null);
-        if (seg) return { ...seg, mode: "bus", durationMinutes: seg.durationMinutes * 1.5 } as RouteSegment;
-      }
-      return fetchRoadSegment(from, to, m as "car" | "walking").catch(() => null);
-    })
-  );
-  const valid = results.filter(Boolean) as RouteSegment[];
-
-  if (valid.length === 0) {
-    const fallback = await fetchRoadSegment(from, to, "walking").catch(() => null);
-    return labelled(fallback || ({ from, to, mode: "walking", coordinates: [[from.coords.lat, from.coords.lng], [to.coords.lat, to.coords.lng]], distanceKm: 0, durationMinutes: 0 } as RouteSegment));
-  }
-
-  return labelled(valid.reduce((a, seg) => (seg.durationMinutes < a.durationMinutes ? seg : a)));
+  const roadModes = modes.filter((m): m is "walking" | "car" => m === "car" || (m === "walking" && dist <= 8));
+  // Without a local line, drive rather than walk a long way to the hub.
+  if (!roadModes.length) roadModes.push(dist <= TRANSIT_MAX_WALK_KM ? "walking" : "car");
+  const roads = await Promise.all(roadModes.map(m => fetchRoadSegment(from, to, m).catch(() => null)));
+  const best = roads.filter((s): s is RouteSegment => !!s).sort((a, b) => a.durationMinutes - b.durationMinutes)[0];
+  const fallbackMode = roadModes.includes("car") ? "car" : "walking";
+  const fallback: RouteSegment = {
+    from, to, mode: fallbackMode, distanceKm: dist, durationMinutes: dist * 60 / (fallbackMode === "car" ? 50 : 5),
+    coordinates: [[from.coords.lat, from.coords.lng], [to.coords.lat, to.coords.lng]],
+  };
+  return [{ ...(best ?? fallback), label: ACCESS_LABELS[hub][direction], access: true }];
 }
 
-function extractAccessModes(modes: TransportMode[]): TransportMode[] {
-  const access: TransportMode[] = [];
-  if (modes.includes("walking")) access.push("walking");
-  if (modes.includes("car")) access.push("car");
-  if (modes.includes("bus")) access.push("bus");
-  if (modes.includes("train")) access.push("train");
-  if (access.length === 0) return ["walking", "car", "bus", "train"];
-  return access;
+function extractAccessModes(modes: TransportMode[]): AccessMode[] {
+  const access = modes.filter(m => m !== "plane");
+  return access.length ? access : ["transit"];
 }
 
 function buildResult(rawSegments: RouteSegment[]): RouteResult {
-  const segments = mergeSegments(removeEmptySegments(rawSegments));
+  const segments = dropTrailingWait(mergeSegments(removeEmptySegments(rawSegments)));
   const count = countTransports(segments);
   return {
     segments,
     transports: count.total,
     transportsByMode: count.byMode,
     totalDistanceKm: segments.reduce((s, seg) => s + seg.distanceKm, 0),
-    totalDurationMinutes: segments.reduce((s, seg) => s + seg.durationMinutes, 0),
-    isMultimodal: new Set(segments.map((s) => s.mode)).size > 1,
+    totalDurationMinutes: segmentMinutes(segments),
+    isMultimodal: new Set(segments.map((s) => s.localMode ? `local-${s.localMode}` : s.mode)).size > 1,
   };
 }
 
@@ -242,7 +233,7 @@ async function fetchBusConnection(from: LatLng, to: LatLng): Promise<BusConnecti
 async function timetableBusRoute(
   from: { name: string; coords: LatLng },
   to: { name: string; coords: LatLng },
-  accessModes: TransportMode[]
+  accessModes: AccessMode[]
 ): Promise<RouteResult | null> {
   const connection = await fetchBusConnection(from.coords, to.coords);
   if (!connection) return null;
@@ -258,25 +249,24 @@ async function timetableBusRoute(
     durationMinutes: connection.durationMinutes,
   };
   const [toStop, line, fromStop] = await Promise.all([
-    accessSegment(from, connection.from, accessModes, "busStop", "to"),
+    accessSegments(from, connection.from, accessModes, "busStop", "to"),
     fetchRoadSegment(connection.from, connection.to, "bus").catch(() => straight),
-    accessSegment(connection.to, to, accessModes, "busStop", "from"),
+    accessSegments(connection.to, to, accessModes, "busStop", "from"),
   ]);
   return buildResult([
-    toStop,
+    ...toStop,
     { ...line, mode: "bus", durationMinutes: connection.durationMinutes, label: connection.operator },
-    fromStop,
+    ...fromStop,
   ]);
 }
 
 export async function computeBusRoute(
   from: { name: string; coords: LatLng },
   to: { name: string; coords: LatLng },
-  allowedAccessModes: TransportMode[]
+  allowedAccessModes: AccessMode[]
 ): Promise<RouteResult> {
-  const accessModes = allowedAccessModes.filter((m) => m !== "bus");
   if (haversineDistance(from.coords, to.coords) >= 15) {
-    const timetable = await timetableBusRoute(from, to, accessModes.length > 0 ? accessModes : ["walking"]);
+    const timetable = await timetableBusRoute(from, to, allowedAccessModes);
     if (timetable) return timetable;
   }
 
@@ -294,20 +284,17 @@ export async function computeBusRoute(
     return buildResult([{ ...seg, mode: "bus" }]);
   }
 
-  const accessOnly = allowedAccessModes.filter((m) => m !== "bus");
   const [toStation, fromStation] = await Promise.all([
-    accessSegment(from, { name: dep.name, coords: dep.coords }, accessOnly.length > 0 ? accessOnly : ["walking"], "busStop", "to"),
-    accessSegment({ name: arr.name, coords: arr.coords }, to, accessOnly.length > 0 ? accessOnly : ["walking"], "busStop", "from"),
+    accessSegments(from, { name: dep.name, coords: dep.coords }, allowedAccessModes, "busStop", "to"),
+    accessSegments({ name: arr.name, coords: arr.coords }, to, allowedAccessModes, "busStop", "from"),
   ]);
 
-  return buildResult([toStation, await busLongSegment({ name: dep.name, coords: dep.coords }, { name: arr.name, coords: arr.coords }), fromStation]);
+  return buildResult([...toStation, await busLongSegment({ name: dep.name, coords: dep.coords }, { name: arr.name, coords: arr.coords }), ...fromStation]);
 }
 
 export const SHORT_HAUL_RAIL_THRESHOLD_MIN = 150; // 2h30
 
-export const AIRPORT_CHECKIN_MIN = 90;
-export const AIRPORT_EXIT_MIN = 20;
-export const AIRPORT_TIME_MIN = AIRPORT_CHECKIN_MIN + AIRPORT_EXIT_MIN;
+export { AIRPORT_CHECKIN_MIN, AIRPORT_EXIT_MIN, AIRPORT_TIME_MIN } from "@/src/utils/constants/airports";
 
 function isInMetropolitanFrance(p: LatLng): boolean {
   return p.lat >= 41.2 && p.lat <= 51.2 && p.lng >= -5.4 && p.lng <= 9.8;
@@ -404,7 +391,7 @@ export async function isShortHaulFlightBanned(
 export async function computePlaneRoute(
   from: { name: string; coords: LatLng },
   to: { name: string; coords: LatLng },
-  allowedAccessModes: TransportMode[]
+  allowedAccessModes: AccessMode[]
 ): Promise<RouteResult> {
   const depCandidates = findNearestSorted(from.coords, airports, 3);
   const arrCandidates = findNearestSorted(to.coords, airports, 3);
@@ -417,18 +404,18 @@ export async function computePlaneRoute(
   }
 
   const [toAirport, fromAirport] = await Promise.all([
-    accessSegment(from, { name: dep.name, coords: dep.coords }, allowedAccessModes, "airport", "to"),
-    accessSegment({ name: arr.name, coords: arr.coords }, to, allowedAccessModes, "airport", "from"),
+    accessSegments(from, { name: dep.name, coords: dep.coords }, allowedAccessModes, "airport", "to"),
+    accessSegments({ name: arr.name, coords: arr.coords }, to, allowedAccessModes, "airport", "from"),
   ]);
 
-  const result = buildResult([toAirport, planeSegment({ name: dep.name, coords: dep.coords }, { name: arr.name, coords: arr.coords }), fromAirport]);
+  const result = buildResult([...toAirport, planeSegment({ name: dep.name, coords: dep.coords }, { name: arr.name, coords: arr.coords }), ...fromAirport]);
   return { ...result, totalDurationMinutes: result.totalDurationMinutes + AIRPORT_TIME_MIN };
 }
 
 export async function computeTrainRoute(
   from: { name: string; coords: LatLng },
   to: { name: string; coords: LatLng },
-  allowedAccessModes: TransportMode[]
+  allowedAccessModes: AccessMode[]
 ): Promise<RouteResult> {
   const [depStations, arrStations] = await Promise.all([
     fetchNearbyStations(from.coords),
@@ -446,13 +433,13 @@ export async function computeTrainRoute(
   const depPoint = { name: dep.name, coords: dep.coords, sncfId: dep.sncfId };
   const arrPoint = { name: arr.name, coords: arr.coords, sncfId: arr.sncfId };
 
-  const [toStation, fromStation] = await Promise.all([
-    accessSegment(from, depPoint, allowedAccessModes, "station", "to"),
-    accessSegment(arrPoint, to, allowedAccessModes, "station", "from"),
+  const [toStation, midSegments, fromStation] = await Promise.all([
+    accessSegments(from, depPoint, allowedAccessModes, "station", "to"),
+    trainSegments(depPoint, arrPoint),
+    accessSegments(arrPoint, to, allowedAccessModes, "station", "from"),
   ]);
 
-  const midSegments = await trainSegments(depPoint, arrPoint);
-  return buildResult([toStation, ...midSegments, fromStation]);
+  return buildResult([...toStation, ...midSegments, ...fromStation]);
 }
 
 export async function computeMultimodalRoute(

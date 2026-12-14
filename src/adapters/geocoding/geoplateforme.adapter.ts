@@ -1,5 +1,6 @@
 import type { GeocodingResult, LatLng } from "@/src/types";
 import { geoplateformeConfig } from "@/src/config";
+import { withTimeoutSignal } from "@/src/utils/abort";
 
 interface AddressFeature {
   geometry: { coordinates: [number, number] };
@@ -25,17 +26,22 @@ export function mapAddressFeature(f: AddressFeature): GeocodingResult {
   };
 }
 
-async function get(path: string, params: Record<string, string>): Promise<AddressFeature[]> {
-  const res = await fetch(`${geoplateformeConfig.baseUrl}/${path}?${new URLSearchParams(params)}`, {
-    signal: AbortSignal.timeout(geoplateformeConfig.timeoutMs),
-  });
-  if (!res.ok) throw new Error(`Géoplateforme error: ${res.status}`);
-  const data: { features?: AddressFeature[] } = await res.json();
-  return data.features ?? [];
+async function get(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<AddressFeature[]> {
+  const { signal: combined, cleanup } = withTimeoutSignal(signal, geoplateformeConfig.timeoutMs);
+  try {
+    const res = await fetch(`${geoplateformeConfig.baseUrl}/${path}?${new URLSearchParams(params)}`, {
+      signal: combined,
+    });
+    if (!res.ok) throw new Error(`Géoplateforme error: ${res.status}`);
+    const data: { features?: AddressFeature[] } = await res.json();
+    return data.features ?? [];
+  } finally {
+    cleanup();
+  }
 }
 
-export async function searchAddresses(query: string): Promise<GeocodingResult[]> {
-  const features = await get("search", { q: query, limit: "5", index: "address", autocomplete: "1" });
+export async function searchAddresses(query: string, signal?: AbortSignal): Promise<GeocodingResult[]> {
+  const features = await get("search", { q: query, limit: "5", index: "address", autocomplete: "1" }, signal);
   return features.map(mapAddressFeature);
 }
 

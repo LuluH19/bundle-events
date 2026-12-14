@@ -1,3 +1,5 @@
+import type { LocalMode } from "@/src/types";
+
 export interface SncfDisplayInfo {
   commercial_mode?: string;
   label?: string;
@@ -12,7 +14,15 @@ export interface SncfLink {
   id?: string;
 }
 
-const LINE_MODES = ["RER", "MÉTRO", "METRO", "TRAMWAY", "TRAM", "BUS", "TRANSILIEN"];
+export function localModeFor(type: string): LocalMode | undefined {
+  const name = type.trim().toUpperCase();
+  if (/^M[ÉE]TRO\b/.test(name)) return "metro";
+  if (/^RER\b/.test(name)) return "rer";
+  if (/^TRAM(WAY)?\b/.test(name)) return "tram";
+  if (/^BUS\b/.test(name)) return "bus";
+  if (/^TRANSILIEN\b/.test(name)) return "transilien";
+  if (/^NAVETTE\b/.test(name)) return "shuttle";
+}
 
 export function sncfTrainType(di: SncfDisplayInfo | undefined, links: SncfLink[] | undefined): string {
   const commercial = (di?.commercial_mode ?? "").trim();
@@ -30,12 +40,11 @@ export function sncfTrainNumber(di: SncfDisplayInfo | undefined): string {
 export function sncfTrainName(di: SncfDisplayInfo | undefined, links: SncfLink[] | undefined): string {
   const type = sncfTrainType(di, links);
   const line = (di?.label ?? di?.code ?? "").trim();
-  const isLine = LINE_MODES.some((m) => type.toUpperCase().includes(m));
-  return isLine && line ? `${type} ${line}` : type;
+  return isUrbanLine(type) && line ? `${type} ${line}` : type;
 }
 
 export function isUrbanLine(type: string): boolean {
-  return LINE_MODES.some((m) => type.toUpperCase().includes(m));
+  return !!localModeFor(type);
 }
 
 export function railProfiles(type: string): string[] {
