@@ -2,7 +2,17 @@
 
 [← Sommaire](../README.md)
 
-Tout vit dans `src/components/BundleBuilder.tsx`.
+Sur les pages avec UUID, `src/components/BundleBuilder.tsx` conserve le départ, le lieu, les dates, le sens du trajet, la préférence et les réservations. Il coordonne les changements communs à plusieurs recherches, assemble `TripSummary` et ouvre les vues et panneaux. Les cinq hooks de `src/hooks/` se répartissent le reste.
+
+| Hook | Responsabilité |
+|---|---|
+| [useDepartureSearch](../../src/hooks/useDepartureSearch.ts) | Saisie, suggestions après 150 ms, géolocalisation et adresse du compte. Une saisie manuelle prime sur la localisation automatique. |
+| [useVenueSearch](../../src/hooks/useVenueSearch.ts) | Événements et adresses dès deux caractères, cache, mode manuel et préremplissage des dates. |
+| [useHotelSearch](../../src/hooks/useHotelSearch.ts) | Dates du séjour, ajout ou retrait de l’hôtel, recherche après 400 ms, rayon et choix de l’hôtel. |
+| [useRouteOptions](../../src/hooks/useRouteOptions.ts) | Calcul des deux sens en parallèle. Chaque sens a ses propres horaires, tarifs, clés de cache et sélection dans `useRouteLeg`. |
+| [useBundlePersistence](../../src/hooks/useBundlePersistence.ts) | Lecture du voyage, construction du snapshot, sauvegarde automatique, création et navigation entre étapes. |
+
+Les effets de recherche ignorent les réponses arrivées après leur nettoyage. Les résultats d’hôtel et les tarifs tiennent compte de la préférence et des choix en vigueur à la réception. Les événements [PostHog](../features/analytics.md) restent associés aux actions qui les déclenchent.
 
 ## Snapshot
 
@@ -10,6 +20,7 @@ Tout vit dans `src/components/BundleBuilder.tsx`.
 
 | Champ | Rôle |
 |---|---|
+| `outboundOption` / `returnOption` | `accessMode: "transit"` pour les accès urbains. Dans `route.segments`, `localMode?` distingue les lignes locales. Sans ce champ, les anciens modes restent lisibles. |
 | `preference` | `"fast" \| "cheap" \| "green"`, ou `null` quand l'utilisateur a fait un choix manuel (« Choix personnalisé »). Absent → `"fast"`. |
 | `arriveBy` | Heure « arriver avant » de l'aller (`HH:mm`), facultative. |
 | `leaveAfter` | Heure « partir après » du retour (`HH:mm`), facultative. |
@@ -27,7 +38,7 @@ C'est l'unique objet persisté (JSONB) dans Supabase (voir [schéma](../database
 
 ## Choix automatiques
 
-- Trajets : à chaque calcul (`computeOptions`), on garde l'option déjà choisie si elle existe encore, sinon `pickOption(options, preference)`.
+- Trajets : à chaque calcul (`computeOptions`), on garde l'option déjà choisie si elle existe encore, sinon `pickOption(options, preference)`. Pour les anciens accès train/bus estimés, `restoreOptionId` privilégie le nouvel accès urbain du même mode principal, puis une autre variante de ce mode.
 - Prix réels : l'aller et le retour sont chiffrés séparément (l'aller avec l'heure d'arrivée souhaitée), souvent après le premier choix fait sur les prix estimés. À l'arrivée des tarifs d'un trajet, si une préférence est active et que ce trajet n'est pas marqué « réservé », `followPreference` le re-choisit sur les vrais prix ; un choix manuel (`preference = null`) est gardé.
 - Hôtel : à l'arrivée des résultats LiteAPI, si aucun hôtel n'est choisi, `pickHotel(résultats, salle, preference)`.
 - Puce de préférence : re-choisit les trois éléments et retire le statut « réservé » de ceux qui changent.
@@ -36,9 +47,15 @@ C'est l'unique objet persisté (JSONB) dans Supabase (voir [schéma](../database
 
 ## Hydratation
 
-Au montage, `readTripCache(uuid)` (`src/utils/trip-cache.ts`, cache mémoire côté client) fournit l'état si on vient d'une autre étape de la même session : snapshot, options aller/retour, hôtels, horaires et les clés de calcul (`optionsKey`, `hotelsKey`, `outTimesKey`, `retTimesKey`). Les effets de calcul sautent la requête quand la clé n'a pas changé. Ce que `rememberTrip` écrit dans le cache (données **et** clés) est relevé au même rendu, via `liveTripRef` mis à jour après chaque rendu : une recherche qui se termine pendant la création du bundle ne peut donc pas laisser une clé « déjà chargé » avec une liste vide (cause de l'hôtel non présélectionné en arrivant de l'accueil). Sinon (lien partagé, rechargement) : `fetchBundle(uuid)` recharge tout l'état. Bundle inexistant → redirection `/`. Échec de lecture (réseau, 500) → `loadFailed` : la page s'affiche mais aucune sauvegarde (débounce ou flush de `go()`) n'est envoyée, pour ne jamais écraser le bundle stocké par un état vide.
+Au montage, `readTripCache(uuid)` (`src/utils/trip-cache.ts`, cache mémoire côté client) fournit le snapshot, les options aller/retour, les hôtels, les horaires et les clés de calcul (`optionsKey`, `hotelsKey`, `outTimesKey`, `retTimesKey`, `outPricesKey`, `retPricesKey`). Les effets réutilisent les résultats si la clé correspond. Dans `useBundlePersistence`, `liveTripRef` regroupe le snapshot, les résultats et les clés du même rendu pour que `rememberTrip` écrive un ensemble cohérent.
 
-## Persistance — deux mécanismes
+Sans cache, `fetchBundle(uuid)` recharge le voyage. Sur la page de modification, la géolocalisation et le domicile automatiques attendent la fin de la lecture et respectent le départ restauré.
+
+Si une ancienne option n’a pas de liste `route.segments`, `useRouteLeg` conserve son identifiant pour retrouver le choix au recalcul. Pendant ce temps, la sauvegarde automatique et l’écriture avant navigation sont suspendues. Le cache mémoire transmet les identifiants en attente (`pendingRouteIds`) à l’étape suivante sans marquer les options comme chargées. Ces identifiants restent locaux. Si le calcul échoue ou ne donne aucune option pour ce trajet, le voyage enregistré reste intact. Les écritures reprennent après reconstruction ou changement du départ ou du lieu.
+
+Si le voyage n’existe pas, le navigateur revient à `/`. En cas d’échec de lecture (réseau, 500), `loadFailed` bloque la sauvegarde automatique et celle de `go()` pour éviter d’écraser le voyage par un état vide.
+
+## Persistance et reprise sur erreur
 
 1. **Débounce (600 ms)** : un `useEffect` sauve le snapshot via `updateBundle` 600 ms après tout changement (panneaux, préférences, « J'ai réservé »).
 2. **Flush avant navigation** : `go()` écrit le cache (`writeTripCache`) et lance `updateBundle(uuid, buildSnapshot())` sans l'attendre, puis `router.push`. La sauvegarde débouncée étant annulée au démontage, ce flush garde Supabase à jour.

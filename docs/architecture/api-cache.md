@@ -16,7 +16,7 @@ Un **cache partagé entre tous les utilisateurs**, côté serveur. Le premier ut
 
 Règles :
 
-- Par défaut, un résultat vide n'est **pas** mis en cache (une panne passagère ne doit pas masquer des données). Exception : les événements et lieux, dont les adapters lèvent une erreur en cas d'échec ; une liste vide y est une vraie réponse, mise en cache (`shouldStore: () => true`).
+- Par défaut, un résultat vide n'est **pas** mis en cache (une panne passagère ne doit pas masquer des données). Exceptions : les absences de desserte urbaine confirmées, les événements et lieux, dont les adapters lèvent une erreur en cas d'échec ; une liste vide y est une vraie réponse, mise en cache (`shouldStore: () => true`).
 - Le `fetcher` doit **lever une erreur** en cas d'échec (pas renvoyer `[]`), sinon le repli ne se déclenche pas.
 - **Repli périmé** : si le fournisseur échoue, dépasse son quota ou a son disjoncteur ouvert, la dernière entrée connue est servie même expirée, tant qu'elle a moins de `staleMs` de retard. Sinon `UpstreamUnavailableError`.
 - **Disjoncteur** par fournisseur : 3 échecs consécutifs → plus d'appel pendant 60 s.
@@ -26,7 +26,7 @@ Règles :
 - Pour mesurer la latence réelle depuis Vercel : chaque appel au store plus lent que 800 ms (`storeSlowLogMs`) est journalisé `[api-cache] Supabase store slow (op, N ms)`, au plus une fois par minute et par instance. Si ces durées dépassent souvent 1,5 s, vérifier la région du projet Supabase par rapport à celle des fonctions Vercel, que le projet n'est pas en pause, et l'index sur `api_cache.key` (clé primaire), avant d'augmenter `storeTimeoutMs`.
 - `prime()` écrit une valeur calculée ailleurs, `peek()` lit sans jamais appeler le fournisseur (utilisés par le repli hôtels).
 
-Chaque route renvoie l'en-tête `X-Cache: hit | miss | stale`. Les dégradations (`error`, `quota`, `circuit_open`) sont envoyées à PostHog Logs (`logApiDegraded`, au plus une par fournisseur et par raison chaque minute).
+Chaque route renvoie l'en-tête `X-Cache: hit | miss | stale`. Les dégradations (`error`, `quota`, `circuit_open`) sont journalisées sur `console.warn` (message nettoyé via `sanitizeErrorMessage`, sans clé ni jeton) et envoyées à PostHog Logs (`logApiDegraded`), au plus une fois par minute par fournisseur et par raison.
 
 ## Durées (`src/config/api-cache.ts`)
 
@@ -34,6 +34,7 @@ Chaque route renvoie l'en-tête `X-Cache: hit | miss | stale`. Les dégradations
 |---|---|---|---|
 | Gares SNCF (toutes) | `/api/stations`, `/api/prices/train` (via `src/lib/sncf-stations.ts`) | 7 j | 30 j |
 | Géométrie ferroviaire | `/api/trains/route-geometry` | 7 j | 30 j |
+| Accès urbain SNCF, par paire orientée de coordonnées à 4 décimales pour distinguer les accès aux stations, sans noms des deux extrémités | `/api/transit` | 6 h | 1 j |
 | Horaires SNCF (avec `datetime`) | `/api/trains/search` | 10 min | 2 h |
 | Trajets SNCF sans `datetime` (durées, interdiction vols courts) | `/api/trains/search` | 6 h | 30 j |
 | Vols Travelpayouts | `/api/flights/search` | 3 h | 24 h |
@@ -52,6 +53,7 @@ Les chaînes de secours entre fournisseurs (`utils/fallback.ts`, voir [APIs exte
 - **Événements** (`services/event-search.ts`) : chaque fournisseur est mis en cache séparément, avec une clé `requête normalisée + ville + limite`. Les idées de sortie par ville sont donc partagées par tous les visiteurs. Un fournisseur sans clé (Ticketmaster sans `TICKETMASTER_API_KEY`, Mapbox sans token) est sauté sans lecture du cache ni comptage.
 
 - **Hôtels** : tarifs LiteAPI (frais, cache ou périmé) → hôtels déjà vus par LiteAPI autour de la salle pour d'autres dates, sans prix → OSM via Overpass (5 km max, 3 miroirs interrogés en parallèle, 25 s) → liste vide. En-tête `X-Data-Source: liteapi | liteapi-venue | overpass | none`. Sans prix, l'UI affiche « Prix indisponible ».
+- **Accès urbains** : `sncf-transit` dispose de son propre disjoncteur et de son propre compteur. Chaque appel compte aussi dans le compteur `sncf`, et les accès urbains sont refusés au-delà de 80 % de `API_DAILY_LIMIT_SNCF` (`sharedQuotas`). Comme la clé et le tracé peuvent contenir les coordonnées du domicile à quatre décimales, seuls les compteurs vont dans Supabase. Résultats et absences de desserte restent en mémoire sur l’instance. Les erreurs HTTP et les délais dépassés ne remplacent pas une copie en cache. Le serveur abandonne SNCF après 2 s (`sncfConfig.transitTimeoutMs`), avant le navigateur qui attend 3 s (`LOCAL_TRANSIT_CLIENT_TIMEOUT_MS`).
 - **Trains** : SNCF → copie périmée → `503 { journeys: [], degraded: true }`. Le client garde son repli OpenRailRouting pour la géométrie et les estimations.
 - **Vols** : Travelpayouts → copie périmée → `503 { flights: [], degraded: true }` (l'option avion reste calculée sans horaires).
 - **Gares** : SNCF → copie périmée → `503`. Une page en échec invalide toute la liste (jamais de liste partielle en cache).
