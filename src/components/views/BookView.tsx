@@ -55,8 +55,10 @@ function linkPriceLabel(option: RouteOption, link: BookingLink): string | null {
   const part = option.modeQuotes?.[link.mode as "plane" | "train" | "bus"];
   if (!part) return null;
   const approx = part.source !== "live" ? "≈ " : "";
-  if (link.roundTrip) return `${approx}${part.amount * 2} € A/R`;
-  return `${approx}${part.amount} €`;
+  const times = link.roundTrip ? 2 : 1;
+  const suffix = link.roundTrip ? " € A/R" : " €";
+  if (part.source !== "live" && part.max != null && part.max > part.amount) return `${part.amount * times} à ${part.max * times}${suffix}`;
+  return `${approx}${part.amount * times}${suffix}`;
 }
 
 function ActionLinks({
@@ -293,7 +295,7 @@ function HotelCard({
   onRemove?: () => void;
 }) {
   const d = getHotelDistance(hotel, trip.venue);
-  const link = getHotelBookingLink(hotel, trip.checkin, trip.stayCheckout, { adults: 1 });
+  const link = getHotelBookingLink(hotel, trip.checkin, trip.stayCheckout);
   return (
     <article className={`flex flex-1 flex-col overflow-hidden rounded-2xl bg-white ${booked ? "ring-2 ring-ok" : "ring-1 ring-line"}`}>
       <div className="relative h-28 w-full bg-gradient-to-br from-navy to-ink">
@@ -348,8 +350,8 @@ function HotelCard({
           <HotelConditionsLine hotel={hotel} />
           <p className="text-[12px] text-slate-500">
             {hotel.refundable === undefined
-              ? `Conditions d'annulation à vérifier sur ${link.provider}.`
-              : `Conditions du tarif trouvé, à confirmer sur ${link.provider} avant de payer.`}
+              ? `Prix public taxes comprises. Conditions d'annulation à vérifier sur ${link.provider}.`
+              : `Prix public taxes comprises. Tarif et conditions à confirmer sur ${link.provider} avant de payer.`}
           </p>
         </div>
         <div className="mt-auto grid gap-2 pt-2">

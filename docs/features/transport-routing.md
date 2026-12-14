@@ -66,7 +66,7 @@ La loi vit **uniquement dans le routing** ; aucun garde-fou dans `booking.ts`.
 
 | Mode | Source live | Repli |
 |---|---|---|
-| avion | Travelpayouts (`/api/flights/search`) | estimation km |
+| avion | Travelpayouts (`/api/flights/search`) | fourchette estimée (`planeEstimate`) : estimation au km, haut de fourchette × 5 si départ sous 3 jours, × 3 sous 14 jours, × 2 au-delà (`pricesConfig.planeEstimateRange`) ; affichée « de X à Y € » |
 | train | tarifs SNCF open data min/max (`/api/prices/train`, codes UIC des gares proches retrouvés par distance dans le jeu open data `gares-de-voyageurs`, `sncf-tariffs.adapter.ts`) ; Trainline seulement si `TRAINLINE_LIVE_PRICES=true` | estimation km (liaisons TER absentes des grilles) |
 | bus | FlixBus (`/api/prices/bus`) | estimation (BlaBlaCar Bus non coté) |
 | voiture | `/api/prices/fuel` × conso + péages ; un trajet de moins d'1 € s'affiche « < 1 € » (`legCost`, `utils/format.ts`), pas « ≈ 0 € » | `pricesConfig.fallbackFuelPrice` |

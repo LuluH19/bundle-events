@@ -27,5 +27,16 @@ export const pricesConfig = {
    * for Trainline deep-links and fares — they are not sold as long-distance tickets.
    */
   minBookableTrainKm: 80,
+  /**
+   * Without a live fare, a flight is priced from its distance, which says nothing
+   * about how close the departure is: a same-day Lille - Toulouse was shown at
+   * ≈ 140 € and sold 616 € on Kayak (#139). The estimate becomes a range whose top
+   * is `factor` × the estimate, wider when the departure is near.
+   */
+  planeEstimateRange: [
+    { withinDays: 3, factor: 5 },
+    { withinDays: 14, factor: 3 },
+    { withinDays: Infinity, factor: 2 },
+  ],
   minBookableBusKm: 30,
 } as const;

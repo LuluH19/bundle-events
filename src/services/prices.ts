@@ -6,7 +6,9 @@ import { priceLegKey, priceLegParams } from "@/src/utils/price-leg";
 import {
   aggregateModeQuotes,
   combineQuotes,
+  planeEstimate,
   spanDepartureAt,
+  spanKm,
   spanLeg,
   bookableSpans,
   withQuote,
@@ -76,10 +78,10 @@ export async function quoteOption(
   search: { iso: string; represents: "departure" | "arrival" }
 ): Promise<RouteOption> {
   const spans = bookableSpans(option);
-  const [spanQuotes, fuel] = await Promise.all([
-    Promise.all(spans.map((span) => quoteSpan(span, spanLeg(span, spanDepartureAt(option, span, search))))),
-    fetchFuelPrice(),
-  ]);
+  const legs = spans.map((span) => spanLeg(span, spanDepartureAt(option, span, search)));
+  const [quoted, fuel] = await Promise.all([Promise.all(spans.map((span, i) => quoteSpan(span, legs[i]))), fetchFuelPrice()]);
+  // No live flight fare: a range rather than one distance-based figure (#139).
+  const spanQuotes = quoted.map((q, i) => q ?? (spans[i].mode === "plane" ? planeEstimate(spanKm(option, spans[i]), legs[i].datetime) : null));
   return withQuote(option, combineQuotes(option, spanQuotes, fuel), aggregateModeQuotes(option, spanQuotes));
 }
 

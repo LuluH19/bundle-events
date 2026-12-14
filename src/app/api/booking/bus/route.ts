@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { resolveFlixbusCityId, toFlixDate } from "@/src/lib/flixbus";
+import { flixbusSearchUrl, resolveFlixbusCityId } from "@/src/lib/flixbus";
 
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
@@ -21,21 +21,12 @@ export async function GET(request: NextRequest) {
     resolveFlixbusCityId(toName, toLat, toLng),
   ]);
 
-  // Fallback: no city UUID -> Google Maps transit itinerary for the same leg.
-  if (!departureCity || !arrivalCity) {
+  // Fallback: no city UUID (or both ends in the same FlixBus city, which leaves the
+  // shop loading forever) -> Google Maps transit itinerary for the same leg.
+  if (!departureCity || !arrivalCity || departureCity === arrivalCity) {
     const gmaps = `https://www.google.com/maps/dir/?api=1&origin=${fromLat},${fromLng}&destination=${toLat},${toLng}&travelmode=transit`;
     return NextResponse.redirect(gmaps);
   }
 
-  const params = new URLSearchParams({
-    departureCity,
-    arrivalCity,
-    rideDate: toFlixDate(date),
-    adult: "1",
-    _locale: "fr",
-    currency: "EUR",
-  });
-  if (returnDate) params.set("returnDate", toFlixDate(returnDate));
-
-  return NextResponse.redirect(`https://shop.flixbus.com/search?${params}`);
+  return NextResponse.redirect(flixbusSearchUrl(departureCity, arrivalCity, date, returnDate));
 }
