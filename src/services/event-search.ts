@@ -9,6 +9,9 @@ import {
   TicketmasterEventAdapter,
 } from "@/src/adapters/events";
 import { firstNonEmpty, firstNonEmptyParallel, withBudget } from "@/src/utils/fallback";
+import { catalogIndex, cityCatalog } from "./event-catalog";
+import { normalizeName } from "@/src/utils/algorithms/venue-dedupe";
+import { parisIsoDate } from "@/src/utils/date";
 import { capitalizeFirst } from "@/src/utils/format";
 import { cityFromQuery } from "@/src/utils/places";
 import { dedupeVenues, isInCity, rankVenues } from "@/src/utils/algorithms/venue-dedupe";
@@ -82,7 +85,11 @@ export async function searchEventsAndVenues(query: string): Promise<EventSearchR
       NO_RESULT
     ),
   ]);
-  const places = placeResult.value;
+  const term = normalizeName(query);
+  const museums = term.length >= 3
+    ? (await catalogIndex()).museums.filter((m) => normalizeName(m.name).includes(term)).slice(0, eventsConfig.defaultLimit)
+    : [];
+  const places = [...museums.map(museumVenue), ...placeResult.value];
   return {
     venues: withTitle(dedupeVenues([...inCity, ...rankVenues(dedupeVenues([...eventResult.value, ...places]), query)])),
     eventSource: eventResult.source,
@@ -95,7 +102,15 @@ export function findEventCategory(id: string | null | undefined): EventCategory 
   return eventsConfig.ideaCategories.find((c) => c.id === id);
 }
 
+function museumVenue({ id, name, address, city, coords }: Venue): Venue {
+  return { id, name, address, city, coords, dateLabel: "Horaires à vérifier auprès du musée" };
+}
+
 async function eventsInCity(city: string, limit: number, category?: EventCategory, window?: EventDateWindow): Promise<Venue[]> {
+  if (category?.id === "musee" && !window) {
+    const term = normalizeName(city);
+    return (await catalogIndex()).museums.filter((m) => normalizeName(m.city) === term).slice(0, limit).map(museumVenue);
+  }
   const criteria: EventSearchCriteria = {
     query: city,
     city,
@@ -104,15 +119,46 @@ async function eventsInCity(city: string, limit: number, category?: EventCategor
     ticketmasterClassification: category && "ticketmaster" in category ? category.ticketmaster : undefined,
     ...(window ? { from: window.from, to: window.to } : {}),
   };
+  // Ticketmaster ignores category keywords on city searches.
+  const sources = eventChain.filter(
+    (source) => source.name !== "ticketmaster" || !category || criteria.ticketmasterClassification
+  );
+  let agendaResponded = false;
   const { value } = await firstNonEmptyParallel(
-    eventChain.map((source) => ({
+    sources.map((source) => ({
       name: source.name,
-      run: async () => (await searchSource(source, criteria)).filter(
+      run: async () => {
+        const venues = await searchSource(source, criteria);
+        if (source.name === "openagenda") agendaResponded = true;
+        return venues.filter(
           (v) => isInCity(v, city) && isDatedEvent(v, eventsConfig.maxEventSpanDays) && isInDateWindow(v, window ?? null)
-        ),
+        );
+      },
     }))
   );
-  return value;
+  if (value.length >= limit) return value;
+  const today = parisIsoDate(new Date().toISOString());
+  if (!today || today > "2027-12-31" || (window && (window.to < "2027" || window.from > "2027-12-31"))) return value;
+  const local: Venue[] = [];
+  for (const e of await cityCatalog(city).catch(() => [])) {
+    if (category && !e.categories[category.id]) continue;
+    // Do not resurrect OpenAgenda entries removed from its live feed.
+    if (agendaResponded && e.id.startsWith("oa-")) continue;
+    for (const [start, end] of e.periods) {
+      const startDate = start.slice(0, 10);
+      const endDate = end.slice(0, 10);
+      if (startDate <= today || startDate < "2027-01-01") continue;
+      const dates = { startDate, endDate };
+      if (!isDatedEvent(dates, eventsConfig.maxEventSpanDays) || !isInDateWindow(dates, window ?? null)) continue;
+      const startTime = start.slice(11, 16) || e.startTime;
+      const dateLabel = startDate.split("-").reverse().join("/") + (startTime ? " à " + startTime : "");
+      const { id, name, address, coords, city } = e;
+      local.push({ id, name, address, coords, city, ...dates, startTime, dateLabel });
+      break;
+    }
+  }
+  local.sort((a, b) => a.startDate!.localeCompare(b.startDate!));
+  return dedupeVenues([...value, ...local.slice(0, limit * 2)]).slice(0, limit);
 }
 
 export function interleave<T>(lists: T[][], max: number): T[] {

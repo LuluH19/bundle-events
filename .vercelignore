@@ -1,0 +1,4 @@
+src/data/eventMock.json
+src/data/eventIndex.json
+src/data/*.tmp
+src/data/*.previous

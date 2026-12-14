@@ -27,6 +27,12 @@ describe("OpenData : idées par catégorie", () => {
     expect(where).not.toContain('"concert"');
   });
 
+  it("cherche aussi les visites dont seul le lieu mentionne le musée", async () => {
+    const url = capture();
+    await new OpenDataEventAdapter().searchEvents({ query: "Lyon", city: "Lyon", keywords: ["musée"] });
+    expect(url().searchParams.get("where")).toContain('search(location_name, "musée")');
+  });
+
   it("garde les mots-clés par défaut sans catégorie", async () => {
     const url = capture();
     await new OpenDataEventAdapter().searchEvents({ query: "Lyon", city: "Lyon" });
