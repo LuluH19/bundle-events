@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { FlightInfo, LatLng, RouteOption, RouteSegment, TrainJourney } from "@/src/types";
 import { MODE_COLOR, MODE_META, MODE_SHORT, segmentColor } from "@/src/utils/constants/transport";
 import { formatDistance, formatDuration, timeOf, spanMinutes } from "@/src/utils/format";
-import { formatDay } from "@/src/utils/date";
+import { formatDay, toLocalIso } from "@/src/utils/date";
 import { modeSummary, transferLabel } from "@/src/utils/trip";
 import { diffMinutesIso } from "@/src/utils/algorithms/timed-segments";
 import { formatTransferPlatforms } from "@/src/utils/sncf-display";
@@ -52,14 +52,15 @@ function StationExitBadge({ stationCoords, targetCoords }: { stationCoords: LatL
 }
 
 export function ModeBar({ option }: { option: RouteOption }) {
-  const total = option.route.segments.reduce((s, seg) => s + Math.max(seg.durationMinutes, 1), 0) || 1;
+  const width = (seg: RouteSegment) => (Number.isFinite(seg.durationMinutes) ? Math.max(seg.durationMinutes, 1) : 1);
+  const total = option.route.segments.reduce((s, seg) => s + width(seg), 0) || 1;
   return (
     <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded" aria-hidden>
       {option.route.segments.map((seg, i) => (
         <span
           key={i}
           className="h-full"
-          style={{ flexGrow: Math.max(seg.durationMinutes, 1) / total, backgroundColor: segmentColor(seg) }}
+          style={{ flexGrow: width(seg) / total, backgroundColor: segmentColor(seg) }}
         />
       ))}
     </div>
@@ -95,8 +96,8 @@ export function LegFacts({
   /** Waits of the timed segments, airport margins included, when they are known. */
   totalWaitMinutes?: number;
 }) {
-  const dep = departureTime || (journey ? journey.departureAt : undefined);
-  const arr = arrivalTime || (journey ? journey.arrivalAt : undefined);
+  const dep = toLocalIso(departureTime) ?? toLocalIso(journey?.departureAt) ?? undefined;
+  const arr = toLocalIso(arrivalTime) ?? toLocalIso(journey?.arrivalAt) ?? undefined;
   const waitMinutes = totalWaitMinutes ??
     (journey?.trains?.reduce((acc, t) => acc + (t.waitTimeAfterMinutes || 0), 0) ?? 0) +
     option.route.segments.reduce((sum, s) => sum + (s.waitTimeMinutes ?? 0), 0);
@@ -183,7 +184,7 @@ export function SegmentList({
                 </span>
               </span>
               <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-slate-500">
-                {seg.departureTime && seg.arrivalTime && (
+                {timeOf(seg.departureTime) && timeOf(seg.arrivalTime) && (
                   <span className="font-mono font-bold tabular-nums text-ink">
                     {timeOf(seg.departureTime)} → {timeOf(seg.arrivalTime)}
                   </span>
@@ -241,9 +242,11 @@ export function TrainTimes({ journeys }: { journeys: TrainJourney[] }) {
           return (
             <li key={i} className="grid gap-1">
               <div className="flex flex-wrap items-center gap-x-2">
-                <span className="font-mono font-bold tabular-nums text-ink">
-                  {timeOf(t.departureTime)} → {timeOf(t.arrivalTime)}
-                </span>
+                {timeOf(t.departureTime) && timeOf(t.arrivalTime) && (
+                  <span className="font-mono font-bold tabular-nums text-ink">
+                    {timeOf(t.departureTime)} → {timeOf(t.arrivalTime)}
+                  </span>
+                )}
                 <span className="text-slate-600">
                   {t.name} {t.number} · {t.departureStation} → {t.arrivalStation}
                 </span>

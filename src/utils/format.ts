@@ -1,5 +1,8 @@
+import { isClockTime, localIsoMs, toLocalIso } from "@/src/utils/date";
+
 export function formatDuration(min: number) {
-  const total = Math.round(min);
+  if (!Number.isFinite(min)) return "";
+  const total = Math.round(Math.max(0, min));
   const h = Math.floor(total / 60);
   const m = total % 60;
   if (h === 0) return `${m} min`;
@@ -7,17 +10,16 @@ export function formatDuration(min: number) {
 }
 
 export function formatDistance(km: number) {
+  if (!Number.isFinite(km)) return "";
   return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`;
 }
 
-export function timeOf(s: string) {
+/** "HH:mm" of a clock time or local ISO date-time; "" for anything else, never "NaN" or the raw value. */
+export function timeOf(s: string | null | undefined) {
   if (!s) return "";
-  if (/^\d{2}:\d{2}$/.test(s)) return s;
-  const m = s.match(/T(\d{2}:\d{2})/);
-  if (m) return m[1];
-  const d = new Date(s);
-  if (Number.isNaN(d.getTime())) return s;
-  return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (isClockTime(s)) return s.slice(0, 5);
+  const iso = toLocalIso(s);
+  return iso ? iso.slice(11, 16) : "";
 }
 
 export function capitalizeFirst(text: string): string {
@@ -37,7 +39,7 @@ export function legCost(amount: number, mode?: string): string {
 
 export function spanMinutes(from?: string, to?: string): number | null {
   if (!from || !to) return null;
-  const minutes = (Date.parse(to) - Date.parse(from)) / 60000;
+  const minutes = (localIsoMs(to) - localIsoMs(from)) / 60000;
   return Number.isFinite(minutes) && minutes > 0 ? minutes : null;
 }
 

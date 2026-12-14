@@ -1,32 +1,27 @@
 import type { FlightInfo, RouteOption, RouteSegment, TrainJourney } from "@/src/types";
-import { dateOnly, DEFAULT_OUTBOUND_TIME, DEFAULT_RETURN_TIME } from "@/src/utils/date";
+import { DEFAULT_OUTBOUND_TIME, DEFAULT_RETURN_TIME, dateOnly, isClockTime, localIsoDate, localIsoMs, toLocalIso } from "@/src/utils/date";
 import { segmentMinutes } from "./segments";
 import { localModeFor } from "@/src/utils/sncf-display";
 import { AIRPORT_CHECKIN_MIN, AIRPORT_EXIT_MIN } from "@/src/utils/constants/airports";
 
+/** A duration in minutes we can add: finite and not negative, else 0. */
+function safeMinutes(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 export function addMinutesToIso(iso: string, minutes: number): string {
   if (!iso) return "";
-  const [d, t = "00:00"] = iso.split("T");
-  const [y, mo, day] = d.split("-").map(Number);
-  const [h, mi, s = 0] = t.split(":").map(Number);
-  if ([y, mo, day, h, mi].some((v) => Number.isNaN(v))) return iso;
-
-  const dt = new Date(Date.UTC(y, mo - 1, day, h, mi, Number(s)));
-  dt.setUTCMinutes(dt.getUTCMinutes() + Math.round(minutes));
+  const ms = localIsoMs(iso);
+  if (Number.isNaN(ms)) return "";
+  const dt = new Date(ms + Math.round(Number.isFinite(minutes) ? minutes : 0) * 60000);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}T${pad(dt.getUTCHours())}:${pad(dt.getUTCMinutes())}:${pad(dt.getUTCSeconds())}`;
 }
 
 export function diffMinutesIso(isoStart: string, isoEnd: string): number {
   if (!isoStart || !isoEnd) return 0;
-  const parse = (iso: string) => {
-    const [d, t = "00:00"] = iso.split("T");
-    const [y, mo, day] = d.split("-").map(Number);
-    const [h, mi, s = 0] = t.split(":").map(Number);
-    return Date.UTC(y, mo - 1, day, h, mi, Number(s));
-  };
-  const t1 = parse(isoStart);
-  const t2 = parse(isoEnd);
+  const t1 = localIsoMs(isoStart);
+  const t2 = localIsoMs(isoEnd);
   if (Number.isNaN(t1) || Number.isNaN(t2)) return 0;
   return Math.round((t2 - t1) / 60000);
 }
@@ -76,10 +71,53 @@ export function stationSearchTime(option: RouteOption, iso: string, represents: 
   return addMinutesToIso(iso, (before ? 1 : -1) * Math.ceil(segmentMinutes(access)));
 }
 
+/**
+ * Times every segment of a leg. Inputs come from providers and from stored trips, so each one is
+ * checked first: a bad duration counts as 0 min, a bad flight or train time falls back to the
+ * general timeline, and any time still invalid at the end is dropped rather than shown.
+ */
 export function resolveTimedSegments(params: TimedSegmentsParams): RouteSegment[] {
-  const { option, journey, flights, date, arriveBy, leaveAfter, isReturn } = params;
-  const rawSegments = option.route.segments || [];
+  const rawSegments = (params.option.route?.segments || []).map((seg) => ({
+    ...seg,
+    durationMinutes: safeMinutes(seg.durationMinutes),
+    waitTimeMinutes: seg.waitTimeMinutes == null ? undefined : safeMinutes(seg.waitTimeMinutes),
+  }));
   if (rawSegments.length === 0) return [];
+  const option = { ...params.option, durationMin: safeMinutes(params.option.durationMin), route: { ...params.option.route, segments: rawSegments } };
+  const flights = (params.flights || [])
+    .map((f) => ({ ...f, departureAt: toLocalIso(f.departureAt) ?? "", durationMinutes: safeMinutes(f.durationMinutes) }))
+    .filter((f) => f.departureAt);
+  const journey = sanitizeJourney(params.journey);
+
+  return buildTimedSegments({ ...params, option, flights, journey }).map((seg) => {
+    const departureTime = toLocalIso(seg.departureTime) ?? undefined;
+    const arrivalTime = toLocalIso(seg.arrivalTime) ?? undefined;
+    const waitTimeMinutes = seg.waitTimeMinutes == null ? undefined : safeMinutes(seg.waitTimeMinutes) || undefined;
+    return { ...seg, departureTime, arrivalTime, waitTimeMinutes };
+  });
+}
+
+/**
+ * The journey with invalid times blanked. Undefined when neither the first departure nor the last
+ * arrival is known, so the leg falls back to the general timeline.
+ */
+function sanitizeJourney(journey?: TrainJourney): TrainJourney | undefined {
+  if (!journey?.trains?.length) return undefined;
+  const trains = journey.trains.map((t) => ({
+    ...t,
+    departureTime: toLocalIso(t.departureTime) ?? "",
+    arrivalTime: toLocalIso(t.arrivalTime) ?? "",
+    waitTimeAfterMinutes: t.waitTimeAfterMinutes == null ? undefined : safeMinutes(t.waitTimeAfterMinutes),
+  }));
+  const departureAt = trains[0].departureTime || toLocalIso(journey.departureAt) || "";
+  const arrivalAt = trains[trains.length - 1].arrivalTime || toLocalIso(journey.arrivalAt) || "";
+  if (!departureAt || !arrivalAt) return undefined;
+  return { ...journey, departureAt, arrivalAt, trains };
+}
+
+function buildTimedSegments(params: TimedSegmentsParams): RouteSegment[] {
+  const { option, journey, flights, date, arriveBy, leaveAfter, isReturn } = params;
+  const rawSegments = option.route.segments;
 
   // 1. Train option with SNCF journey details
   if (option.mode === "train" && journey?.trains && journey.trains.length > 0) {
@@ -142,14 +180,15 @@ export function resolveTimedSegments(params: TimedSegmentsParams): RouteSegment[
     const last = timedBefore.at(-1);
     if (last) last.waitTimeMinutes = (last.waitTimeMinutes ?? 0) + AIRPORT_CHECKIN_MIN;
 
-    const flightArr = addMinutesToIso(flight.departureAt, flight.durationMinutes);
+    const flightMinutes = flight.durationMinutes || rawSegments[flightIndex]?.durationMinutes || 0;
+    const flightArr = addMinutesToIso(flight.departureAt, flightMinutes);
     const planeSeg = rawSegments[flightIndex] || {
       from: { name: "Aéroport", coords: { lat: 0, lng: 0 } },
       to: { name: "Aéroport", coords: { lat: 0, lng: 0 } },
       mode: "plane" as const,
       coordinates: [],
       distanceKm: option.distanceKm,
-      durationMinutes: flight.durationMinutes,
+      durationMinutes: flightMinutes,
     };
 
     const timedPlane: RouteSegment = {
@@ -165,14 +204,16 @@ export function resolveTimedSegments(params: TimedSegmentsParams): RouteSegment[
   }
 
   // 3. General mode (car, bus, walking, or unlinked timetable)
-  const baseDay = date ? dateOnly(date) : dateOnly(new Date().toISOString());
+  const validDate = toLocalIso(date);
+  const baseDay = validDate ? dateOnly(validDate) : localIsoDate(new Date());
+  const withSeconds = (time: string) => (time.length === 5 ? `${time}:00` : time);
   let startTime: string;
 
   if (isReturn) {
-    const time = leaveAfter || DEFAULT_RETURN_TIME;
-    startTime = `${baseDay}T${time.length === 5 ? `${time}:00` : time}`;
-  } else if (arriveBy) {
-    const arrTime = `${baseDay}T${arriveBy.length === 5 ? `${arriveBy}:00` : arriveBy}`;
+    const time = isClockTime(leaveAfter) ? leaveAfter : DEFAULT_RETURN_TIME;
+    startTime = `${baseDay}T${withSeconds(time)}`;
+  } else if (isClockTime(arriveBy)) {
+    const arrTime = `${baseDay}T${withSeconds(arriveBy)}`;
     startTime = addMinutesToIso(arrTime, -option.durationMin);
   } else {
     startTime = `${baseDay}T${DEFAULT_OUTBOUND_TIME}:00`;
@@ -195,7 +236,8 @@ export function getLegTiming(params: TimedSegmentsParams): LegTiming {
   const segments = resolveTimedSegments(params);
   const departureTime = segments[0]?.departureTime;
   const arrivalTime = segments[segments.length - 1]?.arrivalTime;
-  const departureDate = departureTime ? dateOnly(departureTime) : params.date ? dateOnly(params.date) : undefined;
+  const validDate = toLocalIso(params.date);
+  const departureDate = departureTime ? dateOnly(departureTime) : validDate ? dateOnly(validDate) : undefined;
   const totalWaitMinutes = segments.reduce((sum, s) => sum + (s.waitTimeMinutes || 0), 0);
 
   return {
