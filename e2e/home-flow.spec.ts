@@ -228,7 +228,7 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await pickDay(page, 32);
     await page.getByRole("button", { name: "Valider les dates" }).click();
 
-    const venueInput = page.getByPlaceholder("Artiste, festival, salle, ville…");
+    const venueInput = page.getByPlaceholder("Artiste, salle, stade ou ville");
     await venueInput.fill("Accor");
     await expect(page.getByRole("option", { name: /Accor Arena/i }).first()).toBeVisible();
 
