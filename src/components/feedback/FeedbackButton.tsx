@@ -5,7 +5,7 @@ import { feedbackConfig } from "@/src/config/feedback";
 import { IconChat, IconExternal } from "@/src/components/ui";
 import { trackQuizOpened } from "@/src/components/feedback/quiz";
 
-const TRIP_PAGE = /^\/[^/]+\/voyage\/?$/;
+const TRIP_PAGE = /^\/[^/]+\/(voyage|reserver)\/?$/;
 
 export function FeedbackButton() {
   const pathname = usePathname() ?? "";
