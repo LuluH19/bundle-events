@@ -14,6 +14,16 @@ describe("addMinutesToIso & diffMinutesIso", () => {
     expect(addMinutesToIso("2026-11-20T08:30:00", -30)).toBe("2026-11-20T08:00:00");
   });
 
+  it("lit un ISO avec décalage horaire (Travelpayouts) à l'heure locale écrite", () => {
+    expect(addMinutesToIso("2026-12-17T07:15:00+01:00", -90)).toBe("2026-12-17T05:45:00");
+    expect(addMinutesToIso("2026-12-17T07:15:00.000Z", 30)).toBe("2026-12-17T07:45:00");
+    expect(diffMinutesIso("2026-12-17T07:15:00+01:00", "2026-12-17T08:30:00")).toBe(75);
+  });
+
+  it("ignore une durée invalide au lieu de produire NaN", () => {
+    expect(addMinutesToIso("2026-12-17T07:15:00", Number.NaN)).toBe("2026-12-17T07:15:00");
+  });
+
   it("calcule la différence en minutes entre deux ISO", () => {
     expect(diffMinutesIso("2026-11-20T10:30:00", "2026-11-20T11:15:00")).toBe(45);
     expect(diffMinutesIso("2026-11-20T08:00:00", "2026-11-20T08:00:00")).toBe(0);
@@ -325,5 +335,45 @@ describe("plane option without a known flight", () => {
     expect(diffMinutesIso(t.departureTime!, t.arrivalTime!)).toBe(277);
     expect(t.segments[0].waitTimeMinutes).toBe(90);
     expect(t.segments[1].waitTimeMinutes).toBe(20);
+  });
+});
+
+describe("plane option with a Travelpayouts flight", () => {
+  const c = { lat: 43.6, lng: 1.4 };
+  const seg = (mode: "car" | "plane", durationMinutes: number) => ({
+    from: { name: "A", coords: c },
+    to: { name: "B", coords: c },
+    mode,
+    coordinates: [],
+    distanceKm: 10,
+    durationMinutes,
+  });
+  const option = {
+    id: "plane",
+    mode: "plane",
+    route: { segments: [seg("car", 20), seg("plane", 75), seg("car", 30)], totalDistanceKm: 600, totalDurationMinutes: 235 },
+    durationMin: 235,
+    distanceKm: 600,
+    price: 58,
+  } as unknown as RouteOption;
+  const flights = [
+    {
+      origin: "TLS",
+      destination: "ORY",
+      price: 58,
+      airline: "AF",
+      flightNumber: "6123",
+      departureAt: "2026-12-17T07:15:00+01:00",
+      transfers: 0,
+      durationMinutes: 75,
+    },
+  ];
+
+  it("times every segment from a departure_at that carries an offset (no NaN)", () => {
+    const t = getLegTiming({ option, flights, date: "2026-12-17", isReturn: true });
+    expect(t.departureTime).toBe("2026-12-17T05:25:00");
+    expect(t.segments[1].departureTime).toBe("2026-12-17T07:15:00");
+    expect(t.arrivalTime).toBe("2026-12-17T09:20:00");
+    expect(t.segments.some((s) => `${s.departureTime}${s.arrivalTime}`.includes("NaN"))).toBe(false);
   });
 });

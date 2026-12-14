@@ -4,7 +4,7 @@ import Image from "next/image";
 import { captureEvent } from "@/src/lib/consent";
 import type { BookingKey, BookViewProps, HotelMapItem, RouteOption, TripSummary } from "@/src/types";
 import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/utils/booking";
-import { formatDay } from "@/src/utils/date";
+import { formatDay, toLocalIso } from "@/src/utils/date";
 import { MODE_COLOR, segmentColor } from "@/src/utils/constants/transport";
 import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
 import { formatDistance, formatDuration, timeOf, legCost, spanMinutes } from "@/src/utils/format";
@@ -460,8 +460,8 @@ function RoadmapLeg({
     leaveAfter,
   });
   const segments = timedSegments.length > 0 ? timedSegments : option.route.segments;
-  const depTime = segments[0]?.departureTime;
-  const arrTime = segments[segments.length - 1]?.arrivalTime;
+  const depTime = toLocalIso(segments[0]?.departureTime) ?? undefined;
+  const arrTime = toLocalIso(segments[segments.length - 1]?.arrivalTime) ?? undefined;
 
   return (
     <details className="group rounded-xl bg-page">
@@ -506,7 +506,7 @@ function RoadmapLeg({
               <span className="min-w-0 max-w-full break-words text-ink">
                 {seg.from.name} → {seg.to.name}
                 <span className="block text-[12px] text-slate-500">
-                  {seg.departureTime && seg.arrivalTime && (
+                  {timeOf(seg.departureTime) && timeOf(seg.arrivalTime) && (
                     <span className="font-mono font-bold text-ink mr-1.5">
                       {timeOf(seg.departureTime)} → {timeOf(seg.arrivalTime)} ·
                     </span>
