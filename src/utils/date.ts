@@ -13,6 +13,44 @@ export function isDatetimeLocalAfter(value: string, than: string): boolean {
   return value > than;
 }
 
+const LOCAL_ISO_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/;
+
+/**
+ * A provider or stored date-time as a local "YYYY-MM-DDTHH:mm:ss", or null when it is not a real
+ * date. Keeps the wall-clock time as written and drops a trailing offset, "Z" or milliseconds:
+ * Travelpayouts sends "2026-12-17T07:15:00+01:00" and the timeline shows the airport's local time.
+ * Every timeline value goes through it, so "NaN-NaN-NaN" or "Invalid Date" never reaches the screen.
+ */
+export function toLocalIso(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const m = value.trim().match(LOCAL_ISO_RE);
+  if (!m) return null;
+  const [, y, mo, d, h = "00", mi = "00", s = "00"] = m;
+  const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
+  const realDay = date.getUTCMonth() === Number(mo) - 1 && date.getUTCDate() === Number(d);
+  if (!realDay || Number(h) > 23 || Number(mi) > 59 || Number(s) > 59) return null;
+  return `${y}-${mo}-${d}T${h}:${mi}:${s}`;
+}
+
+/** Wall-clock time of a local ISO string as UTC milliseconds, so differences ignore the device time zone. NaN when invalid. */
+export function localIsoMs(value: unknown): number {
+  const iso = toLocalIso(value);
+  if (!iso) return NaN;
+  return Date.UTC(
+    Number(iso.slice(0, 4)),
+    Number(iso.slice(5, 7)) - 1,
+    Number(iso.slice(8, 10)),
+    Number(iso.slice(11, 13)),
+    Number(iso.slice(14, 16)),
+    Number(iso.slice(17, 19))
+  );
+}
+
+/** "HH:mm" or "HH:mm:ss" with real hours and minutes. */
+export function isClockTime(value: unknown): value is string {
+  return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
+}
+
 export function dateOnly(iso: string): string {
   return iso.slice(0, 10);
 }
@@ -25,7 +63,7 @@ export function isSameDayTrip(roundTrip: boolean, checkin: string, checkout: str
 export function addDaysIso(iso: string, days: number): string {
   const [y, m, d] = dateOnly(iso).split("-").map(Number);
   const date = new Date(Date.UTC(y, (m ?? 1) - 1, (d ?? 1) + days));
-  return date.toISOString().slice(0, 10);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 }
 
 export function toSncfDateTime(iso: string): string {
@@ -48,14 +86,15 @@ export function getDaysDiff(checkin: string, checkout: string): number {
 }
 
 export function formatSncfDate(sncfDate: string): string {
-  if (sncfDate.length < 15) return sncfDate;
+  if (!sncfDate) return "";
+  if (sncfDate.length < 15) return toLocalIso(sncfDate) ?? "";
   const y = sncfDate.substring(0, 4);
   const m = sncfDate.substring(4, 6);
   const d = sncfDate.substring(6, 8);
   const h = sncfDate.substring(9, 11);
   const min = sncfDate.substring(11, 13);
   const s = sncfDate.substring(13, 15);
-  return `${y}-${m}-${d}T${h}:${min}:${s}`;
+  return toLocalIso(`${y}-${m}-${d}T${h}:${min}:${s}`) ?? "";
 }
 
 export type SearchRepresents = "departure" | "arrival";
@@ -143,7 +182,9 @@ export function returnSearch(
 
 export function formatDay(iso: string): string {
   if (!iso) return "";
-  const d = new Date(`${dateOnly(iso)}T00:00`);
+  const local = toLocalIso(iso);
+  if (!local) return "";
+  const d = new Date(`${local.slice(0, 10)}T00:00`);
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 }

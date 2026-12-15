@@ -1,5 +1,6 @@
 import { bundlesConfig } from "@/src/config";
 import type { BundleSnapshot } from "@/src/types";
+import { toLocalIso } from "@/src/utils/date";
 
 /**
  * Validates the `data` sent to POST /api/bundles and PATCH /api/bundles/[uuid] (issue #196).
@@ -122,6 +123,8 @@ const segment = object(
     coordinates: req(arrayOf(point, maxPointsPerSegment)),
     distanceKm: req(num),
     durationMinutes: req(num),
+    localMode: opt(oneOf("metro", "rer", "tram", "bus", "transilien", "shuttle")),
+    access: opt(bool),
     color: opt(str()),
     label: opt(str()),
     departureTime: opt(str()),
@@ -148,7 +151,7 @@ const routeOption = object(
   {
     id: req(str()),
     mode: req(oneOf(...TRANSPORT_MODES)),
-    accessMode: opt(oneOf(...TRANSPORT_MODES)),
+    accessMode: opt(oneOf(...TRANSPORT_MODES, "transit")),
     route: req(
       object(
         {
@@ -197,11 +200,15 @@ const hotel = object(
 
 const shortStr = str(40);
 
+/** "" (not chosen yet) or a real day, with or without a time: the trip page computes with it. */
+const day: Check = (v, path, depth) =>
+  shortStr(v, path, depth) ?? (v === "" || toLocalIso(v) ? null : `${path} must be a date`);
+
 const snapshot = object({
   departure: opt(nullable(location)),
   venue: opt(nullable(location)),
-  checkin: opt(shortStr),
-  checkout: opt(shortStr),
+  checkin: opt(day),
+  checkout: opt(day),
   roundTrip: opt(bool),
   outboundOption: opt(nullable(routeOption)),
   returnOption: opt(nullable(routeOption)),
@@ -213,6 +220,14 @@ const snapshot = object({
   booked: opt(object({ outbound: opt(bool), hotel: opt(bool), return: opt(bool) })),
   savedAt: opt(num),
 });
+
+const OLDEST_SAVED_AT = Date.UTC(2024, 0, 1);
+
+/** Client save time, replaced by the server time when missing or impossible. Always a 13-digit integer. */
+export function normalizeSavedAt(value: unknown, now: number): number {
+  const valid = typeof value === "number" && Number.isSafeInteger(value) && value >= OLDEST_SAVED_AT && value <= now + bundlesConfig.maxClockSkewMs;
+  return valid ? value : now;
+}
 
 export type BundleValidation = { ok: true; data: Partial<BundleSnapshot> } | { ok: false; error: string };
 

@@ -30,6 +30,18 @@ export function pickOption(options: RouteOption[], preference: TripPreference): 
   return minBy(options, (o) => o.durationMin * 1000 + o.price);
 }
 
+/** Old train/bus feeder estimates no longer exist. Keep the chosen intercity mode on reload. */
+export function restoreOptionId(options: RouteOption[], id: string | null, preference: TripPreference): string | null {
+  if (id && options.some(o => o.id === id)) return id;
+  const mode = id?.match(/^(train|plane|bus)-(train|bus|transit)$/)?.[1];
+  if (mode) {
+    const alternatives = options.filter(o => o.mode === mode);
+    const replacement = alternatives.find(o => o.accessMode === "transit") ?? pickOption(alternatives, preference);
+    if (replacement) return replacement.id;
+  }
+  return pickOption(options, preference)?.id ?? null;
+}
+
 export function followPreference(
   options: RouteOption[],
   currentId: string | null,

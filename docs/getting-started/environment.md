@@ -4,7 +4,7 @@
 
 | Variable | Utilisée dans | Rôle |
 |---|---|---|
-| `SNCF_API_KEY` | `config/sncf.ts` | API SNCF (gares, trajets trains, géométrie) |
+| `SNCF_API_KEY` | `config/sncf.ts` | API SNCF (gares, trajets trains, géométrie, accès urbains) |
 | `TRAVEL_PAYOUTS_API_KEY` | `config/travelpayouts.ts` | Prix des vols (Aviasales) |
 | `LITEAPI_KEY` | `config/liteapi.ts` | Recherche d'hôtels (fallback sandbox codé en dur) |
 | `NEXT_PUBLIC_MAPBOX_TOKEN` | `config/mapbox.ts`, `lib/map-engine.ts` | Recherche de lieux, itinéraires (Mapbox Directions), geocoding et carte de secours |
@@ -20,11 +20,13 @@
 | `BREVO_API_KEY` | `lib/email.ts` | Envoi email via Brevo |
 | `EMAIL_FROM` / `EMAIL_FROM_NAME` | `lib/email.ts` | Expéditeur (`Nom <email>` ou email brut). Défaut `Bundle Events <noreply@bundleevent.me>` |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | `config/legal.ts` | Optionnel. Adresse de contact affichée sur les pages légales, `contact@bundleevent.me` par défaut |
+| `API_DAILY_LIMIT_SNCF_TRANSIT` | `config/api-cache.ts` | Quota journalier facultatif propre aux accès urbains. Les deux compteurs utilisent la même clé chez SNCF : chaque appel urbain compte aussi dans `API_DAILY_LIMIT_SNCF`, et les accès urbains s’arrêtent à 80 % de cette limite pour laisser de la marge aux trains et à l’interdiction des vols courts (`sharedQuotas`). |
 | `API_DAILY_LIMIT_SNCF` / `_LITEAPI` / `_TRAVELPAYOUTS` / `_OVERPASS` / `_TICKETMASTER` / `_OPENAGENDA` / `_OPENDATA_IDF` / `_MAPBOX` / `_NOMINATIM` | `config/api-cache.ts` | Optionnels. Nombre max d'appels réels par jour (UTC) au fournisseur ; au-delà, seul le cache ou le repli répond. Vide = illimité (les appels restent comptés dans `api_usage`). `_MAPBOX` ne compte que la recherche de lieux côté serveur |
 | `BUNDLES_DAILY_CREATE_LIMIT` | `config/bundles.ts` | Optionnel. Nombre max de bundles créés par jour (UTC) sur tout le site, 5000 par défaut. Au-delà, `POST /api/bundles` renvoie 429 |
+| `BUNDLES_DAILY_EMAIL_LIMIT` | `config/bundles.ts` | Optionnel. Nombre max d'e-mails de partage envoyés par jour (UTC) sur tout le site, 150 par défaut. Au-delà, 429 |
 | `BREVO_SMTP_KEY` | `.env` uniquement | Non utilisée dans le code |
 
-`.env.example` liste : `SNCF_API_KEY, TRAVEL_PAYOUTS_API_KEY, NEXT_PUBLIC_MAPBOX_TOKEN, LITEAPI_KEY, TICKETMASTER_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_CONTACT_EMAIL, NEXT_PUBLIC_SITE_URL, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, GTM_ID, TRAINLINE_LIVE_PRICES, API_DAILY_LIMIT_*, BUNDLES_DAILY_CREATE_LIMIT`.
+`.env.example` liste : `SNCF_API_KEY, TRAVEL_PAYOUTS_API_KEY, NEXT_PUBLIC_MAPBOX_TOKEN, LITEAPI_KEY, TICKETMASTER_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_CONTACT_EMAIL, NEXT_PUBLIC_SITE_URL, POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, GTM_ID, TRAINLINE_LIVE_PRICES, API_DAILY_LIMIT_*, BUNDLES_DAILY_CREATE_LIMIT, BUNDLES_DAILY_EMAIL_LIMIT`.
 
 **PostHog** : renseigner les deux variables dans `.env.local` et dans Vercel, puis reconstruire/redéployer (`next.config.ts` les intègre au bundle navigateur lors du build via `env`, elles restent donc publiques malgré l'absence du préfixe `NEXT_PUBLIC_`). Sans token ou sans hôte, PostHog ne s'initialise pas. Pour tester, visiter le site puis naviguer entre les étapes et vérifier les événements `$pageview` dans PostHog. Utiliser un projet distinct pour les tests locaux si nécessaire.
 

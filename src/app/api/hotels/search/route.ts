@@ -3,6 +3,8 @@ import { LiteApiHotelAdapter, OverpassHotelAdapter } from "@/src/adapters/hotels
 import { apiCacheConfig, overpassConfig } from "@/src/config";
 import { cached, peek, prime, type CacheStatus } from "@/src/lib/api-cache";
 import type { HotelMapItem } from "@/src/types";
+import { parisIsoDate } from "@/src/utils/date";
+import { isIsoDate } from "@/src/utils/event-dates";
 
 const liteapi = new LiteApiHotelAdapter();
 const overpass = new OverpassHotelAdapter();
@@ -11,7 +13,7 @@ const overpass = new OverpassHotelAdapter();
 const round = (v: string) => Number(v).toFixed(3);
 
 const MAX_RADIUS_KM = 50;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_STAY_MS = 90 * 24 * 60 * 60 * 1000;
 const inRange = (v: string, max: number) => v.trim() !== "" && Number.isFinite(Number(v)) && Math.abs(Number(v)) <= max;
 
 /**
@@ -33,9 +35,14 @@ export async function GET(request: NextRequest) {
   if (!lat || !lng || !inRange(lat, 90) || !inRange(lng, 180)) {
     return Response.json({ error: "lat and lng required" }, { status: 400 });
   }
-  if (!checkin || !checkout || !ISO_DATE.test(checkin) || !ISO_DATE.test(checkout)) {
+  if (!isIsoDate(checkin) || !isIsoDate(checkout)) {
     return Response.json({ error: "checkin and checkout required (YYYY-MM-DD)" }, { status: 400 });
   }
+  if (checkout <= checkin || Date.parse(checkout) - Date.parse(checkin) > MAX_STAY_MS) {
+    return Response.json({ error: "checkout must be 1 to 90 nights after checkin" }, { status: 400 });
+  }
+  // LiteAPI sells no past night: reopening an old trip goes straight to the unpriced lists.
+  const bookable = checkin >= (parisIsoDate(new Date().toISOString()) ?? "");
 
   const rLat = round(lat);
   const rLng = round(lng);
@@ -44,15 +51,16 @@ export async function GET(request: NextRequest) {
   const { venueHotels } = apiCacheConfig.policies;
 
   try {
-    const { data, status } = await cached({
+    const { data, status } = bookable ? await cached({
       provider: "liteapi",
-      key: `rates:${rLat}:${rLng}:${radiusKm}:${checkin}:${checkout}`,
+      key: `rates:v2:${rLat}:${rLng}:${radiusKm}:${checkin}:${checkout}`,
       ...apiCacheConfig.policies.hotelRates,
       fetcher: () => liteapi.searchHotels({ lat: rLat, lng: rLng, radiusKm, checkin, checkout }),
-    });
+    }) : { data: [], status: "miss" as const };
     if (data.length) {
       const sorted = [...data].sort((a, b) => (a.pricePerNight ?? Infinity) - (b.pricePerNight ?? Infinity));
-      if (status === "miss") void prime("liteapi", venueKey, withoutPrices(sorted), venueHotels.ttlMs).catch(() => {});
+      // Shared by every search around the venue: a small-radius call must not shrink it.
+      if (status === "miss" && Number(radiusKm) === MAX_RADIUS_KM) void prime("liteapi", venueKey, withoutPrices(sorted), venueHotels.ttlMs).catch(() => {});
       return respond(sorted, "liteapi", status);
     }
   } catch {

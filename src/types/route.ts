@@ -1,6 +1,7 @@
 import { LatLng } from "./latlng";
 
 export type TransportMode = "car" | "train" | "plane" | "bus" | "walking";
+export type LocalMode = "metro" | "rer" | "tram" | "bus" | "transilien" | "shuttle";
 
 export interface RouteSegment {
   from: { name: string; coords: LatLng };
@@ -12,6 +13,8 @@ export interface RouteSegment {
   color?: string;
   label?: string;
   access?: boolean;
+  /** Urban line, never a separate intercity ticket. Absent on older snapshots. */
+  localMode?: LocalMode;
   departureTime?: string;
   arrivalTime?: string;
   departurePlatform?: string;
@@ -52,7 +55,7 @@ export interface PriceLeg {
 export interface RouteOption {
   id: string;
   mode: TransportMode;
-  accessMode?: TransportMode;
+  accessMode?: TransportMode | "transit";
   route: RouteResult;
   durationMin: number;
   distanceKm: number;

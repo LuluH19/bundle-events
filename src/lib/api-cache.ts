@@ -3,6 +3,7 @@ import "server-only";
 import { apiCacheConfig, type ApiProvider } from "@/src/config";
 import { getSupabaseAdmin } from "@/src/lib/supabase/server";
 import { logApiDegraded, type ApiDegradedReason } from "@/src/lib/posthog-logs";
+import { sanitizeErrorMessage } from "@/src/utils/fallback";
 
 /**
  * Shared cache in front of every token-billed provider (issue #153).
@@ -24,6 +25,8 @@ export interface CachedOptions<T> {
   provider: ApiProvider;
   /** Normalised request identity, without secrets. Prefixed with the provider. */
   key: string;
+  /** Keep precise location data out of the persistent Supabase cache. */
+  memoryOnly?: boolean;
   ttlMs: number;
   /** How long past expiry the entry may still be served when the provider is unavailable. */
   staleMs: number;
@@ -69,7 +72,7 @@ export function cached<T>(opts: CachedOptions<T>): Promise<CachedResult<T>> {
 }
 
 async function resolveEntry<T>(opts: CachedOptions<T>, key: string, mem: Entry | undefined): Promise<CachedResult<T>> {
-  const stored = await readStore(key);
+  const stored = opts.memoryOnly ? null : await readStore(key);
   const known = fresher(mem, stored);
   const now = Date.now();
 
@@ -94,7 +97,7 @@ async function resolveEntry<T>(opts: CachedOptions<T>, key: string, mem: Entry |
   if ((opts.shouldStore ?? isNonEmpty)(data)) {
     const entry = { data, expiresAt: Date.now() + opts.ttlMs };
     remember(key, entry);
-    void writeStore(key, opts.provider, entry);
+    if (!opts.memoryOnly) void writeStore(key, opts.provider, entry);
   }
   return { data, status: "miss" };
 }
@@ -104,6 +107,12 @@ function degrade<T>(provider: ApiProvider, reason: ApiDegradedReason, stale: Ent
   const now = Date.now();
   if (now - (lastDegradedLog.get(logKey) ?? 0) >= apiCacheConfig.degradedLogIntervalMs) {
     lastDegradedLog.set(logKey, now);
+    try {
+      const detail = cause ? `: ${sanitizeErrorMessage(cause)}` : "";
+      console.warn(`[api-cache] ${provider} degraded (${reason}, stale=${!!stale})${detail}`);
+    } catch {
+      // logging must never break a request
+    }
     try {
       logApiDegraded(provider, reason, !!stale);
     } catch {
@@ -159,6 +168,13 @@ async function gate(provider: ApiProvider): Promise<ApiDegradedReason | null> {
   const breaker = breakers.get(provider);
   if (breaker && breaker.openUntil > Date.now()) return "circuit_open";
 
+  const shared = apiCacheConfig.sharedQuotas[provider];
+  if (shared) {
+    const parentLimit = apiCacheConfig.dailyLimits[shared.provider];
+    const total = await countUsage(shared.provider);
+    if (parentLimit && total != null && total > parentLimit * shared.share) return "quota";
+  }
+
   const limit = apiCacheConfig.dailyLimits[provider];
   if (!limit) {
     void countUsage(provider);
@@ -166,6 +182,11 @@ async function gate(provider: ApiProvider): Promise<ApiDegradedReason | null> {
   }
   const used = await countUsage(provider);
   return used != null && used > limit ? "quota" : null;
+}
+
+/** Counts an extra upstream call made inside a `fetcher` (`cached()` only counts one per miss). */
+export function countUpstreamCall(provider: ApiProvider): void {
+  void countUsage(provider);
 }
 
 function recordFailure(provider: ApiProvider) {

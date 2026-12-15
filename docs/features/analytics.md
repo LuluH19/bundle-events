@@ -6,7 +6,18 @@ Sans `POSTHOG_PROJECT_TOKEN` ou `POSTHOG_HOST`, ou sans accord du visiteur, `pos
 
 ## Identification des utilisateurs
 
-Aucun appel `posthog.identify`, même pour un compte connecté : tous les visiteurs restent anonymes.
+Un visiteur qui a accepté la mesure d'audience et qui est connecté est identifié dans PostHog par l'identifiant de son compte (UUID Supabase, `GET /api/auth/session` renvoie `user.id`). PostHog fusionne alors ses événements anonymes antérieurs dans la personne du compte (issue #185).
+
+- **Quoi** : `posthog.identify(userId)`, sans aucune propriété de personne. Jamais l'e-mail, le pseudo, l'adresse de domicile ni le nom.
+- **Où** : `identifyUser` et `resetUser` (`src/lib/consent.ts`). `src/hooks/useCurrentUser.ts` les appelle à chaque lecture de la session (chargement de la page, `refreshSession()` après connexion, inscription ou réinitialisation du mot de passe) : compte connecté → `identifyUser(user.id)`, session lue mais sans compte → `resetUser()`. Une session illisible (`available: false`, erreur réseau) ne change rien.
+- **Consentement** : sans accord, `identifyUser` ne fait que retenir l'identifiant en mémoire (rien n'est envoyé ni stocké). Si le visiteur accepte ensuite, `startAnalytics` l'identifie juste après `posthog.init`, avant d'envoyer les événements en attente. Pendant le chargement de `posthog-js`, l'identification attend de la même façon.
+- **Idempotent** : rappeler `identifyUser` avec le même identifiant ne fait rien, et une page rechargée dont PostHog porte déjà ce compte n'envoie pas de nouvel `$identify`. Si PostHog porte un **autre** compte (deux comptes sur le même navigateur), `reset()` passe avant `identify`, pour ne pas fusionner les deux personnes.
+- **Déconnexion** : les formulaires « Me déconnecter » (`layout/AccountMenu.tsx`, `auth/AccountView.tsx`) appellent `resetUser()` avant d'envoyer `POST /api/auth/logout`, donc `posthog.reset()` : nouvel identifiant anonyme, nouvelle session. Une déconnexion faite ailleurs (autre onglet, session expirée) est rattrapée au chargement suivant : la session ne renvoie plus de compte et PostHog, encore identifié, est remis à zéro. Un visiteur anonyme n'est jamais remis à zéro (pas de session coupée à chaque page). `resetUser()` annule aussi une identification en attente.
+- **Retrait de l'accord** : `stopAnalytics` appelle `reset()` **puis** `opt_out_capturing()` (`reset()` efface l'opt-out enregistré par PostHog). Avec `opt_out_persistence_by_default: true`, l'opt-out coupe aussi le stockage de PostHog et annule son écriture différée (sinon `ph_…_posthog` revenait 250 ms plus tard). Le nettoyage des clés `ph_*` / `__ph*` garde `__ph_opt_in_out_<token>` : c'est l'enregistrement du refus, sans lui le SDK reprend la collecte automatique (pages vues, clics, exceptions) jusqu'au rechargement. Les cookies `ph_*` sont aussi effacés sur le domaine parent, les clés `ph_*` de `sessionStorage` (identifiants de fenêtre et de session de l'onglet) aussi, les clics de heatmap en attente sont jetés et l'enregistreur du replay est arrêté (`sessionRecording.startIfEnabledOrStop()` une fois en opt-out ; `opt_in_capturing()` le relance). Le compte reste en mémoire : si le visiteur accepte de nouveau, il est réidentifié (les clics de heatmap notés pendant le refus sont jetés avant `opt_in_capturing()`). Au nouvel accord sur une page suivante, `startAnalytics` efface `__ph_opt_in_out_<token>` avant `init` (sinon PostHog démarrerait en opt-out pour toujours : `be-consent` fait foi), et rappelle `opt_in_capturing({ captureEventName: false })` après `init` si le refus est encore là (localStorage indisponible ; la première page vue, différée par `init`, part alors à l'opt-in). `applyIdentity` ne fait rien tant que PostHog est en opt-out, car `reset()` effacerait le refus partagé entre onglets (accord retiré dans un autre onglet).
+- **Données personnelles dans l'interface** : le bouton et l'en-tête du menu du compte (`layout/AccountMenu.tsx`), qui affichent le pseudo ou l'e-mail, portent la classe `ph-no-capture`, comme tout ce qui peut montrer une adresse de domicile (champ départ et ses suggestions, « Depuis … » de Mes voyages et de Réserver, titre de Ton voyage, adresse dans Mon compte) : ni l'autocapture ni le replay ne les lisent. `before_send` (`redactEventUrls`, `utils/redact.ts`) masque `jeton` et `email` dans les chaînes de premier niveau des propriétés de l'événement **et** des propriétés de personne (`$set`, `$set_once`) : `$identify` envoie `$initial_current_url` en `$set_once`, et `$session_entry_url` peut porter l'adresse d'un lien d'inscription. Les adresses que `before_send` ne voit pas (clés de page de `$heatmap_data`, URL du replay) sont masquées par le SDK : `mask_personal_data_properties: true` avec `custom_personal_data_properties: ["jeton", "email"]` (masque aussi les identifiants de clic publicitaire comme `gclid` ou `fbclid`, pas les `utm_*`).
+- **Limites connues** : une déconnexion envoyée avant la fin du chargement de `posthog-js`, ou une session expirée, laisse PostHog identifié jusqu'à la lecture de la session sur la page suivante : la première page vue de cette page peut encore être rattachée au compte (même navigateur). Si Supabase est en panne, `getCurrentUser()` renvoie `null` avec `available: true` : le visiteur est alors remis à zéro (nouvelle session PostHog), sans perte de données. Un retrait d'accord dans un onglet coupe la collecte des autres onglets déjà ouverts (le refus est relu à chaque événement), mais leur stockage PostHog reste actif jusqu'à leur rechargement : une écriture différée peut y recréer `ph_…_posthog`.
+
+Tant que la personne n'a pas été identifiée, les visiteurs restent comptés par navigateur (`$session_id`, identifiant aléatoire `ph_…_posthog`). Les personnes identifiées se comptent dans PostHog avec le filtre « Identified » (`is_identified = true`).
 
 ## Événements
 
@@ -16,23 +27,44 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 
 | Événement | Fichier | Propriétés |
 |---|---|---|
-| `departure_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `source` (`search`, `geolocation`, `geolocation_auto`, `home_address` : option « Domicile », `home_address_auto` : départ rempli avec l'adresse du compte) |
-| `venue_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `source` (`search` : champ de recherche, `manual` : adresse saisie après « Saisis son adresse », `home_ideas` : carte « Des idées de sortie », `events_page` : carte de la page `/evenements`), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `address` : adresse choisie dans le champ événement, `opendata`), `city`, `has_date` |
+| `departure_selected` | `HomeClient.tsx` (accueil), `useDepartureSearch.ts` | `source` (`search`, `geolocation`, `geolocation_auto`, `home_address` : option « Domicile », `home_address_auto` : départ rempli avec l'adresse du compte) |
+| `venue_selected` | `HomeClient.tsx` (accueil), `useVenueSearch.ts` | `source` (`search` : champ de recherche, `manual` : adresse saisie après « Saisis son adresse », `home_ideas` : carte « Des idées de sortie », `events_page` : carte de la page `/evenements`), `venue_provider` (`ticketmaster`, `mapbox`, `osm`, `address` : adresse choisie dans le champ événement, `opendata`), `city`, `has_date`, `category` (seulement pour `home_ideas` : filtre de catégorie actif au moment du clic, id comme `concert`, ou `Tout`) |
+| `venue_search` | `HomeClient.tsx` (accueil), `useVenueSearch.ts` | `query_length` (nombre de caractères tapés, sans espaces autour), `results_count` (suggestions affichées à la fin de la recherche), `had_error` (`true` si la requête `/api/events/search` a échoué), `duration_ms` (de l'envoi des requêtes à la dernière réponse), `manual` (`true` en mode « Saisis son adresse »), `field_focused` (`false` si le champ n'avait plus le focus à la réponse). Voir ci-dessous. |
+| `venue_suggestions_shown` | `HomeClient.tsx` (accueil), `views/HomeView.tsx` (`SearchField`, champ `#venue`) | `results_count`, `manual`. Voir ci-dessous. |
 | `event_ideas_filtered` | `views/HomeView.tsx` | `city` (ville choisie, ou `Toutes`), `category` (id de la catégorie, ou `Tout`), `date` (période « Quand » : `all`, `today`, `weekend`, `week`, `month` ou `day`) |
 | `dates_selected` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `round_trip`, `same_day`, `nights` (nuits entre l'aller et le retour, 0 en aller simple ou dans la journée), `has_arrive_by`, `has_leave_after`. Envoyé seulement si les dates changent. |
-| `bundle_composed` | `HomeClient.tsx` (accueil), `BundleBuilder.tsx` | `round_trip`, `same_day`, `hotel_nights`, `city`, `venue_provider`, `outbound_mode`, `return_mode`, `preference`, `estimated_total_eur` (arrondi, `null` si inconnu) |
+| `bundle_composed` | `HomeClient.tsx` (accueil), `useBundlePersistence.ts` | `round_trip`, `same_day`, `hotel_nights`, `city`, `venue_provider`, `outbound_mode`, `return_mode`, `preference`, `estimated_total_eur` (arrondi, `null` si inconnu) |
 
 `venue_provider` est déduit du préfixe de l'identifiant posé par `src/adapters/events` (`src/utils/analytics.ts`).
+
+#### Recherche d'événement sans sélection (issue #193)
+
+`venue_selected` confirme un choix, mais son absence ne dit pas pourquoi. `venue_search` et `venue_suggestions_shown` (`src/utils/venue-search-analytics.ts`, hook `src/hooks/useSuggestionsShown.ts`) permettent de distinguer, dans une session :
+
+| Cas | Signal |
+|---|---|
+| 0 résultat | `venue_search` avec `results_count` = 0 (aucune suggestion, ni événement ni adresse) |
+| API en erreur | `venue_search` avec `had_error` = `true` |
+| Réponse reçue après la sortie du champ | `venue_search` avec `field_focused` = `false` |
+| Suggestions affichées sans sélection | `venue_suggestions_shown` sans `venue_selected` ensuite |
+| Sortie de la page (ou nouvelle frappe) avant la réponse | aucun `venue_search` : la recherche est annulée |
+
+Règles d'envoi :
+
+- `venue_search` part une fois par recherche, quand toutes ses requêtes (événements et adresses) ont répondu. Les frappes ne déclenchent rien : la recherche part après le délai de saisie (150 ms). Une recherche annulée (nouvelle frappe, changement de mode, choix d'une suggestion, sortie de la page) n'envoie rien, même si sa réponse arrive ensuite. Une recherche servie entièrement par le cache de session (`cachedEventSearch`, `cachedAddressSearch`) n'envoie rien non plus.
+- `had_error` ne voit que l'échec de la requête du navigateur. La recherche d'adresse (`searchLocation`) absorbe ses pannes et renvoie une liste vide. Une panne d'un fournisseur (Ticketmaster, OpenAgenda...) absorbée par `/api/events/search` retire seulement ses résultats : `had_error` reste `false`, et `results_count` compte ce que les autres sources (et la recherche d'adresse) ont renvoyé.
+- `venue_suggestions_shown` part quand la liste de suggestions reste visible 300 ms (champ actif, chargement terminé, au moins une suggestion), une fois par jeu de suggestions : un nouveau rendu, une fermeture puis réouverture avec les mêmes suggestions ou un résultat partiel remplacé avant 300 ms ne le renvoient pas. Il part aussi tout de suite, pour les suggestions à l'écran (même pendant le chargement), au choix d'une suggestion (juste avant `venue_selected`), à la sortie du champ, sur Échap ou au clic sur le lien de changement de mode (« Saisis son adresse », « Revenir à la recherche d'événement »). Quand la liste se vide (choix, effacement, changement de mode, moins de 2 caractères), le même jeu peut être renvoyé à la recherche suivante. Un résultat partiel qui reste affiché plus de 300 ms (événements reçus bien avant les adresses) compte comme un jeu à part : une recherche peut donc donner deux `venue_suggestions_shown`, dont le `results_count` diffère de celui de `venue_search`.
+- RGPD : le texte tapé n'est jamais envoyé, seulement sa longueur. Les identifiants des suggestions servent à comparer les jeux de résultats dans le navigateur et ne sont pas envoyés.
 
 ### Voyage
 
 | Événement | Fichier | Propriétés |
 |---|---|---|
 | `preference_selected` | `BundleBuilder.tsx` | `preference` (`fast`, `cheap`, `green`) |
-| `travel_option_selected` | `BundleBuilder.tsx` | `direction` (`outbound`, `return`), `transport_mode` |
+| `travel_option_selected` | `useRouteOptions.ts` | `direction` (`outbound`, `return`), `transport_mode` |
 | `transport_filter_changed` | `trip/OptionList.tsx` | `direction` (`outbound`, `return`), `modes` (modes cochés, ou `["all"]`), `results` (trajets affichés) |
-| `hotel_selected` | `BundleBuilder.tsx` | `has_price`, `has_rating` |
-| `hotel_opt_in` | `BundleBuilder.tsx` | `enabled` (ajout ou retrait de l'hôtel sur un aller-retour dans la journée) |
+| `hotel_selected` | `useHotelSearch.ts` | `has_price`, `has_rating` |
+| `hotel_opt_in` | `useHotelSearch.ts` | `enabled` (ajout ou retrait de l'hôtel sur un aller-retour dans la journée) |
 | `hotel_availability_opened` | `trip/HotelPicker.tsx` | `provider` (`Booking.com`) |
 
 ### Réservation
@@ -41,7 +73,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 |---|---|---|
 | `transport_booking_opened` | `views/BookView.tsx` | `booking_type` (`round_trip`, `one_way`), `direction`, `provider`, `transport_mode` |
 | `hotel_booking_opened` | `views/BookView.tsx` | `provider` |
-| `book_step_opened` | `BundleBuilder.tsx` | `round_trip`, `with_hotel`. `with_hotel` : un hôtel est choisi. Envoyé au clic sur « Réserver » dans Ton voyage (carte du total ou barre mobile), à chaque passage de Ton voyage à Réserver. Pas envoyé à l'ouverture directe d'un lien `/{uuid}/reserver` (issue #260). |
+| `book_step_opened` | `useBundlePersistence.ts` | `round_trip`, `with_hotel`. `with_hotel` : un hôtel est choisi. Envoyé au clic sur « Réserver » dans Ton voyage (carte du total ou barre mobile), à chaque passage de Ton voyage à Réserver. Pas envoyé à l'ouverture directe d'un lien `/{uuid}/reserver` (issue #260). |
 | `booking_marked` | `BundleBuilder.tsx` | `item` (`outbound`, `hotel`, `return`), `booked` |
 | `bundle_fully_booked` | `views/BookView.tsx` | `items` (réservations à cocher : aller, retour d'un aller-retour, même quand il est « Inclus » dans l'A/R, hôtel s'il y en a un), `round_trip`, `with_hotel` (un hôtel est choisi). Envoyé quand le dernier « J'ai réservé » est coché, ou quand « Retirer l'hôtel » laisse uniquement des trajets déjà cochés (« Tout est réservé, bon concert ! »). Rien n'est envoyé tant que le retour ou l'hôtel manquent parce qu'ils chargent encore. Décocher puis recocher le renvoie (issue #260). |
 
@@ -55,7 +87,7 @@ Les événements automatiques du SDK sont décrits plus bas. Les événements ci
 | `bundle_qr_shown` | `SaveBundleModal.tsx` | `step`. Envoyé quand « Afficher le QR code » ouvre le QR code (pas quand on le masque). |
 | `bundle_email_saved` | `SaveBundleModal.tsx` | `email_sent`, `step` |
 | `feedback_quiz_opened` | `feedback/quiz.ts` | `source` (`floating_button` : bouton flottant « Ton avis », `end_popup` : fenêtre de fin de parcours sur Réserver) |
-| `bundle_opened` | `BundleBuilder.tsx` | `step`, `round_trip`. Envoyé quand un bundle est chargé depuis Supabase (lien partagé, rechargement sans cache local). |
+| `bundle_opened` | `useBundlePersistence.ts` | `step`, `round_trip`. Envoyé quand un bundle est chargé depuis Supabase (lien partagé, rechargement sans cache local). |
 
 Côté serveur, `src/lib/posthog-logs.ts` envoie des **logs** OpenTelemetry (pas des événements) pour la création d'un bundle et la demande d'email.
 
@@ -79,7 +111,7 @@ Le replay de session s'active dans les réglages du projet PostHog (Settings, Se
 
 ### Reverse proxy `/ingest`
 
-Le SDK envoie ses requêtes à `/ingest` sur le domaine du site, et `next.config.ts` les réécrit vers `POSTHOG_HOST` (et vers l'hôte `-assets` pour `/ingest/static` et `/ingest/array`). Les bloqueurs de publicité ne voient donc pas `posthog.com`, ce qui évite de perdre une partie du trafic. `skipTrailingSlashRedirect` est activé car l'API PostHog utilise des slashs finaux.
+Le SDK envoie ses requêtes à `/ingest` sur le domaine du site, et `next.config.ts` les réécrit vers `POSTHOG_HOST` (et vers l'hôte `-assets` pour `/ingest/static` et `/ingest/array`). Les bloqueurs de publicité ne voient donc pas `posthog.com`, ce qui évite de perdre une partie du trafic. `src/proxy.ts` retire `cookie`, `authorization` et `referer` de ces requêtes : le cookie de session et les jetons d'inscription ne partent pas chez PostHog. `skipTrailingSlashRedirect` est activé car l'API PostHog utilise des slashs finaux.
 
 ## Dashboards PostHog
 
@@ -103,7 +135,7 @@ D'où viennent les visiteurs.
 | Durée moyenne de session | Moyenne de `$session_duration` |
 | Nouveaux et récurrents | Lifecycle hebdomadaire sur `$pageview` |
 
-Pour suivre une campagne, ajouter `?utm_source=<réseau>&utm_campaign=<nom>` aux liens partagés (LinkedIn, Instagram, emails).
+Pour suivre une campagne, ajouter `?utm_source=<réseau>&utm_campaign=<nom>` aux liens partagés (LinkedIn, TikTok, emails).
 
 ### « Bundle Events : Comportement »
 
@@ -116,6 +148,7 @@ Ce que font les visiteurs sur le site.
 | Bundles composés | `bundle_composed` par jour, ventilé par `round_trip` |
 | Événements choisis par ville | `venue_selected` ventilé par `city` |
 | Origine du choix d'événement | `venue_selected` ventilé par `source` |
+| Recherches d'événement sans sélection | **À créer** (issue #193) : tendance `venue_search` par jour, ventilée par `had_error`, avec une série filtrée sur `results_count` = 0 et une sur `field_focused` = `false` ; funnel `venue_suggestions_shown` puis `venue_selected` filtré sur `source` = `search` ou `manual` (même session) pour le taux de suggestions affichées sans sélection |
 | Préférences de voyage | `preference_selected` ventilé par `preference` |
 | Clics de réservation transport | `transport_booking_opened` ventilé par `transport_mode` |
 | Clics de réservation par fournisseur | `transport_booking_opened` et `hotel_booking_opened` ventilés par `provider` |

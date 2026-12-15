@@ -40,7 +40,7 @@ export function hotelConditions(
 }
 
 export function transportConditions(option: RouteOption): TransportConditionsLink[] {
-  const modes = new Set(option.route.segments.map((s) => s.mode));
+  const modes = new Set(option.route.segments.filter(s => !s.access && !s.localMode).map(s => s.mode));
   const links: TransportConditionsLink[] = [];
   for (const mode of ["train", "bus"] as const) {
     if (modes.has(mode)) links.push({ mode, ...fareConditionsConfig.transport[mode] });

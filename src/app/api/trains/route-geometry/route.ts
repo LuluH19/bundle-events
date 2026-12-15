@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
 import { StopCoord, RouteSection } from "@/src/types";
 import { apiCacheConfig, sncfConfig, openRailwayRoutingConfig } from "@/src/config";
-import { cached } from "@/src/lib/api-cache";
+import { cached, countUpstreamCall } from "@/src/lib/api-cache";
 import { isUrbanLine, railProfiles, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
+import { isStopAreaId } from "@/src/utils/sncf-id";
 import { fetchRoadRoute } from "@/src/services/road-routing";
 import { normalizeStationName } from "@/src/utils/algorithms/segments";
 import { geometrySearchDatetime, representativeJourneyIndex } from "@/src/utils/algorithms/representative-journey";
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   const fromId = request.nextUrl.searchParams.get("from");
   const toId = request.nextUrl.searchParams.get("to");
 
-  if (!fromId || !toId) {
+  if (!isStopAreaId(fromId) || !isStopAreaId(toId)) {
     return Response.json({ error: "from and to SNCF stop_area IDs required" }, { status: 400 });
   }
 
@@ -99,6 +100,7 @@ async function buildGeometry(fromId: string, toId: string, apiKey: string): Prom
     const sectionStops: StopCoord[] = [];
     const vjLink = section.links?.find((l: { type: string }) => l.type === "vehicle_journey");
     if (vjLink?.id) {
+      countUpstreamCall("sncf");
       const vjRes = await fetch(
         `${sncfConfig.baseUrl}/coverage/sncf/vehicle_journeys/${encodeURIComponent(vjLink.id)}?depth=2`,
         { headers: { Authorization: `Basic ${btoa(apiKey + ":")}` } }

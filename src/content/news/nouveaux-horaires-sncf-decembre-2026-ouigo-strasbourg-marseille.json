@@ -1,0 +1,120 @@
+{
+  "slug": "nouveaux-horaires-sncf-decembre-2026-ouigo-strasbourg-marseille",
+  "title": "Nouveaux horaires SNCF 2027 : OUIGO, trains de nuit, vélos",
+  "description": "OUIGO direct Strasbourg-Marseille, trains de nuit, vélos refusés : ce qui change avec les horaires SNCF du 13 décembre 2026 pour tes concerts et matchs.",
+  "publishedAt": "2026-12-15",
+  "author": "Équipe Bundle Events",
+  "tags": [
+    "horaires SNCF 2027",
+    "OUIGO Strasbourg Marseille",
+    "changement horaires 13 décembre 2026",
+    "train de nuit Briançon",
+    "vélo TGV INOUI"
+  ],
+  "lead": "Les horaires de train ont changé le dimanche 13 décembre 2026. Principale nouveauté : un OUIGO direct par jour entre Strasbourg et Marseille, en environ six heures. Voici les nouveaux trajets utiles pour un concert, un match ou un week-end, et les vélos désormais refusés à bord.",
+  "cover": {
+    "src": "/images/news/ouigo-gare-valence-tgv.jpg",
+    "alt": "Train OUIGO bleu et rose à quai en gare de Valence TGV",
+    "width": 1600,
+    "height": 900,
+    "caption": "Un train OUIGO en gare de Valence TGV."
+  },
+  "blocks": [
+    {
+      "type": "h2",
+      "text": "Quels sont les horaires du OUIGO Strasbourg-Marseille ?"
+    },
+    {
+      "type": "p",
+      "text": "La ligne compte un aller-retour par jour, toute l'année. D'après Trainnomade et iTransports, le train part de Strasbourg à 13 h 37 et arrive à Marseille vers 19 h 50. Dans l'autre sens, il part de Marseille à 9 h 48 et arrive à Strasbourg à 15 h 54. Vérifie l'horaire du jour choisi avant de réserver."
+    },
+    {
+      "type": "p",
+      "text": "Il s'arrête à Colmar, Mulhouse, Belfort-Montbéliard TGV, Besançon Franche-Comté TGV, Dijon, Lyon Part-Dieu, Avignon TGV et Aix-en-Provence TGV. Les billets débutent à 19 €, selon iTransports. Ce tarif ne concerne pas tous les jours."
+    },
+    {
+      "type": "h2",
+      "text": "Quels autres OUIGO sont ajoutés depuis le 13 décembre ?"
+    },
+    {
+      "type": "ul",
+      "items": [
+        "Paris-Strasbourg : un troisième aller-retour par jour, avec des arrêts à Champagne-Ardenne TGV et Nancy.",
+        "Paris-Lyon : un troisième aller-retour du vendredi au lundi, selon iTransports.",
+        "Paris-Bruxelles en OUIGO Train Classique : un quatrième aller-retour les vendredis, samedis et dimanches, de 10 à 59 € l'aller simple, selon iTransports.",
+        "Alpes : des OUIGO vers Grenoble, Albertville, Moûtiers, Aime-la-Plagne et Bourg-Saint-Maurice du 17 décembre 2026 au 29 mars 2027, selon Trainnomade."
+      ]
+    },
+    {
+      "type": "h2",
+      "text": "Quels trains de nuit circulent cet hiver ?"
+    },
+    {
+      "type": "p",
+      "text": "Les trains de nuit Paris-Briançon et Paris-Aurillac roulent de nouveau presque tous les soirs. Trainnomade, qui a comparé les horaires publiés par la SNCF, signale qu'il n'y a pas de départ les 24 et 31 décembre, ni certains soirs de janvier."
+    },
+    {
+      "type": "h2",
+      "text": "Quels vélos sont interdits dans les TGV et les Intercités ?"
+    },
+    {
+      "type": "p",
+      "text": "La règle a changé le 13 décembre 2026 dans les TGV INOUI et les Intercités. Service-Public.fr précise ce qui est refusé :"
+    },
+    {
+      "type": "ul",
+      "items": [
+        "Les fatbikes, aux pneus très larges.",
+        "Les vélos plus grands qu'un vélo classique : la limite est de 185 cm de long et 6 cm de largeur de pneu.",
+        "Les gyropodes et les hoverboards."
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Un bagage non conforme peut te coûter 50 €, et jusqu'à 150 €. Pour un TER, regarde les règles de la région."
+    },
+    {
+      "type": "h2",
+      "text": "Que vérifier avant un concert ou un match ?"
+    },
+    {
+      "type": "ul",
+      "items": [
+        "Si tu as un billet pour après le 13 décembre, revérifie l'heure de départ et la gare.",
+        "Pour une soirée à Marseille, le OUIGO venu de Strasbourg arrive vers 19 h 50 : c'est trop juste pour un concert le soir même. Pars la veille.",
+        "Cherche l'heure du dernier train du soir avant de renoncer à l'hôtel.",
+        "Une fiche horaire valable jusqu'au 12 décembre 2026 est périmée."
+      ]
+    },
+    {
+      "type": "h2",
+      "text": "Préparer ton voyage avec Bundle Events"
+    },
+    {
+      "type": "p",
+      "text": "Indique ton point de départ, ton événement et tes dates. Bundle Events compare les trajets en train, en bus, en voiture ou en avion, avec un hôtel près de la salle et le retour. Chaque bouton « Réserver » ouvre le site du transporteur ou de l'hôtel."
+    }
+  ],
+  "sources": [
+    {
+      "title": "Certains vélos interdits dans les TGV et les Intercités à compter du 13 décembre",
+      "publisher": "Service-Public.fr",
+      "url": "https://www.service-public.gouv.fr/particuliers/actualites/A19110"
+    },
+    {
+      "title": "Ce qui change dans les trains le 13 décembre 2026 : OUIGO à Strasbourg, Paris-Berlin, trains de nuit",
+      "publisher": "Trainnomade",
+      "url": "https://trainnomade.fr/trafic/changement-horaires-13-decembre-2026/"
+    },
+    {
+      "title": "Changement de service du 13 décembre : un OUIGO Strasbourg-Marseille dès 19 €, des TER en plus et des vélos refusés",
+      "publisher": "iTransports",
+      "url": "https://www.itransports.fr/changement-service-sncf-13-decembre-2026-ouigo-ter-velos/"
+    },
+    {
+      "title": "Nouvelle ligne Strasbourg-Marseille : l'offre OUIGO accélère dans le Grand Est",
+      "publisher": "France 3 Grand Est",
+      "url": "https://france3-regions.franceinfo.fr/grand-est/bas-rhin/strasbourg-0/nouvelle-ligne-strasbourg-marseille-l-offre-ouigo-accelere-dans-le-grand-est-3285639.html"
+    }
+  ]
+}

@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import type { Location, TransportMode, TripSummary } from "@/src/types";
-import { MODE_COLOR, MODE_SHORT } from "@/src/utils/constants/transport";
+import type { Location, TripSummary } from "@/src/types";
+import { segmentColor, segmentLabel } from "@/src/utils/constants/transport";
 import { IconClose, IconExpand } from "@/src/components/ui";
 
 const TravelMap = dynamic(() => import("@/src/components/TravelMap"), {
@@ -18,9 +18,9 @@ export function TripMap({ trip, onExpand, full = false }: { trip: TripSummary; o
     ? { id: trip.hotel.id, name: trip.hotel.name, coords: trip.hotel.coords, type: "hotel", address: trip.hotel.locationName }
     : null;
   const modes = useMemo(() => {
-    const set = new Set<TransportMode>();
-    option?.route.segments.forEach((s) => set.add(s.mode));
-    return Array.from(set);
+    const lines = new Map<string, string>();
+    option?.route.segments.forEach(s => lines.set(segmentLabel(s), segmentColor(s)));
+    return Array.from(lines);
   }, [option]);
 
   return (
@@ -68,9 +68,9 @@ export function TripMap({ trip, onExpand, full = false }: { trip: TripSummary; o
       </div>
       {modes.length > 0 && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-[12px] text-slate-500">
-          {modes.map((m) => (
-            <span key={m} className="flex items-center gap-1.5">
-              <span className="h-1 w-3.5 rounded" style={{ backgroundColor: MODE_COLOR[m] }} /> {MODE_SHORT[m]}
+          {modes.map(([label, color]) => (
+            <span key={label} className="flex items-center gap-1.5">
+              <span className="h-1 w-3.5 rounded" style={{ backgroundColor: color }} /> {label}
             </span>
           ))}
         </div>

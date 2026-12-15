@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { apiCacheConfig, travelpayoutsConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
+import { normalizeFlights } from "@/src/adapters/flights/travelpayouts.adapter";
 
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.searchParams.get("origin");
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
       ...apiCacheConfig.policies.flights,
       fetcher: () => fetchFlights(params),
     });
-    return Response.json({ flights }, { headers: { "X-Cache": status } });
+    return Response.json({ flights: normalizeFlights(flights) }, { headers: { "X-Cache": status } });
   } catch {
     return Response.json({ flights: [], degraded: true }, { status: 503 });
   }

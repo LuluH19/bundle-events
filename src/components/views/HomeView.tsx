@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { captureEvent } from "@/src/lib/consent";
 import type { HomeViewProps, LatLng, Venue } from "@/src/types";
@@ -8,13 +8,15 @@ import { EVENT_CATEGORIES } from "@/src/utils/constants/event-categories";
 import { cityAnchor, EVENT_CITIES } from "@/src/utils/constants/cities";
 import { nearestCity } from "@/src/utils/places";
 import { ideaPickedMessage } from "@/src/utils/idea-pick";
+import { MISSING_NOTICE_ID } from "@/src/utils/missing-fields";
 import { Chip, IconArrow, IconCalendar, IconClose, IconPin, IconSearch, IconShare, IconSliders, IconTicket } from "@/src/components/ui";
 import { ALL_CATEGORIES, ALL_CITIES, EventFilters } from "@/src/components/EventFilters";
 import { featureMajorEvents } from "@/src/utils/algorithms/event-prominence";
 import { useEventDateFilter } from "@/src/hooks/useEventDateFilter";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
-
-const SEARCH_MIN_CHARS = 2;
+import { useMissingFieldsPrompt } from "@/src/hooks/useMissingFieldsPrompt";
+import { useSuggestionsShown } from "@/src/hooks/useSuggestionsShown";
+import { resolveSearchFieldState, venueEmptyMessage } from "@/src/utils/venue-search";
 
 const MyBundles = lazy(() => import("@/src/components/MyBundles").then((m) => ({ default: m.MyBundles })));
 
@@ -25,6 +27,8 @@ interface Suggestion {
 }
 
 interface SearchFieldProps {
+  /** The field may show a home address: PostHog autocapture and replay skip it. */
+  personal?: boolean;
   divided?: boolean;
   id: string;
   label: string;
@@ -38,8 +42,12 @@ interface SearchFieldProps {
   onClear: () => void;
   loading?: boolean;
   emptyText?: string;
+  error?: string;
   action?: SearchAction;
   editable?: boolean;
+  /** Flagged by a blocked « Voir mon voyage »: red outline, described by the notice. */
+  invalid?: boolean;
+  onSuggestionsShown?: (count: number) => void;
 }
 
 interface SearchAction {
@@ -48,25 +56,54 @@ interface SearchAction {
   always?: boolean;
 }
 
-export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, action, editable = false }: SearchFieldProps) {
+export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, error, action, editable = false, invalid = false, personal = false, onSuggestionsShown }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (blurTimer.current) clearTimeout(blurTimer.current);
+    },
+    [],
+  );
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
-  const showValue = selected && !(editable && editing);
-  const typed = query.trim().length >= SEARCH_MIN_CHARS;
-  const showAction = !!action && (action.always || (typed && !loading));
-  const showEmpty = !!emptyText && typed && !loading && suggestions.length === 0;
-  const count = suggestions.length + (showAction ? 1 : 0);
-  const open = focus && !showValue && (count > 0 || loading);
+  const { showValue, showError, showEmpty, showAction, count, open } = resolveSearchFieldState({
+    focus,
+    selected,
+    editable,
+    editing,
+    query,
+    suggestionsCount: suggestions.length,
+    loading,
+    error,
+    emptyText,
+    hasAction: Boolean(action),
+    actionAlways: action?.always,
+  });
+
+  const safeActive = count > 0 ? Math.min(active, count - 1) : -1;
+
+  const commitShown = useSuggestionsShown(
+    open,
+    loading,
+    suggestions.map((s) => s.key),
+    onSuggestionsShown,
+  );
+
+  const pick = (key: string) => {
+    commitShown();
+    onPick(key);
+  };
 
   const runAction = () => {
+    commitShown();
     setActive(0);
     action?.onSelect();
   };
 
   const choose = (index: number) => {
-    if (index < suggestions.length) onPick(suggestions[index].key);
+    if (index < suggestions.length) pick(suggestions[index].key);
     else if (showAction) runAction();
   };
 
@@ -77,24 +114,25 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => Math.min(a + 1, count - 1));
+      if (count > 0) setActive((a) => Math.min(a + 1, count - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((a) => Math.max(a - 1, 0));
+      if (count > 0) setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (count > 0) choose(Math.min(active, count - 1));
+      if (safeActive >= 0) choose(safeActive);
     } else if (e.key === "Escape") {
+      commitShown();
       setFocus(false);
       setEditing(false);
     }
   };
 
   return (
-    <div className="relative min-w-0">
+    <div className={`relative min-w-0 ${personal ? "ph-no-capture" : ""}`}>
       <div
         onClick={() => inputRef.current?.focus()}
-        className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 ${showValue ? "" : "cursor-text hover:bg-page"} ${divided ? "md:border-l md:border-line" : ""}`}
+        className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 ${showValue ? "" : "cursor-text hover:bg-page"} ${divided ? "md:border-l md:border-line" : ""} ${invalid ? "search-field-missing" : ""}`}
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-within:bg-ink group-focus-within:text-white">
           {icon}
@@ -129,22 +167,28 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
               autoComplete="off"
               role="combobox"
               aria-expanded={open}
-              aria-controls={`${id}-list`}
+              aria-controls={open && count > 0 ? `${id}-list` : undefined}
+              aria-invalid={invalid || undefined}
+              aria-describedby={invalid ? MISSING_NOTICE_ID : undefined}
               onChange={(e) => {
+                setFocus(true);
                 onQuery(e.target.value);
                 setActive(0);
               }}
               autoFocus={editing}
               onFocus={(e) => {
+                // A blur just before (tap on « Voir mon voyage ») must not close the list we reopen.
+                if (blurTimer.current) clearTimeout(blurTimer.current);
                 setFocus(true);
                 if (editing) e.currentTarget.select();
               }}
-              onBlur={() =>
-                setTimeout(() => {
+              onBlur={() => {
+                commitShown();
+                blurTimer.current = setTimeout(() => {
                   setFocus(false);
                   setEditing(false);
-                }, 150)
-              }
+                }, 150);
+              }}
               onKeyDown={onKeyDown}
               placeholder={placeholder}
               className="w-full bg-transparent text-[16px] font-semibold text-ink outline-none placeholder:font-medium placeholder:text-slate-400"
@@ -152,56 +196,126 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
           )}
         </div>
       </div>
+      <p className="sr-only" role="status" aria-live="polite">
+        {open ? (loading ? "Recherche…" : showEmpty ? emptyText : "") : ""}
+      </p>
       {open && (
-        <ul
-          id={`${id}-list`}
-          role="listbox"
-          aria-busy={loading}
-          className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line"
-        >
+        <div className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
           {loading && (
-            <li role="presentation" className="flex items-center gap-2 px-3 py-2 text-[13px] text-slate-500">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-line border-t-billet" aria-hidden />
+            <p className="flex items-center gap-2 px-3 py-2 text-[13px] text-slate-500">
+              <span className="h-3 w-3 rounded-full border-2 border-line border-t-billet motion-safe:animate-spin" aria-hidden />
               Recherche…
-            </li>
+            </p>
           )}
-          {suggestions.map((s, i) => (
-            <li key={s.key} role="option" aria-selected={i === active}>
-              <button
-                type="button"
-                onMouseDown={() => onPick(s.key)}
-                className={`flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-[14px] ${i === active ? "bg-page" : "hover:bg-page"}`}
-              >
-                <IconPin size={14} className="mt-0.5 shrink-0 text-billet" />
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold text-ink">{s.title}</span>
-                  {s.subtitle && <span className="block truncate text-[12px] text-slate-500">{s.subtitle}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-          {showEmpty && (
-            <li role="presentation" className="px-3 py-2 text-[13px] text-slate-500">
-              {emptyText}
-            </li>
+          {showError && (
+            <p
+              role="alert"
+              className={`rounded-lg bg-billet-soft px-3 py-2 text-[13px] font-medium text-ember-ink ${count > 0 ? "mb-1" : ""}`}
+            >
+              {error}
+            </p>
           )}
-          {showAction && (
-            <li role="option" aria-selected={active === suggestions.length}>
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  runAction();
-                }}
-                className={`w-full rounded-lg px-3 py-2.5 text-left text-[14px] font-semibold text-billet underline underline-offset-4 ${active === suggestions.length ? "bg-page" : "hover:bg-page"}`}
-              >
-                {action.label}
-              </button>
-            </li>
+          {showEmpty && <p className="px-3 py-2 text-[13px] text-slate-500">{emptyText}</p>}
+          {count > 0 && (
+            <ul id={`${id}-list`} role="listbox" aria-label={label} aria-busy={loading}>
+              {suggestions.map((s, i) => (
+                <li key={s.key} role="option" aria-selected={i === safeActive}>
+                  <button
+                    type="button"
+                    onMouseDown={() => pick(s.key)}
+                    className={`flex w-full items-start gap-2 rounded-lg px-3 py-2.5 text-left text-[14px] ${i === safeActive ? "bg-page" : "hover:bg-page"}`}
+                  >
+                    <IconPin size={14} className="mt-0.5 shrink-0 text-billet" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-ink">{s.title}</span>
+                      {s.subtitle && <span className="block truncate text-[12px] text-slate-500">{s.subtitle}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {showAction && action && (
+                <li role="option" aria-selected={safeActive === suggestions.length}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      runAction();
+                    }}
+                    className={`w-full rounded-lg px-3 py-2.5 text-left text-[14px] font-semibold text-billet underline underline-offset-4 ${safeActive === suggestions.length ? "bg-page" : "hover:bg-page"}`}
+                  >
+                    {action.label}
+                  </button>
+                </li>
+              )}
+            </ul>
           )}
-        </ul>
+        </div>
       )}
     </div>
+  );
+}
+
+export function DatesField({
+  label,
+  onOpen,
+  invalid = false,
+  buttonRef,
+  expanded,
+}: {
+  label: string;
+  onOpen: () => void;
+  invalid?: boolean;
+  buttonRef?: Ref<HTMLButtonElement>;
+  expanded?: boolean;
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      id="dates"
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={expanded}
+      onClick={onOpen}
+      aria-describedby={invalid ? MISSING_NOTICE_ID : undefined}
+      className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line ${invalid ? "search-field-missing" : ""}`}
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-visible:bg-ink group-focus-visible:text-white">
+        <IconCalendar size={18} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[12px] font-semibold text-slate-500">Quand ?</span>
+        <span className={`block truncate text-[16px] font-semibold ${label ? "text-ink" : "font-medium text-slate-400"}`}>{label || "Choisir les dates"}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Stays clickable while a field is missing (`aria-disabled`, dimmed) so the
+ * form can say what is missing; only `composing` really disables it.
+ */
+export function ComposeButton({ canCompose, composing }: { canCompose: boolean; composing: boolean }) {
+  return (
+    <button
+      type="submit"
+      aria-disabled={!canCompose || undefined}
+      disabled={composing}
+      className="flex h-12 items-center justify-center gap-2 rounded-xl bg-billet px-6 text-[16px] font-bold text-white transition-colors hover:bg-billet-600 disabled:opacity-45 aria-disabled:opacity-45 aria-disabled:hover:bg-billet"
+    >
+      <IconSearch size={18} /> {composing ? "Préparation…" : "Voir mon voyage"}
+    </button>
+  );
+}
+
+/**
+ * Always mounted so screen readers announce the text when it appears. Sits
+ * above the search card: the suggestion lists open downwards and would cover it.
+ */
+export function MissingFieldsNotice({ message }: { message: string }) {
+  return (
+    <p id={MISSING_NOTICE_ID} aria-live="polite" className={message ? "mt-6 -mb-5 text-[14px] font-semibold text-white" : "sr-only"}>
+      {message}
+    </p>
   );
 }
 
@@ -210,7 +324,7 @@ const HOME = "home";
 
 const CITIES = EVENT_CITIES;
 
-export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) => void; near: LatLng | null; initialIdeas?: Venue[] }) {
+export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue, category: string) => void; near: LatLng | null; initialIdeas?: Venue[] }) {
   const [chosenCity, setCity] = useState<string | null | undefined>(undefined);
   const nearby = near ? nearestCity(near, CITIES) : null;
   const city = chosenCity === undefined ? nearby : chosenCity;
@@ -287,7 +401,7 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue) =
             <button
               key={v.id}
               type="button"
-              onClick={() => onPick(v)}
+              onClick={() => onPick(v, category || ALL_CATEGORIES.label)}
               className={`flex h-full flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left transition-shadow ${featured ? "ring-2 ring-billet hover:ring-ink" : "ring-1 ring-line hover:ring-ink/40"}`}
             >
               <span className="flex w-full items-center justify-between gap-2">
@@ -332,13 +446,15 @@ export function HomeView(props: HomeViewProps) {
     setVenueSearch,
     venueResults,
     venueSearching,
+    venueError,
     venueManual,
     onVenueManual,
     onPickVenue,
     onClearVenue,
     dateLabel,
     onOpenDates,
-    canCompose,
+    roundTrip,
+    missingFields,
     composing,
     onCompose,
     initialIdeas,
@@ -346,6 +462,8 @@ export function HomeView(props: HomeViewProps) {
   } = props;
   const user = useCurrentUser();
   const [pickedIdea, setPickedIdea] = useState<string | null>(null);
+  const canCompose = missingFields.length === 0;
+  const missingPrompt = useMissingFieldsPrompt(missingFields, { departureQuery: depSearch, venueQuery: venueSearch, venueManual, roundTrip });
 
   return (
     <div>
@@ -357,16 +475,19 @@ export function HomeView(props: HomeViewProps) {
             Tu veux aller à un évènement&nbsp;? On t&apos;organise le déplacement.
           </h1>
 
+          <MissingFieldsNotice message={composing ? "" : missingPrompt.message} />
           <form
             id="search-card"
             onSubmit={(e) => {
               e.preventDefault();
               if (canCompose) onCompose();
+              else missingPrompt.prompt();
             }}
             className="mt-8 grid gap-1 rounded-2xl bg-white p-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.5)] md:grid-cols-[1fr_1.2fr_1fr_auto] md:items-center"
           >
             <SearchField
               id="departure"
+              personal
               label="Tu pars d'où ?"
               icon={<IconPin size={18} />}
               placeholder="Adresse, gare ou ville"
@@ -396,13 +517,14 @@ export function HomeView(props: HomeViewProps) {
                 if (r) onPickDeparture(r);
               }}
               onClear={onClearDeparture}
+              invalid={missingPrompt.highlighted.includes("departure")}
             />
             <SearchField
               divided
               id="venue"
               label={venueManual ? "Où a lieu ton événement ?" : "Pour quel événement ?"}
               icon={venueManual ? <IconPin size={18} /> : <IconTicket size={18} />}
-              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, festival, salle, ville…"}
+              placeholder={venueManual ? "Adresse, salle ou ville" : "Artiste, salle, stade ou ville"}
               selected={venue?.name ?? null}
               query={venueSearch}
               onQuery={setVenueSearch}
@@ -416,38 +538,21 @@ export function HomeView(props: HomeViewProps) {
                 if (v) onPickVenue(v, venueManual ? "manual" : "search");
               }}
               onClear={onClearVenue}
+              invalid={missingPrompt.highlighted.includes("venue")}
+              onSuggestionsShown={(n) => captureEvent("venue_suggestions_shown", { results_count: n, manual: venueManual })}
               loading={venueSearching}
-              emptyText={venueManual ? "Aucune adresse trouvée. Essaie avec la ville ou le code postal." : "Aucun événement trouvé pour cette recherche."}
+              error={venueError}
+              emptyText={venueEmptyMessage(venueSearch, venueManual)}
               action={
                 venueManual
                   ? { label: "Revenir à la recherche d'événement", onSelect: () => onVenueManual(false), always: true }
                   : { label: "Tu ne trouves pas ton événement ? Saisis son adresse", onSelect: () => onVenueManual(true) }
               }
             />
-            <button
-              type="button"
-              onClick={onOpenDates}
-              className="search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-page md:border-l md:border-line"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-page text-ink transition-colors group-focus-visible:bg-ink group-focus-visible:text-white">
-                <IconCalendar size={18} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[12px] font-semibold text-slate-500">Quand ?</span>
-                <span className={`block truncate text-[16px] font-semibold ${dateLabel ? "text-ink" : "font-medium text-slate-400"}`}>
-                  {dateLabel || "Choisir les dates"}
-                </span>
-              </span>
-            </button>
-            <button
-              type="submit"
-              disabled={!canCompose || composing}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-billet px-6 text-[16px] font-bold text-white transition-colors hover:bg-billet-600 disabled:opacity-45"
-            >
-              <IconSearch size={18} /> {composing ? "Préparation…" : "Voir mon voyage"}
-            </button>
+            <DatesField label={dateLabel} onOpen={onOpenDates} invalid={missingPrompt.highlighted.includes("dates")} />
+            <ComposeButton canCompose={canCompose} composing={composing} />
           </form>
-          {pickedIdea && venue?.name === pickedIdea && !composing && (
+          {pickedIdea && venue?.name === pickedIdea && !composing && !missingPrompt.message && (
             <p role="status" className="mt-3 text-[14px] font-semibold text-white">
               {ideaPickedMessage(pickedIdea, Boolean(departure), Boolean(dateLabel))}
             </p>
@@ -488,8 +593,8 @@ export function HomeView(props: HomeViewProps) {
       <CityIdeas
         near={departure?.coords ?? null}
         initialIdeas={initialIdeas}
-        onPick={(v) => {
-          onPickVenue(v, "home_ideas");
+        onPick={(v, category) => {
+          onPickVenue(v, "home_ideas", category);
           setPickedIdea(v.name);
           const card = document.getElementById("search-card");
           if (!card) return;

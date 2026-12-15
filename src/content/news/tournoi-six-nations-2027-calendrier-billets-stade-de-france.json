@@ -13,6 +13,13 @@
     "Six Nations féminin 2027"
   ],
   "lead": "Le XV de France joue cinq matchs du 6 février au 13 mars 2027, dont deux au Stade de France face au pays de Galles et à l'Écosse. Calendrier, billets, accès en RER ou métro et tournoi féminin : le point au 8 décembre 2026 pour organiser ton week-end.",
+  "cover": {
+    "src": "/images/news/rugby-stade-twickenham.jpg",
+    "alt": "Match de rugby dans un stade plein, vu depuis le haut des tribunes de Twickenham",
+    "width": 1600,
+    "height": 900,
+    "caption": "Le stade de Twickenham, à Londres, pendant la finale du championnat anglais 2024."
+  },
   "blocks": [
     {
       "type": "h2",
