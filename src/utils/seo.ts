@@ -1,5 +1,5 @@
 import type { Metadata, MetadataRoute } from "next";
-import { siteConfig, socialConfig } from "@/src/config";
+import { siteConfig } from "@/src/config";
 import type { EventStatus, Venue } from "@/src/types";
 import { EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
@@ -138,7 +138,6 @@ export function buildJsonLd(baseUrl: string = siteConfig.url) {
     name: siteConfig.name,
     url: `${baseUrl}/`,
     logo: `${baseUrl}/favicon/web-app-manifest-512x512.png`,
-    sameAs: [socialConfig.instagram.url],
   };
   return {
     "@context": "https://schema.org",
@@ -287,9 +286,5 @@ ${siteConfig.name} est une application web gratuite, en français. Ce n'est pas 
 - Faut-il un compte ? Non, tout fonctionne sans compte ; un compte gratuit facultatif permet d'enregistrer son domicile et de retrouver ses voyages.
 - Peut-on réserver directement sur ${siteConfig.name} ? Non, chaque bouton « Réserver » ouvre le site du transporteur ou de l'hôtel, prérempli.
 - Quels pays ? La France métropolitaine.
-
-## Contact
-
-- [Instagram](${socialConfig.instagram.url})
 `;
 }
