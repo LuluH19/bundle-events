@@ -47,16 +47,19 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     return new ImageResponse(
       (
         <div style={{ width: "100%", height: "100%", display: "flex", position: "relative", background: siteConfig.themeColor }}>
-          <img src={cover} width={size.width} height={size.height} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+          <img src={cover} width={size.width} height={size.height} alt="" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           <div
             style={{
               position: "absolute",
-              inset: 0,
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
               display: "flex",
               flexDirection: "column",
               justifyContent: "flex-end",
               padding: "56px 72px",
-              backgroundImage: "linear-gradient(180deg, rgba(22,21,58,0) 30%, rgba(22,21,58,0.92) 100%)",
+              backgroundImage: "linear-gradient(180deg, rgba(22,21,58,0) 30%, rgba(22,21,58,0.85) 65%, rgba(22,21,58,0.95) 100%)",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
