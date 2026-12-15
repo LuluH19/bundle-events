@@ -76,3 +76,10 @@ Détails : [../features/booking-links.md](../features/booking-links.md).
 ## Diagnostic
 
 - **`api/dev/recap-email/route.ts`** — `GET`, **hors production uniquement** (404 sinon). Affiche l'e-mail récapitulatif tel qu'il part : voyage d'exemple (`utils/constants/recap-email-sample.ts`) ou `?uuid=` d'un voyage existant (lecture seule). `?format=text` renvoie la version texte et l'objet. Rien n'est envoyé.
+
+### Synchronisation des événements
+
+La fonction Python Vercel `GET /api/sync_events` exige le jeton Bearer `CRON_SECRET`. Elle renvoie 401 sans authentification, 503 en cas d’échec et 200 avec la date de publication UTC en cas de succès. Voir le [catalogue 2027](../features/news-and-events.md#catalogue-2027).
+
+
+Pour `GET /api/events/search`, la catégorie supplémentaire `musee` sans dates renvoie les établissements Muséofile de la commune avec un rappel de vérifier les horaires. Avec dates, la recherche inclut le nom du lieu pour cette catégorie. Les catégories sans classification Ticketmaster passent directement à OpenAgenda puis Open Data IDF. Le catalogue national complète les résultats par ville. La recherche libre inclut les noms de musées à partir de trois caractères.
