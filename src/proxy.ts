@@ -4,7 +4,19 @@ import { authConfig } from "@/src/config/auth";
 import { supabaseConfig } from "@/src/config/supabase";
 import { authAvailable, hasSessionCookie, rememberFromCookie, sessionCookieOptions, sessionCookieWrite } from "@/src/lib/supabase/session";
 
+/**
+ * `/ingest` is rewritten to PostHog (next.config.ts). It is on our domain, so the browser attaches the
+ * session cookie, and the Referer may hold a sign-up or reset token: none of them may leave our server.
+ */
+function withoutPrivateHeaders(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  for (const name of ["cookie", "authorization", "referer"]) headers.delete(name);
+  return NextResponse.next({ request: { headers } });
+}
+
 export async function proxy(request: NextRequest) {
+  if (/^\/ingest(\/|$)/.test(request.nextUrl.pathname)) return withoutPrivateHeaders(request);
+
   let response = NextResponse.next({ request });
 
   if (!authAvailable() || !hasSessionCookie(request.cookies.getAll().map((c) => c.name))) return response;
@@ -28,6 +40,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon|images|ingest|robots\\.txt|sitemap\\.xml|llms\\.txt|manifest\\.webmanifest|opengraph-image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/ingest/:path*",
+    "/((?!_next/static|_next/image|favicon|images|robots\\.txt|sitemap\\.xml|llms\\.txt|manifest\\.webmanifest|opengraph-image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

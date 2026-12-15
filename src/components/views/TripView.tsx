@@ -237,7 +237,7 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, on
 
       <div className="grid content-start gap-4">
         <div className="grid gap-1">
-          <h1 className="font-display text-[26px] font-extrabold leading-tight text-ink md:text-[34px]">{title}</h1>
+          <h1 className="ph-no-capture font-display text-[26px] font-extrabold leading-tight text-ink md:text-[34px]">{title}</h1>
           <p className="text-[14px] text-slate-500">{trip.dateLabel} · 1 voyageur</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
             {onShare && <ShareTripButton onShare={onShare} />}
