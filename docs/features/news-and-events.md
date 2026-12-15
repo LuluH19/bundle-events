@@ -33,6 +33,15 @@ Un article = un fichier JSON dans `src/content/news/<slug>.json`. Pas de base de
 
 `updatedAt` et `cover` (image en avant) sont facultatifs. `parseNewsArticle` (`src/utils/news.ts`) valide chaque fichier et fait échouer la build et les tests s'il ne respecte pas les règles : slug en minuscules et tirets égal au nom du fichier, titre de 70 caractères au plus, description de 110 à 160 caractères, dates `AAAA-MM-JJ`, au moins un `h2`, au moins deux sources en `https`. Une image (`cover` ou bloc `img`) a un texte alternatif (200 caractères max), une largeur et une hauteur en pixels, une légende (300) et un crédit (120) facultatifs ; sa source est un chemin de `public/` ou un fichier du bucket `news-images` (`isNewsImageSrc` : https, pas de `..`, pas de paramètres). `src/__tests__/news.test.ts` charge tous les fichiers réels du dossier, donc un article mal formé est bloqué en CI.
 
+Les images des articles sont rangées dans `public/images/news/`, en JPEG 1600×900 (le webp n’est pas repris dans l’image de partage). Choisir des photos en CC0 ou du domaine public, sans filigrane : aucun crédit n’est exigé. Une photo sous une autre licence doit avoir son `credit`. Une image qui ne montre pas l’événement de l’article le dit dans sa légende. Provenance des images actuelles :
+
+| Fichier | Source | Licence |
+| --- | --- | --- |
+| `foule-concert-festival.jpg` | [rawpixel 5926941](https://www.rawpixel.com/image/5926941/photo-image-public-domain-people-free) | CC0 |
+| `marche-de-noel-strasbourg.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Strasbourg_capitale_de_No%C3%ABl.jpg) | Domaine public |
+| `rugby-stade-twickenham.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:2024_Gallagher_Premiership_Rugby_Final.jpg) | CC0 |
+| `tgv-inoui-ouigo-gare-rennes.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:TGV_OuiGo_764_%26_2N2_826,_Rennes.jpg) | CC0 |
+
 Les articles sont créés avec le skill d'équipe `bundle-news` (dépôt bundle-events-skills), qui cherche l'actualité, recoupe les faits et écrit le fichier.
 
 Un admin peut aussi publier, modifier ou supprimer un article directement sur le site, sans pull request : voir [Administration](./admin.md). Ces articles sont rangés dans la table `news_articles`, au même format et avec les mêmes règles de validation. `getAllNews()` (`src/services/news.ts`, asynchrone) fusionne les deux sources ; en cas de slug commun, le fichier l'emporte. Si la base ne répond pas, seuls les fichiers sont affichés.
