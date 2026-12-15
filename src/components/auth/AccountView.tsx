@@ -153,7 +153,7 @@ function PasswordSection({ user }: { user: SessionUser }) {
   };
 
   return (
-    <Section icon={<IconLock size={18} />} title="Mot de passe" lead={needsCurrent ? undefined : "Ton compte n'a pas encore de mot de passe : choisis-en un pour te connecter avec ton e-mail."}>
+    <Section icon={<IconLock size={18} />} title="Mot de passe" lead={needsCurrent ? undefined : "Ton compte n'a pas encore de mot de passe. Choisis-en un si tu veux aussi te connecter avec ton e-mail."}>
       <form onSubmit={submit} className="grid gap-4" noValidate>
         <input type="email" autoComplete="username" value={user.email ?? ""} readOnly hidden />
         {needsCurrent && <PasswordField label="Mot de passe actuel" value={current} onChange={setCurrent} autoComplete="current-password" name="current" />}

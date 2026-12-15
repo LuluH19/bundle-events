@@ -20,6 +20,12 @@ const COOKIES = [
     duration: `${legalConfig.sessionDays} jours`,
   },
   {
+    name: "be-google (ou __Host-be-google)",
+    kind: "Nécessaire",
+    purpose: "Sécurise l'aller-retour vers Google quand tu choisis « Continuer avec Google ». Supprimé dès ton retour.",
+    duration: "10 minutes au plus",
+  },
+  {
     name: CONSENT_COOKIE,
     kind: "Nécessaire",
     purpose: "Se souvient de ton choix sur la mesure d'audience.",

@@ -6,6 +6,7 @@ import { captureEvent } from "@/src/lib/consent";
 import { authConfig } from "@/src/config/auth";
 import { Button } from "@/src/components/ui";
 import { logIn, requestPasswordReset, requestSignupLink } from "@/src/services/account";
+import { GoogleSignIn } from "@/src/components/auth/GoogleSignIn";
 import { Field, FormError, INPUT_CLASS, PasswordField, RememberMe, SentNotice } from "@/src/components/auth/fields";
 
 export type AuthMode = "login" | "signup" | "forgot";
@@ -84,21 +85,24 @@ export function LoginForm({ onSwitch, onSuccess }: { onSwitch: (m: AuthMode) => 
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <EmailField id="login-email" value={email} onChange={setEmail} />
-      <PasswordField label="Mot de passe" value={password} onChange={setPassword} autoComplete="current-password" />
-      <div className="-mt-2 text-right">
-        <SwitchButton onClick={() => onSwitch("forgot")}>Mot de passe oublié ?</SwitchButton>
-      </div>
-      <RememberMe checked={remember} onChange={setRemember} label={`Rester connecté sur cet appareil pendant ${authConfig.rememberLabel}`} />
-      <FormError message={error} />
-      <Button type="submit" kind="primary" disabled={status === "busy"} className="w-full">
-        {status === "busy" ? "Connexion…" : "Me connecter"}
-      </Button>
-      <Switch>
-        Pas encore de compte ? <SwitchButton onClick={() => onSwitch("signup")}>Créer un compte</SwitchButton>
-      </Switch>
-    </form>
+    <div className="flex flex-col gap-4">
+      <GoogleSignIn remember={remember} />
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <EmailField id="login-email" value={email} onChange={setEmail} />
+        <PasswordField label="Mot de passe" value={password} onChange={setPassword} autoComplete="current-password" />
+        <div className="-mt-2 text-right">
+          <SwitchButton onClick={() => onSwitch("forgot")}>Mot de passe oublié ?</SwitchButton>
+        </div>
+        <RememberMe checked={remember} onChange={setRemember} label={`Rester connecté sur cet appareil pendant ${authConfig.rememberLabel}`} />
+        <FormError message={error} />
+        <Button type="submit" kind="primary" disabled={status === "busy"} className="w-full">
+          {status === "busy" ? "Connexion…" : "Me connecter"}
+        </Button>
+        <Switch>
+          Pas encore de compte ? <SwitchButton onClick={() => onSwitch("signup")}>Créer un compte</SwitchButton>
+        </Switch>
+      </form>
+    </div>
   );
 }
 
@@ -127,25 +131,28 @@ export function SignupRequestForm({ onSwitch }: { onSwitch: (m: AuthMode) => voi
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <p className="text-[15px] leading-relaxed text-slate-500">
-        On t&apos;envoie un lien pour confirmer ton adresse. Tu choisiras ensuite ton pseudo et ton mot de passe.
-      </p>
-      <EmailField id="signup-email" value={email} onChange={setEmail} />
-      <FormError message={error} />
-      <Button type="submit" kind="primary" disabled={status === "busy"} className="w-full">
-        {status === "busy" ? "Envoi…" : "Recevoir mon lien d'inscription"}
-      </Button>
-      <p className="text-[12px] leading-relaxed text-slate-500">
-        On utilise ton e-mail uniquement pour ton compte et tes voyages.{" "}
-        <Link href="/confidentialite" className="font-semibold text-ink underline hover:text-billet">
-          Politique de confidentialité
-        </Link>
-      </p>
-      <Switch>
-        Déjà un compte ? <SwitchButton onClick={() => onSwitch("login")}>Me connecter</SwitchButton>
-      </Switch>
-    </form>
+    <div className="flex flex-col gap-4">
+      <GoogleSignIn remember />
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-[15px] leading-relaxed text-slate-500">
+          On t&apos;envoie un lien pour confirmer ton adresse. Tu choisiras ensuite ton pseudo et ton mot de passe.
+        </p>
+        <EmailField id="signup-email" value={email} onChange={setEmail} />
+        <FormError message={error} />
+        <Button type="submit" kind="primary" disabled={status === "busy"} className="w-full">
+          {status === "busy" ? "Envoi…" : "Recevoir mon lien d'inscription"}
+        </Button>
+        <p className="text-[12px] leading-relaxed text-slate-500">
+          On utilise ton e-mail uniquement pour ton compte et tes voyages.{" "}
+          <Link href="/confidentialite" className="font-semibold text-ink underline hover:text-billet">
+            Politique de confidentialité
+          </Link>
+        </p>
+        <Switch>
+          Déjà un compte ? <SwitchButton onClick={() => onSwitch("login")}>Me connecter</SwitchButton>
+        </Switch>
+      </form>
+    </div>
   );
 }
 

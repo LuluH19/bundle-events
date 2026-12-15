@@ -29,7 +29,7 @@ Pour vérifier ce qui est en ligne, lire `https://www.googletagmanager.com/gtm.j
 ## Pages
 
 - `/confidentialite` (`app/confidentialite/page.tsx`) : responsable, données et finalités, bases légales, durées, destinataires, sécurité, droits, CNIL.
-- `/cookies` (`app/cookies/page.tsx`) : tableau des cookies (`be-session`, `be-consent`, `ph_…_posthog`, `_ga`, `_ga_…`) et bouton « Gérer les cookies ».
+- `/cookies` (`app/cookies/page.tsx`) : tableau des cookies (`be-session`, `be-google`, `be-consent`, `ph_…_posthog`, `_ga`, `_ga_…`) et bouton « Gérer les cookies ».
 
 Les deux utilisent `components/layout/LegalPage.tsx` (en-tête, date de mise à jour, contact). Les valeurs affichées (contact, durées, date) viennent de `config/legal.ts` : changer une durée ou l'adresse de contact se fait là, en mettant `updatedAt` à jour. L'adresse vient de `NEXT_PUBLIC_CONTACT_EMAIL`, `contact@bundleevent.me` par défaut.
 
