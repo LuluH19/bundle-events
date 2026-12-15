@@ -19,7 +19,7 @@ const noopSubscribe = () => () => {};
 function Section({ icon, title, lead, children }: { icon: ReactNode; title: string; lead?: string; children: ReactNode }) {
   return (
     <section className="rounded-2xl bg-white p-5 ring-1 ring-line md:p-6">
-      <div className="flex items-start gap-3">
+      <div className={`flex gap-3 ${lead ? "items-start" : "items-center"}`}>
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-nuit text-white">{icon}</span>
         <div className="min-w-0">
           <h2 className="font-display text-[20px] font-extrabold leading-tight text-ink">{title}</h2>
@@ -203,11 +203,11 @@ export function AccountView() {
       <HomeSection user={user} />
       <PasswordSection user={user} />
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <Link href="/#mes-voyages" className="text-[14px] font-semibold text-ink underline hover:text-billet">
+        <Link href="/#mes-voyages" className="py-1.5 text-[14px] font-semibold text-ink underline hover:text-billet">
           Voir mes voyages
         </Link>
         <form action="/api/auth/logout" method="post" onSubmit={() => resetUser()}>
-          <button type="submit" className="text-[14px] font-semibold text-slate-500 underline hover:text-billet">
+          <button type="submit" className="py-1.5 text-[14px] font-semibold text-slate-500 underline hover:text-billet">
             Me déconnecter
           </button>
         </form>

@@ -35,20 +35,20 @@ function Dot({ state, n }: { state: string; n: number }) {
 export function StepsInline({ current, onGo }: StepsProps) {
   const currentIndex = STEPS.findIndex((s) => s.id === current);
   return (
-    <nav aria-label="Progression" className="flex items-center gap-2 text-[13px] font-semibold">
+    <nav aria-label="Progression" className="flex items-center gap-1.5 text-[12px] font-semibold sm:gap-2 sm:text-[13px]">
       {STEPS.map((s, i) => {
         const state = stateOf(i, currentIndex);
         const content = (
           <>
             <Dot state={state} n={i + 1} />
-            <span className={state === "todo" ? "text-slate-400" : "text-ink"}>{s.label}</span>
+            <span className={`whitespace-nowrap ${state === "todo" ? "text-slate-400" : "text-ink"} ${state === "current" ? "" : "max-[359px]:sr-only"}`}>{s.label}</span>
           </>
         );
         return (
           <Fragment key={s.id}>
-            {i > 0 && <span className={`h-0.5 min-w-3 flex-1 rounded ${i <= currentIndex ? "bg-ok" : "bg-line"}`} />}
+            {i > 0 && <span className={`h-0.5 min-w-2 flex-1 rounded ${i <= currentIndex ? "bg-ok" : "bg-line"}`} />}
             {state === "done" ? (
-              <button type="button" onClick={() => onGo(s.id)} className="flex items-center gap-1.5">
+              <button type="button" onClick={() => onGo(s.id)} className="-my-2 flex items-center gap-1.5 py-2">
                 {content}
               </button>
             ) : (

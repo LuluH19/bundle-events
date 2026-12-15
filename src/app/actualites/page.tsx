@@ -4,6 +4,7 @@ import { PageShell } from "@/src/components/layout/PageShell";
 import Image from "next/image";
 import { IconArrow } from "@/src/components/ui";
 import { getAllNews } from "@/src/services/news";
+import { bindPunctuation } from "@/src/utils/format";
 import { formatNewsDate, NEWS_PATH, readingMinutes } from "@/src/utils/news";
 import { buildPageMetadata } from "@/src/utils/seo";
 
@@ -55,7 +56,7 @@ export default async function NewsIndexPage() {
                   </p>
                   <h2 className="mt-2 font-display text-[21px] font-extrabold leading-snug text-ink">
                     <Link href={`${NEWS_PATH}/${a.slug}`} className="after:absolute after:inset-0 after:rounded-2xl hover:text-billet">
-                      {a.title}
+                      {bindPunctuation(a.title)}
                     </Link>
                   </h2>
                   <p className="mt-2 text-[15px] text-slate-500">{a.description}</p>

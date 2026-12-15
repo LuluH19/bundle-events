@@ -6,6 +6,7 @@ import { NewsFigure } from "@/src/components/news/NewsFigure";
 import { IconArrow, IconExternal } from "@/src/components/ui";
 import { siteConfig } from "@/src/config";
 import { getAllNews, getNewsBySlug } from "@/src/services/news";
+import { bindPunctuation } from "@/src/utils/format";
 import { serializeJsonLd } from "@/src/utils/seo";
 import { buildNewsArticleJsonLd, formatNewsDate, NEWS_PATH, readingMinutes } from "@/src/utils/news";
 import type { NewsBlock } from "@/src/types";
@@ -50,17 +51,17 @@ const ARTICLE_SIZES = "(min-width: 768px) 720px, 100vw";
 
 function Block({ block }: { block: NewsBlock }) {
   if (block.type === "img") return <NewsFigure image={block.image} sizes={ARTICLE_SIZES} className="mt-6" />;
-  if (block.type === "h2") return <h2 className="mt-8 font-display text-[24px] font-extrabold leading-snug text-ink">{block.text}</h2>;
+  if (block.type === "h2") return <h2 className="mt-8 font-display text-[24px] font-extrabold leading-snug text-ink">{bindPunctuation(block.text)}</h2>;
   if (block.type === "ul") {
     return (
       <ul className="mt-3 grid list-disc gap-2 pl-5 text-[16px] leading-relaxed text-ink marker:text-billet">
         {block.items.map((item) => (
-          <li key={item}>{item}</li>
+          <li key={item}>{bindPunctuation(item)}</li>
         ))}
       </ul>
     );
   }
-  return <p className="mt-3 text-[16px] leading-relaxed text-ink">{block.text}</p>;
+  return <p className="mt-3 text-[16px] leading-relaxed text-ink">{bindPunctuation(block.text)}</p>;
 }
 
 export default async function NewsArticlePage({ params }: Props) {
@@ -84,8 +85,8 @@ export default async function NewsArticlePage({ params }: Props) {
             )}{" "}
             · {readingMinutes(article)} min de lecture · {article.author}
           </p>
-          <h1 className="mt-3 font-display text-[32px] font-extrabold leading-tight text-ink md:text-[44px]">{article.title}</h1>
-          <p className="mt-4 text-[18px] font-semibold leading-relaxed text-slate-600">{article.lead}</p>
+          <h1 className="mt-3 font-display text-[32px] font-extrabold leading-tight text-ink md:text-[44px]">{bindPunctuation(article.title)}</h1>
+          <p className="mt-4 text-[18px] font-semibold leading-relaxed text-slate-600">{bindPunctuation(article.lead)}</p>
         </header>
 
         {article.cover && <NewsFigure image={article.cover} sizes={ARTICLE_SIZES} eager className="mt-6" />}
