@@ -18,7 +18,7 @@ export interface CurrentUser {
   isAdmin: boolean;
 }
 
-const baseCookieOptions: CookieOptions = {
+export const baseCookieOptions: CookieOptions = {
   path: "/",
   sameSite: "lax",
   httpOnly: true,

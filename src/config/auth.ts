@@ -22,4 +22,8 @@ export const authConfig = {
   signupPath: "/inscription/finaliser",
   resetPath: "/connexion/nouveau-mot-de-passe",
   loginPath: "/connexion",
+  pseudoPath: "/inscription/pseudo",
+  googleErrorPath: "/connexion?erreur=google",
+  signedInPath: "/#mes-voyages",
+  maxReturnPathLength: 512,
 } as const;
