@@ -42,7 +42,7 @@ export function CookieBanner() {
             améliorer l&apos;app.
           </p>
           <p className="mt-1.5 text-[14px] leading-relaxed text-slate-500">
-            Tu peux changer d&apos;avis à tout moment depuis « Gérer les cookies ».{" "}
+            Tu peux changer d&apos;avis à tout moment depuis «&nbsp;Gérer les cookies&nbsp;».{" "}
             <Link href="/cookies" prefetch={false} className="font-semibold text-ink underline hover:text-billet">
               En savoir plus
             </Link>
@@ -61,7 +61,7 @@ export function CookieBanner() {
               setAnalytics(false);
               setSettingsOpen(true);
             }}
-            className="mt-3 w-full text-center text-[13px] font-semibold text-ink underline hover:text-billet"
+            className="mt-1.5 w-full py-1.5 text-center text-[13px] font-semibold text-ink underline hover:text-billet"
           >
             Personnaliser
           </button>

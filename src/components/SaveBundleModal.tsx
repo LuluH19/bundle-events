@@ -197,7 +197,7 @@ export function SaveBundleModal({ bundleId, step, onClose }: SaveBundleModalProp
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="toi@exemple.com"
-                className="rounded-xl border border-line bg-white px-4 py-3.5 text-[15px] text-ink outline-none transition-colors focus:border-ember"
+                className="rounded-xl border border-line bg-white px-4 py-3.5 text-[16px] text-ink md:text-[15px] outline-none transition-colors focus:border-ember"
               />
             </label>
 

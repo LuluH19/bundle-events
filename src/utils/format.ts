@@ -73,3 +73,7 @@ export function httpsUrl(value: unknown): string | undefined {
     return undefined;
   }
 }
+
+export function bindPunctuation(text: string): string {
+  return text.replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
+}
