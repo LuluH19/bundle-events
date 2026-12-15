@@ -411,6 +411,8 @@ function LegBlock({ leg, badge }: { leg: PdfLeg; badge: string }) {
           ))}
         </View>
       ) : null}
+      {leg.indicative ? <Text style={styles.estimate}>Horaires estimés, en attendant ceux du jour.</Text> : null}
+      {leg.localNote ? <Text style={styles.estimate}>{pdfSafe(leg.localNote)}</Text> : null}
       <View style={styles.priceRow}>
         <Text style={styles.price}>{pdfSafe(leg.price)}</Text>
         <View>
@@ -541,7 +543,7 @@ export function BundlePdfDocument({ model }: { model: BundlePdfModel }) {
         ))}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Ta feuille de route</Text>
+          <Text style={styles.sectionTitle}>Ton programme jour par jour</Text>
           {model.roadmap.map((block, index) => (
             <RoadmapBlock key={index} block={block} />
           ))}

@@ -1,20 +1,20 @@
 import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import type { BookedState, FlightInfo, HotelMapItem, Location, RouteOption, RouteSegment, TrainJourney, TransportMode, TripSummary } from "@/src/types";
-import { bookingLinkPrice, getHotelBookingLink, tripBookingLinks, type BookingLink } from "@/src/utils/booking";
-import { MODE_COLOR, MODE_META, MODE_SHORT } from "@/src/utils/constants/transport";
-import { formatDay } from "@/src/utils/date";
+import { bookingLinkPrice, bookingLinkVerb, getHotelBookingLink, tripBookingLinks, type BookingLink } from "@/src/utils/booking";
+import { MODE_COLOR, MODE_META, segmentColor, segmentLabel } from "@/src/utils/constants/transport";
+import { formatDay, toLocalIso } from "@/src/utils/date";
 import { hotelConditions, transportConditions } from "@/src/utils/fare-conditions";
 import { formatDistance, formatDuration, legCost, spanMinutes, timeOf } from "@/src/utils/format";
 import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
 import { priceAmountLabel, priceCaption } from "@/src/utils/price-label";
-import { resolveTimedSegments } from "@/src/utils/algorithms/timed-segments";
+import { getLegTiming } from "@/src/utils/algorithms/timed-segments";
 import { formatTransferPlatforms } from "@/src/utils/sncf-display";
 import { modeSummary, transferLabel } from "@/src/utils/trip";
 
-const TICKETED = new Set(["plane", "train", "bus"]);
 const SCHEDULE_NOTE = "Horaires indicatifs : les trains et les vols du jour ne sont pas encore chargés.";
 const INCLUDED_NOTE =
   "Réserve l'aller-retour depuis la carte Aller (Kayak / Trainline). Le total additionne les allers simples ; le forfait A/R chez le vendeur peut être moins cher.";
+const LOCAL_NOTE = "Horaires locaux indicatifs · tickets d'accès non inclus.";
 const DAY_TRIP_NOTE = "Aller-retour dans la journée : pas d'hôtel proposé.";
 
 export interface PdfLink {
@@ -52,6 +52,7 @@ export interface PdfLeg {
   modeColor: string;
   trainBanner: boolean;
   legend: PdfLegendItem[];
+  localNote: string | null;
   includedNote: string | null;
   links: PdfLink[];
   conditions: PdfConditionLink[];
@@ -116,9 +117,6 @@ export interface BundlePdfModel {
   totalParts: string[];
   total: string;
   estimated: boolean;
-  progress: string;
-  progressRatio: number;
-  progressHint: string;
   scheduleNote: string | null;
   legs: PdfLeg[];
   hotel: PdfHotel | null;
@@ -167,9 +165,7 @@ function formatGeneratedAt(date: Date): string {
 }
 
 function linkLabel(link: BookingLink, booked: boolean): string {
-  const ticketed = TICKETED.has(link.mode);
-  const verb = ticketed ? (booked ? "Revoir sur" : "Réserver sur") : "Itinéraire sur";
-  return `${verb} ${link.provider}${link.roundTrip ? " (aller-retour)" : ""}`;
+  return `${bookingLinkVerb(link, booked)} ${link.provider}${link.roundTrip ? " (aller-retour)" : ""}`;
 }
 
 /** Only trains and flights get a timetable of the day; road legs have no schedule to wait for. */
@@ -179,27 +175,16 @@ function awaitsSchedule(option: RouteOption, trains: TrainJourney[], flights: Fl
   return false;
 }
 
-function timedSegments(option: RouteOption, trains: TrainJourney[], flights: FlightInfo[], date: string, isReturn: boolean): RouteSegment[] {
-  const segments = resolveTimedSegments({
-    option,
-    journey: trains[0],
-    flights,
-    date,
-    isReturn,
-  });
-  return segments.length > 0 ? segments : option.route.segments;
-}
-
 function waitLabel(seg: RouteSegment, next: RouteSegment | undefined): string | null {
   if (seg.waitTimeMinutes == null || seg.waitTimeMinutes <= 0) return null;
   const platforms = formatTransferPlatforms(seg.arrivalPlatform, next?.departurePlatform);
-  return `Correspondance · ${formatDuration(seg.waitTimeMinutes)} d'attente${platforms ? ` · ${platforms}` : ""}`;
+  return `${formatDuration(seg.waitTimeMinutes)} d'attente à ${seg.to.name}${platforms ? ` · ${platforms}` : ""}`;
 }
 
 function stepOf(seg: RouteSegment, minutes: number, toName: string, next: RouteSegment | undefined): PdfRoadmapStep {
   return {
-    mode: seg.label || MODE_SHORT[seg.mode],
-    color: MODE_COLOR[seg.mode],
+    mode: seg.label || segmentLabel(seg),
+    color: segmentColor(seg),
     from: seg.from.name,
     to: toName,
     departure: timeOf(seg.departureTime ?? ""),
@@ -211,6 +196,7 @@ function stepOf(seg: RouteSegment, minutes: number, toName: string, next: RouteS
 }
 
 function isAccess(seg: RouteSegment, main: TransportMode): boolean {
+  if (seg.localMode) return false;
   if (seg.mode === "walking") return true;
   if (seg.mode === "car" && main !== "car") return true;
   return !!seg.access && seg.mode !== main;
@@ -234,7 +220,7 @@ function roadmapSteps(segments: RouteSegment[], main: TransportMode): PdfRoadmap
       const seg = segments[end];
       minutes += seg.durationMinutes;
       if (seg.waitTimeMinutes != null && seg.waitTimeMinutes > 0) {
-        wait = `Correspondance · ${formatDuration(seg.waitTimeMinutes)} d'attente`;
+        wait = `${formatDuration(seg.waitTimeMinutes)} d'attente à ${seg.to.name}`;
       }
       end += 1;
     }
@@ -265,26 +251,29 @@ function buildLeg(
   origin: string,
   fromName: string,
   toName: string,
+  limits: { arriveBy?: string; leaveAfter?: string },
 ): { leg: PdfLeg; block: Extract<PdfRoadmapBlock, { kind: "leg" }> } {
-  const segments = timedSegments(option, trains, flights, date, isReturn);
+  const journey = trains[0];
+  const timing = getLegTiming({ option, journey, flights, date, isReturn, ...limits });
+  const segments = timing.segments.length > 0 ? timing.segments : option.route.segments;
   const indicative = awaitsSchedule(option, trains, flights);
-  const journey = option.mode === "train" ? trains[0] : undefined;
-  const cardDeparture = journey?.departureAt;
-  const cardArrival = journey?.arrivalAt;
-  const hasClock = !!(cardDeparture && cardArrival);
-  const departure = hasClock ? timeOf(cardDeparture) : "";
-  const arrival = hasClock ? timeOf(cardArrival) : "";
-  const waitMinutes =
-    journey?.trains?.reduce((sum, train) => sum + (train.waitTimeAfterMinutes || 0), 0) ||
-    (option.route.segments || []).reduce((sum, seg) => sum + (seg.waitTimeMinutes || 0), 0);
+  const trainJourney = option.mode === "train" ? journey : undefined;
+  const departureIso = toLocalIso(timing.departureTime) ?? toLocalIso(trainJourney?.departureAt) ?? undefined;
+  const arrivalIso = toLocalIso(timing.arrivalTime) ?? toLocalIso(trainJourney?.arrivalAt) ?? undefined;
+  const hasClock = !!(departureIso && arrivalIso);
+  const departure = hasClock ? timeOf(departureIso) : "";
+  const arrival = hasClock ? timeOf(arrivalIso) : "";
+  const duration = formatDuration(spanMinutes(departureIso, arrivalIso) ?? option.durationMin);
+  const waitMinutes = timing.segments.length
+    ? timing.totalWaitMinutes
+    : (trainJourney?.trains?.reduce((sum, train) => sum + (train.waitTimeAfterMinutes || 0), 0) ?? 0) +
+      option.route.segments.reduce((sum, seg) => sum + (seg.waitTimeMinutes ?? 0), 0);
   const modes = modeSummary(option);
   const transfers = `${transferLabel(option)}${waitMinutes > 0 ? ` (${formatDuration(waitMinutes)} d'attente)` : ""}`;
   const quote = option.quote ?? { amount: option.price, source: "estimate" as const };
   const pending = pricesLoading && !option.quote;
   const conditions = transportConditions(option).map((c) => ({ label: `conditions ${c.carrier}`, href: c.url }));
   const plane = links.find((l) => l.mode === "plane");
-  const doorDeparture = timeOf(segments[0]?.departureTime ?? "");
-  const doorArrival = timeOf(segments[segments.length - 1]?.arrivalTime ?? "");
 
   const leg: PdfLeg = {
     title,
@@ -294,10 +283,10 @@ function buildLeg(
     modes,
     transfers,
     co2: `CO₂ ${MODE_META[option.mode].co2.toLowerCase()}`,
-    departLabel: hasClock ? `Départ le ${formatDay(date)} à ${departure}` : "",
+    departLabel: hasClock ? `Départ le ${formatDay(timing.departureDate || date)} à ${departure}` : "",
     departure,
     arrival,
-    duration: formatDuration(hasClock ? (spanMinutes(cardDeparture, cardArrival) ?? option.durationMin) : option.durationMin),
+    duration,
     indicative,
     price: included ? "Inclus" : pending ? "—" : priceAmountLabel(quote, option.mode),
     priceCaption: included
@@ -305,10 +294,11 @@ function buildLeg(
       : pending
         ? "Prix en cours de calcul"
         : priceCaption(quote),
-    soldBy: included ? "" : `Vendu par ${links[0]?.provider ?? "le transporteur"}`,
+    soldBy: included || links[0]?.provider === "Google Maps" ? "" : `Vendu par ${links[0]?.provider ?? "le transporteur"}`,
     modeColor: MODE_COLOR[option.mode],
     trainBanner: option.mode === "train",
     legend: [],
+    localNote: option.route.segments.some((seg) => seg.localMode) ? LOCAL_NOTE : null,
     includedNote: included ? INCLUDED_NOTE : null,
     links: included
       ? []
@@ -329,9 +319,9 @@ function buildLeg(
     title,
     from: fromName,
     to: toName,
-    departure: doorDeparture,
-    arrival: doorArrival,
-    duration: formatDuration(spanMinutes(segments[0]?.departureTime, segments[segments.length - 1]?.arrivalTime) ?? option.durationMin),
+    departure,
+    arrival,
+    duration,
     indicative,
     steps,
   };
@@ -349,7 +339,7 @@ function hotelDistanceLabel(hotel: HotelMapItem, venue: Location | null): string
 function buildHotel(trip: TripSummary, booked: boolean, origin: string): PdfHotel | null {
   const hotel = trip.withHotel ? trip.hotel : null;
   if (!hotel) return null;
-  const booking = getHotelBookingLink(hotel, trip.checkin, trip.stayCheckout, { adults: 1 });
+  const booking = getHotelBookingLink(hotel, trip.checkin, trip.stayCheckout);
   const { cancellation, board } = hotelConditions(hotel);
   const conditions = [cancellation?.label, board].filter((line): line is string => !!line);
   const nights = trip.nights > 1 ? `pour ${trip.nights} nuits` : null;
@@ -367,8 +357,8 @@ function buildHotel(trip: TripSummary, booked: boolean, origin: string): PdfHote
     conditions,
     conditionsNote:
       hotel.refundable === undefined
-        ? `Conditions d'annulation à vérifier sur ${booking.provider}.`
-        : `Conditions du tarif trouvé, à confirmer sur ${booking.provider} avant de payer.`,
+        ? `Prix public taxes comprises. Conditions d'annulation à vérifier sur ${booking.provider}.`
+        : `Prix public taxes comprises. Tarif et conditions à confirmer sur ${booking.provider} avant de payer.`,
     link: {
       label: `${booked ? "Revoir sur" : "Réserver sur"} ${booking.provider}`,
       href: absolute(origin, booking.href),
@@ -401,6 +391,7 @@ export function buildBundlePdfModel(trip: TripSummary, booked: BookedState, trip
       origin,
       home,
       venueName,
+      { arriveBy: trip.arriveBy },
     );
     legs.push(built.leg);
     roadmap.push({ kind: "day", label: formatDay(trip.checkin) });
@@ -426,15 +417,13 @@ export function buildBundlePdfModel(trip: TripSummary, booked: BookedState, trip
       origin,
       venueName,
       home,
+      { leaveAfter: trip.leaveAfter },
     );
     legs.push(built.leg);
     roadmap.push({ kind: "day", label: formatDay(trip.returnDate) });
     roadmap.push(built.block);
   }
 
-  const done = legs.filter((leg) => leg.booked).length + (hotel?.booked ? 1 : 0);
-  const count = legs.length + (hotel ? 1 : 0);
-  const allBooked = count > 0 && done === count;
   const totalParts = [`Aller ${legCost(trip.total.outbound, trip.outbound?.mode)}`];
   if (trip.withHotel && trip.hotel) totalParts.push(`Hôtel ${trip.total.hotel} €`);
   if (trip.roundTrip) totalParts.push(`Retour ${legCost(trip.total.ret, trip.ret?.mode)}`);
@@ -454,9 +443,6 @@ export function buildBundlePdfModel(trip: TripSummary, booked: BookedState, trip
     totalParts,
     total: `${trip.total.total} €`,
     estimated: !trip.total.allLive,
-    progress: allBooked ? "Tout est réservé, bon concert !" : `${done} sur ${count} réservé${done > 1 ? "s" : ""}`,
-    progressRatio: count > 0 ? done / count : 0,
-    progressHint: allBooked ? "Garde ta feuille de route pour le jour J." : "Commence par l'aller : les places partent le plus vite.",
     scheduleNote: legs.some((leg) => leg.indicative) ? SCHEDULE_NOTE : null,
     legs,
     hotel,
