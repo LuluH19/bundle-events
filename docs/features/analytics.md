@@ -135,7 +135,7 @@ D'où viennent les visiteurs.
 | Durée moyenne de session | Moyenne de `$session_duration` |
 | Nouveaux et récurrents | Lifecycle hebdomadaire sur `$pageview` |
 
-Pour suivre une campagne, ajouter `?utm_source=<réseau>&utm_campaign=<nom>` aux liens partagés (LinkedIn, Instagram, emails).
+Pour suivre une campagne, ajouter `?utm_source=<réseau>&utm_campaign=<nom>` aux liens partagés (LinkedIn, TikTok, emails).
 
 ### « Bundle Events : Comportement »
 
