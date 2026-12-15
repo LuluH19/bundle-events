@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Step } from "@/src/types";
 import { STEPS } from "@/src/types";
 import { IconCheck } from "@/src/components/ui";
@@ -8,7 +8,6 @@ import { IconCheck } from "@/src/components/ui";
 interface StepsProps {
   current: Step;
   onGo: (s: Step) => void;
-  subtitles?: Partial<Record<Step, string>>;
 }
 
 function stateOf(index: number, currentIndex: number) {
@@ -64,38 +63,18 @@ export function StepsInline({ current, onGo }: StepsProps) {
   );
 }
 
-export function StepsColumn({ current, onGo, subtitles = {} }: StepsProps) {
-  const currentIndex = STEPS.findIndex((s) => s.id === current);
+export function StepBar({ current, onGo, children }: StepsProps & { children: ReactNode }) {
   return (
-    <nav aria-label="Progression" className="rounded-2xl bg-white p-4 ring-1 ring-line">
-      <ol className="flex flex-col">
-        {STEPS.map((s, i) => {
-          const state = stateOf(i, currentIndex);
-          const inner = (
-            <span className="grid grid-cols-[24px_1fr] items-start gap-3 text-left">
-              <Dot state={state} n={i + 1} />
-              <span className="grid gap-0.5">
-                <span className={`text-[15px] font-bold ${state === "todo" ? "text-slate-400" : "text-ink"}`}>{s.label}</span>
-                {subtitles[s.id] && <span className="text-[12px] text-slate-500">{subtitles[s.id]}</span>}
-              </span>
-            </span>
-          );
-          return (
-            <li key={s.id} className="relative pb-4 last:pb-0">
-              {i < STEPS.length - 1 && (
-                <span className={`absolute left-[11px] top-7 bottom-1 w-0.5 rounded ${i < currentIndex ? "bg-ok" : "bg-line"}`} />
-              )}
-              {state === "done" ? (
-                <button type="button" onClick={() => onGo(s.id)} className="w-full">
-                  {inner}
-                </button>
-              ) : (
-                <span aria-current={state === "current" ? "step" : undefined}>{inner}</span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
+    <>
+      <div className="grid gap-3 rounded-2xl bg-white p-3 ring-1 ring-line lg:col-span-2 lg:flex lg:items-center lg:justify-between lg:gap-8 lg:px-5 lg:py-3.5">
+        <div className="min-w-0 lg:max-w-lg lg:flex-1">
+          <StepsInline current={current} onGo={onGo} />
+        </div>
+        <div className="hidden lg:flex lg:shrink-0 lg:items-center lg:gap-5">{children}</div>
+      </div>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white px-4 py-3 lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center gap-4">{children}</div>
+      </div>
+    </>
   );
 }

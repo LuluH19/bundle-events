@@ -50,8 +50,9 @@ export default function PrivacyPage() {
           </>,
           <>
             <strong>Mesure d&apos;audience</strong>, seulement si tu l&apos;acceptes : pages vues, clics, appareil, performances et un
-            identifiant aléatoire, pour comprendre ce qui marche et améliorer l&apos;app. Base : ton consentement, que tu peux retirer à tout
-            moment depuis « Gérer les cookies ».
+            identifiant aléatoire, pour comprendre ce qui marche et améliorer l&apos;app. Si tu es connecté, PostHog reçoit aussi
+            l&apos;identifiant interne de ton compte (jamais ton e-mail ni ton pseudo) pour relier tes visites ; il l&apos;oublie sur cet
+            appareil quand tu te déconnectes. Base : ton consentement, que tu peux retirer à tout moment depuis « Gérer les cookies ».
           </>,
         ]}
       />
@@ -75,8 +76,9 @@ export default function PrivacyPage() {
       <P>
         L&apos;équipe Bundle Events, et des prestataires techniques qui agissent uniquement sur nos instructions : hébergement du site
         (Vercel), hébergement de la base de données et de la connexion, envoi des e-mails (Brevo) et, si tu l&apos;acceptes, mesure
-        d&apos;audience (PostHog). Si l&apos;un d&apos;eux traite des données hors de l&apos;Union européenne, le transfert est encadré par
-        les clauses contractuelles types de la Commission européenne.
+        d&apos;audience (PostHog et Google Analytics). Si l&apos;un d&apos;eux traite des données hors de l&apos;Union européenne, le
+        transfert est encadré par le cadre de protection des données UE-États-Unis ou par les clauses contractuelles types de la
+        Commission européenne.
       </P>
 
       <H2>Comment on les protège</H2>

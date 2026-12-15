@@ -3,12 +3,12 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { captureEvent } from "@/src/lib/consent";
+import { captureEvent, resetUser } from "@/src/lib/consent";
 import { authConfig } from "@/src/config/auth";
 import { setSessionPseudo, useSession, type SessionUser } from "@/src/hooks/useCurrentUser";
 import { changePassword, updatePseudo } from "@/src/services/account";
 import { normalizePseudo } from "@/src/utils/auth";
-import { isStrongPassword } from "@/src/utils/password";
+import { isSamePassword, isStrongPassword } from "@/src/utils/password";
 import { Button, IconHome, IconLock, IconUser } from "@/src/components/ui";
 import { HomeAddressModal } from "@/src/components/HomeAddressModal";
 import { AuthModal } from "@/src/components/auth/AuthModal";
@@ -132,6 +132,10 @@ function PasswordSection({ user }: { user: SessionUser }) {
       setError(needsCurrent && !current ? "Indique ton mot de passe actuel." : "Ton nouveau mot de passe ne respecte pas tous les critères.");
       return;
     }
+    if (needsCurrent && isSamePassword(current, password)) {
+      setError("Ton nouveau mot de passe doit être différent de ton mot de passe actuel.");
+      return;
+    }
     setBusy(true);
     setError("");
     setDone(false);
@@ -202,7 +206,7 @@ export function AccountView() {
         <Link href="/#mes-voyages" className="text-[14px] font-semibold text-ink underline hover:text-billet">
           Voir mes voyages
         </Link>
-        <form action="/api/auth/logout" method="post">
+        <form action="/api/auth/logout" method="post" onSubmit={() => resetUser()}>
           <button type="submit" className="text-[14px] font-semibold text-slate-500 underline hover:text-billet">
             Me déconnecter
           </button>

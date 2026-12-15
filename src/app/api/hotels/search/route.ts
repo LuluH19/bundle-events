@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
   try {
     const { data, status } = await cached({
       provider: "liteapi",
-      key: `rates:${rLat}:${rLng}:${radiusKm}:${checkin}:${checkout}`,
+      key: `rates:v2:${rLat}:${rLng}:${radiusKm}:${checkin}:${checkout}`,
       ...apiCacheConfig.policies.hotelRates,
       fetcher: () => liteapi.searchHotels({ lat: rLat, lng: rLng, radiusKm, checkin, checkout }),
     });

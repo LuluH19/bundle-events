@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { adminConfig } from "@/src/config/admin";
 import { useSession } from "@/src/hooks/useCurrentUser";
+import { resetUser } from "@/src/lib/consent";
 import { IconUser } from "@/src/components/ui";
 
 const AuthModal = lazy(() => import("@/src/components/auth/AuthModal").then((m) => ({ default: m.AuthModal })));
@@ -71,7 +72,8 @@ export function AccountMenu() {
         aria-expanded={menuOpen}
         aria-label={`Mon compte : ${name}`}
         onClick={() => setMenuOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-full bg-white p-1 ring-1 ring-line transition-colors hover:bg-page md:pr-4"
+        // ph-no-capture: PostHog autocapture and replay skip the pseudo / e-mail shown here.
+        className="ph-no-capture flex items-center gap-2 rounded-full bg-white p-1 ring-1 ring-line transition-colors hover:bg-page md:pr-4"
       >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-nuit text-[14px] font-bold uppercase text-white">
           {name[0] ?? <IconUser />}
@@ -81,7 +83,7 @@ export function AccountMenu() {
 
       {menuOpen && (
         <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-50 w-64 rounded-2xl bg-white p-1.5 shadow-lg ring-1 ring-line">
-          <p className="px-3 py-2 text-[12px] text-slate-500">
+          <p className="ph-no-capture px-3 py-2 text-[12px] text-slate-500">
             Connecté en tant que
             <span className="block truncate font-semibold text-ink">{name}</span>
             {user.pseudo && user.email && <span className="block truncate">{user.email}</span>}
@@ -97,7 +99,7 @@ export function AccountMenu() {
               Administration
             </Link>
           )}
-          <form action="/api/auth/logout" method="post">
+          <form action="/api/auth/logout" method="post" onSubmit={() => resetUser()}>
             <button type="submit" role="menuitem" className={ITEM}>
               Me déconnecter
             </button>

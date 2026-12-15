@@ -5,6 +5,7 @@ import { haversineDistance } from "@/src/utils/algorithms/geodesic";
 import { isLongDistanceTicket } from "@/src/utils/algorithms/price";
 import { dateOnly } from "@/src/utils/date";
 import { busConfig } from "@/src/config/bus";
+import { travellersConfig } from "@/src/config/travellers";
 
 /**
  * A "réserver ce trajet" deep-link resolved from the data available on the
@@ -132,15 +133,16 @@ export function getBookingLinks(
     if (link) links.push(link);
   }
 
-  // Nothing bookable resolved -> fall back to a whole-trip driving itinerary.
+  // A station-to-station journey can consist entirely of suburban lines.
   if (!links.length && dep && arr) {
+    const local = segments.some(s => s.localMode);
     const p = new URLSearchParams({
       api: "1",
       origin: coordStr(dep.coords),
       destination: coordStr(arr.coords),
-      travelmode: "driving",
+      travelmode: local ? "transit" : "driving",
     });
-    links.push({ href: `https://www.google.com/maps/dir/?${p}`, provider: "Google Maps", external: true, mode: "car" });
+    links.push({ href: `https://www.google.com/maps/dir/?${p}`, provider: "Google Maps", external: true, mode: local ? option.mode : "car" });
   }
 
   return links;
@@ -161,7 +163,7 @@ export function tripBookingLinks(trip: TripSummary): TripBookingLinks {
   const { outbound, ret, departure, venue, checkin, returnDate, roundTrip } = trip;
   if (!outbound) return { outbound: [], ret: [], roundTripModes: new Set() };
   const retLinks = roundTrip && ret ? getBookingLinks(ret, venue, departure, returnDate) : [];
-  const retModes = new Set(retLinks.map((l) => l.mode));
+  const retModes = new Set(retLinks.filter((l) => l.provider !== "Google Maps").map((l) => l.mode));
   const combined =
     roundTrip && ret ? getBookingLinks(outbound, departure, venue, checkin, { returnDateISO: returnDate }).filter((l) => l.roundTrip && retModes.has(l.mode)) : [];
   const roundTripModes = new Set<string>(combined.map((l) => l.mode));
@@ -181,8 +183,15 @@ export function bookingLinkPrice(option: RouteOption, link: BookingLink): string
   const part = option.modeQuotes?.[link.mode as "plane" | "train" | "bus"];
   if (!part) return null;
   const approx = part.source !== "live" ? "≈ " : "";
-  if (link.roundTrip) return `${approx}${part.amount * 2} € A/R`;
-  return `${approx}${part.amount} €`;
+  const times = link.roundTrip ? 2 : 1;
+  const suffix = link.roundTrip ? " € A/R" : " €";
+  if (part.source !== "live" && part.max != null && part.max > part.amount) return `${part.amount * times} à ${part.max * times}${suffix}`;
+  return `${approx}${part.amount * times}${suffix}`;
+}
+
+export function bookingLinkVerb(link: BookingLink, booked: boolean, bookable = false): string {
+  if (!bookable && (link.provider === "Google Maps" || !TICKETED.has(link.mode))) return "Itinéraire sur";
+  return booked ? "Revoir sur" : "Réserver sur";
 }
 
 function setBookingDate(p: URLSearchParams, kind: "checkin" | "checkout", iso: string) {
@@ -202,7 +211,7 @@ export function getHotelBookingLink(
   const city = hotel.locationName?.split(",").pop()?.trim();
   const p = new URLSearchParams({
     ss: [hotel.name, city].filter(Boolean).join(" "),
-    group_adults: String(opts?.adults ?? 2),
+    group_adults: String(opts?.adults ?? travellersConfig.adults),
     group_children: "0",
     no_rooms: "1",
     lang: "fr",

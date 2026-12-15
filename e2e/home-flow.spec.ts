@@ -217,6 +217,56 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await expect(cta).toBeDisabled();
   });
 
+  test("un evenement seulement tape -> le CTA dit quoi choisir et rouvre les suggestions", async ({ page }) => {
+    await page.goto("/");
+
+    await page.getByPlaceholder("Adresse, gare ou ville").fill("Lyon");
+    await page.getByRole("option", { name: /Lyon/i }).first().click();
+
+    await page.getByRole("button", { name: /Quand \?/ }).click();
+    await pickDay(page, 30);
+    await pickDay(page, 32);
+    await page.getByRole("button", { name: "Valider", exact: true }).click();
+
+    const venueInput = page.getByPlaceholder("Artiste, salle, stade ou ville");
+    await venueInput.fill("Accor");
+    await expect(page.getByRole("option", { name: /Accor Arena/i }).first()).toBeVisible();
+
+    // aria-disabled: Playwright waits for an enabled button, so force the click like a real tap.
+    const cta = page.locator("#search-card").getByRole("button", { name: /Voir mon voyage/i });
+    await cta.click({ force: true });
+
+    const notice = page.getByText("Choisis un événement dans les suggestions.");
+    await expect(notice).toBeVisible();
+    await expect(page.locator("#venue")).toBeFocused();
+    await expect(page.locator("#venue")).toHaveAttribute("aria-invalid", "true");
+    // Past the 150 ms blur timer of SearchField: the reopened list must stay open.
+    await page.waitForTimeout(300);
+    const venueOption = page.getByRole("option", { name: /Accor Arena/i }).first();
+    await expect(venueOption).toBeVisible();
+    // The open list must not cover the notice.
+    const noticeOnTop = await page.evaluate(() => {
+      const n = document.getElementById("search-missing");
+      if (!n) return false;
+      const r = n.getBoundingClientRect();
+      const y = r.top + r.height / 2;
+      return [0.05, 0.5, 0.95].every((t) => n.contains(document.elementFromPoint(r.left + r.width * t, y)));
+    });
+    expect(noticeOnTop).toBe(true);
+
+    // Échap closes the list without leaving the field; Entrée then reopens it.
+    await page.keyboard.press("Escape");
+    await expect(venueOption).toBeHidden();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#venue")).toBeFocused();
+    await page.waitForTimeout(300);
+    await expect(venueOption).toBeVisible();
+
+    await venueOption.click();
+    await expect(page.getByText("Choisis un événement dans les suggestions.")).toBeHidden();
+    await expect(cta).toBeEnabled();
+  });
+
   test("depart + evenement + dates -> atterrit sur Ton voyage avec un hotel choisi", async ({ page }) => {
     await page.goto("/");
 
@@ -225,7 +275,7 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await expect(depOption.first()).toBeVisible();
     await depOption.first().click();
 
-    await page.getByPlaceholder("Artiste, festival, salle, ville…").fill("Accor");
+    await page.getByPlaceholder("Artiste, salle, stade ou ville").fill("Accor");
     const venueOption = page.getByRole("option", { name: /Accor Arena/i });
     await expect(venueOption.first()).toBeVisible();
     await venueOption.first().click();
@@ -233,7 +283,7 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await page.getByRole("button", { name: /Quand \?/ }).click();
     await pickDay(page, 30);
     await pickDay(page, 32);
-    await page.getByRole("button", { name: "Valider les dates" }).click();
+    await page.getByRole("button", { name: "Valider", exact: true }).click();
 
     const cta = page.locator("#search-card").getByRole("button", { name: /Voir mon voyage/i });
     await expect(cta).toBeEnabled();
@@ -251,4 +301,62 @@ test.describe("Parcours de recherche d'un voyage", () => {
     await page.goto(`/${BUNDLE_UUID}/bundle`);
     await expect(page).toHaveURL(new RegExp(`/${BUNDLE_UUID}/reserver$`));
   });
+});
+
+test("Lille – Bercy : les lignes urbaines restent visibles dans les étapes et sur les deux cartes", async ({ page }) => {
+  await stubNetwork(page);
+  const lille = { ...SAVED_BUNDLE.data.departure, name: "Lille", coords: { lat: 50.636, lng: 3.07 } };
+  const nord = { name: "Gare du Nord", coords: { lat: 48.8809, lng: 2.3553 } };
+  const arena = SAVED_BUNDLE.data.venue;
+  let data = { ...SAVED_BUNDLE.data, departure: lille, checkout: SAVED_BUNDLE.data.checkin };
+  await page.route("**/api/**", route => {
+    const req = route.request();
+    const { pathname, searchParams } = new URL(req.url());
+    if (pathname === "/api/bundles/" + BUNDLE_UUID) {
+      if (req.method() === "PATCH") data = req.postDataJSON().data;
+      return route.fulfill({ json: { uuid: BUNDLE_UUID, data } });
+    }
+    if (pathname === "/api/stations") {
+      const stop = Number(searchParams.get("lat")) > 50 ? lille : nord;
+      return route.fulfill({ json: { stations: [{ ...stop, id: stop.name, sncfId: stop.name }] } });
+    }
+    if (pathname === "/api/trains/route-geometry") {
+      const coordinates = [[50.636, 3.07], [48.8809, 2.3553]];
+      if (searchParams.get("from") === nord.name) coordinates.reverse();
+      return route.fulfill({ json: { sections: [{ mode: "train", label: "TGV", durationMinutes: 60, coordinates }] } });
+    }
+    if (pathname === "/api/transit") {
+      const back = searchParams.get("toLat") === "48.8809";
+      if (!back && searchParams.get("fromLat") !== "48.8809") return route.fulfill({ json: { segments: [] } });
+      const coordinates = [[48.8809, 2.3553], [48.8388, 2.3786]];
+      const segments = [{ mode: "train", access: true, localMode: back ? "rer" : "metro", label: back ? "RER D" : "Métro 14",
+        from: back ? arena : nord, to: back ? nord : arena, durationMinutes: 15, distanceKm: 6,
+        coordinates: back ? coordinates.reverse() : coordinates }];
+      return route.fulfill({ json: { segments } });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.route("**/router.project-osrm.org/**", route => {
+    const coordinates = new URL(route.request().url()).pathname.split("/").at(-1)!.split(";").map(p => p.split(",").map(Number));
+    const same = String(coordinates[0]) === String(coordinates[1]);
+    return route.fulfill({ json: { code: "Ok", routes: [{ distance: same ? 0 : 8000, duration: same ? 0 : 9600, geometry: { coordinates } }] } });
+  });
+  await page.route("**/tiles.openfreemap.org/**", route => route.fulfill({ contentType: "application/json", body: EMPTY_MAPBOX_STYLE }));
+  await page.goto(`/${BUNDLE_UUID}/voyage`);
+  await page.getByText("Détail du trajet").first().click();
+  await expect(page.locator("details[open]").getByText("Métro 14", { exact: true })).toBeVisible();
+  const map = page.locator("aside").filter({ has: page.getByRole("button", { name: "Agrandir la carte" }) });
+  await expect(map.getByText("Métro 14", { exact: true })).toBeVisible();
+  await map.getByRole("button", { name: "Retour" }).click();
+  await expect(map.getByText("RER D", { exact: true })).toBeVisible();
+  await map.getByRole("button", { name: "Agrandir la carte" }).click();
+  const dialog = page.getByRole("dialog", { name: "Carte de ton voyage" });
+  await dialog.getByRole("button", { name: "Aller" }).click();
+  await expect(dialog.getByText("Métro 14", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => data.outboundOption).toBeTruthy();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  await page.getByRole("button", { name: "Voir sur la carte" }).click();
+  await expect(dialog.getByText("Métro 14", { exact: true })).toBeVisible();
 });

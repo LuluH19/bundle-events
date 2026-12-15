@@ -6,7 +6,8 @@ export interface StoredConsent {
 }
 
 export const CONSENT_COOKIE = "be-consent";
-export const CONSENT_VERSION = 1;
+// v2: Google Analytics joined PostHog for audience measurement, so earlier choices are asked again.
+export const CONSENT_VERSION = 2;
 export const CONSENT_MAX_AGE_SECONDS = 182 * 24 * 60 * 60;
 
 export function serializeConsent(analytics: ConsentChoice, at: number): string {
