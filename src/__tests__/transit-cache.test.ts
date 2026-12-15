@@ -23,7 +23,7 @@ it("une panne des accès urbains ne désactive ni les horaires ni l'interdiction
     if (url.pathname === "/api/trains/search") return trains(new NextRequest(url));
     if (url.pathname === "/api/stations") {
       const id = url.searchParams.get("lat");
-      return Response.json({ stations: [{ id, sncfId: id }] });
+      return Response.json({ stations: [{ id, sncfId: `stop_area:SNCF:${id}` }] });
     }
     if (url.searchParams.get("from")?.includes(";")) return new Response(null, { status: 503 });
     return Response.json({ journeys: [{
@@ -40,7 +40,7 @@ it("une panne des accès urbains ne désactive ni les horaires ni l'interdiction
   const paris = { name: "Paris", coords: { lat: 48.8566, lng: 2.3522 } };
   const lyon = { name: "Lyon", coords: { lat: 45.7578, lng: 4.832 } };
   expect(await isShortHaulFlightBanned(paris, lyon)).toBe(true);
-  const response = await trains(new NextRequest("http://localhost/api/trains/search?from=Paris&to=Lyon&datetime=2026-12-14T08:00"));
+  const response = await trains(new NextRequest("http://localhost/api/trains/search?from=stop_area:SNCF:1&to=stop_area:SNCF:2&datetime=2026-12-14T08:00"));
   expect((await response.json()).journeys[0].trains[0].name).toBe("TGV");
 });
 

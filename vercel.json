@@ -1,0 +1,6 @@
+{
+  "crons": [{ "path": "/api/sync_events", "schedule": "15 3 * * *" }],
+  "functions": {
+    "api/sync_events.py": { "maxDuration": 300, "includeFiles": "scripts/*.py", "excludeFiles": "src/data/**" }
+  }
+}

@@ -178,13 +178,13 @@ export function tripBookingLinks(trip: TripSummary): TripBookingLinks {
 const TICKETED = new Set<TransportMode>(["plane", "train", "bus"]);
 
 /** Price shown on a ticketed booking button, doubled for a round-trip link. */
-export function bookingLinkPrice(option: RouteOption, link: BookingLink): string | null {
+export function bookingLinkPrice(option: RouteOption, link: BookingLink, roundTripSuffix = true): string | null {
   if (!TICKETED.has(link.mode)) return null;
   const part = option.modeQuotes?.[link.mode as "plane" | "train" | "bus"];
   if (!part) return null;
   const approx = part.source !== "live" ? "≈ " : "";
   const times = link.roundTrip ? 2 : 1;
-  const suffix = link.roundTrip ? " € A/R" : " €";
+  const suffix = link.roundTrip && roundTripSuffix ? " € A/R" : " €";
   if (part.source !== "live" && part.max != null && part.max > part.amount) return `${part.amount * times} à ${part.max * times}${suffix}`;
   return `${approx}${part.amount * times}${suffix}`;
 }

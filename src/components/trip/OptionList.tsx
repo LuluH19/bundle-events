@@ -62,7 +62,7 @@ export function OptionList({ direction, options, selectedId, loading, pricesLoad
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       {counts.length > 1 && (
         <ModeFilter
           counts={counts}
@@ -83,7 +83,7 @@ export function OptionList({ direction, options, selectedId, loading, pricesLoad
             type="button"
             onClick={() => onSelect(o.id)}
             aria-pressed={selected}
-            className={`grid gap-2 rounded-2xl bg-white p-4 text-left ring-inset transition-shadow ${
+            className={`grid grid-cols-1 gap-2 rounded-2xl bg-white p-4 text-left ring-inset transition-shadow ${
               selected ? "ring-2 ring-ink" : "ring-1 ring-line hover:ring-ink/40"
             }`}
           >
@@ -96,7 +96,7 @@ export function OptionList({ direction, options, selectedId, loading, pricesLoad
                 ))}
                 {!badges[o.id] && <span className="text-[13px] font-semibold text-ink">{modeSummary(o)}</span>}
               </span>
-              <PriceTag option={o} loading={pricesLoading} className="shrink-0" />
+              <PriceTag option={o} loading={pricesLoading} className="text-right" />
             </span>
             <span className="font-mono text-[20px] font-bold tabular-nums text-ink">{formatDuration(o.durationMin)}</span>
             <span className="flex flex-wrap gap-x-3 text-[13px] text-slate-500">

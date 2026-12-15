@@ -106,7 +106,7 @@ describe("JSON-LD", () => {
   it("décrit l'organisation, le site et l'application avec des URL absolues", () => {
     const graph = buildJsonLd(BASE)["@graph"];
     expect(graph.map((n) => n["@type"])).toEqual(["Organization", "WebSite", "WebApplication"]);
-    expect(graph[0]).toMatchObject({ url: `${BASE}/`, sameAs: ["https://www.instagram.com/bundleevent/"] });
+    expect(graph[0]).toMatchObject({ url: `${BASE}/`, name: "Bundle Events" });
   });
 
   it("échappe < pour qu'aucune donnée ne puisse fermer la balise script", () => {

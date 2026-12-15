@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 
 vi.mock("server-only", () => ({}));
 
+const T0 = Date.UTC(2026, 0, 1);
 const UUID = "3f2b8c1e-4d5a-4b6c-9e8f-0a1b2c3d4e5f";
 const store = { exists: true, savedAt: null as number | null, writes: 0, filters: [] as string[] };
 
@@ -54,22 +55,22 @@ beforeEach(() => {
 
 describe("PATCH /api/bundles/[uuid] save order", () => {
   it("applies a newer save and ignores an older one that arrives late", async () => {
-    expect(await (await patch({ checkin: "2026-12-19", savedAt: 2000 })).json()).toEqual({ ok: true });
-    const late = await patch({ checkin: "2026-12-18", savedAt: 1000 });
+    expect(await (await patch({ checkin: "2026-12-19", savedAt: T0 + 2000 })).json()).toEqual({ ok: true });
+    const late = await patch({ checkin: "2026-12-18", savedAt: T0 + 1000 });
     expect(late.status).toBe(200);
     expect(await late.json()).toEqual({ ok: true, stale: true });
     expect(store.writes).toBe(1);
-    expect(store.savedAt).toBe(2000);
-    expect(store.filters[0]).toBe("data->>savedAt.is.null,data->>savedAt.lt.2000");
+    expect(store.savedAt).toBe(T0 + 2000);
+    expect(store.filters[0]).toContain(`data->>savedAt.is.null,data->>savedAt.lt.${T0 + 2000},data->>savedAt.gt.`);
   });
 
   it("still answers 404 for an unknown trip", async () => {
     store.exists = false;
-    expect((await patch({ checkin: "2026-12-19", savedAt: 3000 })).status).toBe(404);
+    expect((await patch({ checkin: "2026-12-19", savedAt: T0 + 3000 })).status).toBe(404);
   });
 
-  it("keeps accepting saves without a stamp", async () => {
+  it("stamps a save that has none with the server time", async () => {
     expect((await patch({ checkin: "2026-12-19" })).status).toBe(200);
-    expect(store.filters).toEqual([]);
+    expect(Math.abs(store.savedAt! - Date.now())).toBeLessThan(5000);
   });
 });

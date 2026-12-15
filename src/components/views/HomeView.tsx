@@ -27,6 +27,8 @@ interface Suggestion {
 }
 
 interface SearchFieldProps {
+  /** The field may show a home address: PostHog autocapture and replay skip it. */
+  personal?: boolean;
   divided?: boolean;
   id: string;
   label: string;
@@ -54,7 +56,7 @@ interface SearchAction {
   always?: boolean;
 }
 
-export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, error, action, editable = false, invalid = false, onSuggestionsShown }: SearchFieldProps) {
+export function SearchField({ id, label, icon, placeholder, selected, query, onQuery, suggestions, onPick, onClear, divided, loading = false, emptyText, error, action, editable = false, invalid = false, personal = false, onSuggestionsShown }: SearchFieldProps) {
   const [focus, setFocus] = useState(false);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -127,7 +129,7 @@ export function SearchField({ id, label, icon, placeholder, selected, query, onQ
   };
 
   return (
-    <div className="relative min-w-0">
+    <div className={`relative min-w-0 ${personal ? "ph-no-capture" : ""}`}>
       <div
         onClick={() => inputRef.current?.focus()}
         className={`search-field group flex items-center gap-3 rounded-xl px-3 py-2.5 ${showValue ? "" : "cursor-text hover:bg-page"} ${divided ? "md:border-l md:border-line" : ""} ${invalid ? "search-field-missing" : ""}`}
@@ -485,6 +487,7 @@ export function HomeView(props: HomeViewProps) {
           >
             <SearchField
               id="departure"
+              personal
               label="Tu pars d'où ?"
               icon={<IconPin size={18} />}
               placeholder="Adresse, gare ou ville"

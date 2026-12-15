@@ -23,7 +23,7 @@ Si `returnDateISO` est fourni, un mode ticketé devient un lien A/R (`roundTrip:
 - **Train** : `/api/booking/train?...&returnDate=YYYY-MM-DD` → Trainline `journeySearchType=return` + `inwardDate={retour}T08:00:00` + `inwardDateType=departAfter` (**vérifié**).
 - **Bus** : `/api/booking/bus?...&returnDate=YYYY-MM-DD` → FlixBus `backRideDate` en `DD.MM.YYYY` (**vérifié** : le shop ignore `returnDate` et ouvrait un aller simple).
 
-Un mode présent **dans les deux directions** est réservé une seule fois en A/R depuis la carte **Aller** (« Réserver sur Trainline (aller-retour) ») ; la carte Retour indique alors « Inclus dans la réservation aller-retour ». Cette règle vit dans `tripBookingLinks(trip)` (`src/utils/booking.ts`), avec le prix du bouton `bookingLinkPrice(option, link)` (fourchette pour une estimation, doublé et suivi de « A/R » pour un lien aller-retour) et son verbe `bookingLinkVerb` (« Itinéraire sur » pour Google Maps) : la page Réserver (`BookView`) et le PDF du voyage l'utilisent tous les deux.
+Un mode présent **dans les deux directions** est réservé une seule fois en A/R depuis la carte **Aller** (« Réserver sur Trainline », avec « Aller-retour » et le prix sur la ligne du dessous) ; la carte Retour indique alors « Inclus dans la réservation aller-retour ». Cette règle vit dans `tripBookingLinks(trip)` (`src/utils/booking.ts`), avec le prix du bouton `bookingLinkPrice(option, link)` (fourchette pour une estimation, doublé pour un lien aller-retour ; le PDF y ajoute « A/R ») et son verbe `bookingLinkVerb` (« Itinéraire sur » pour Google Maps) : la page Réserver (`BookView`) et le PDF du voyage l'utilisent tous les deux.
 
 ## Pourquoi des proxys serveur pour train/bus
 
@@ -36,6 +36,6 @@ Les liens sont **reconstruits depuis le snapshot** (noms + coords + dates), car 
 Affichées sur les cartes de la page Réserver (`BookView`).
 
 - **Hôtel** : conditions du tarif LiteAPI (annulation, formule) sous le prix, avec « Prix public taxes comprises. Tarif et conditions à confirmer sur Booking.com avant de payer » : le lien ouvre Booking.com, dont le tarif peut encore différer (autre chambre, autre tarif). Sans information de LiteAPI : « Prix public taxes comprises. Conditions d'annulation à vérifier sur Booking.com ». Le prix affiché est le prix public (voir [hotels.md](./hotels.md)).
-- **Avion sans prix réel** : le bouton Kayak affiche la fourchette estimée (« Réserver sur Kayak · 125 à 625 € »), A/R doublé.
+- **Avion sans prix réel** : le bouton Kayak affiche la fourchette estimée (« Réserver sur Kayak », puis « 125 à 625 € » sur la ligne du dessous), A/R doublé.
 - **Train / car** : aucune API ne donne les conditions d'un billet. Chaque carte affiche « Échange et annulation : conditions SNCF ↗ / conditions FlixBus ↗ », liens définis dans `config/fare-conditions.ts` (`fareConditionsConfig.transport`) et choisis par `transportConditions(option)` selon les modes du trajet.
 - **Avion** : la compagnie n'est pas connue avant la recherche Kayak : « selon la compagnie aérienne, affichées sur Kayak ».

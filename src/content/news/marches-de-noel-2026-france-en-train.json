@@ -6,6 +6,13 @@
   "author": "Équipe Bundle Events",
   "tags": ["marchés de Noël 2026", "marché de Noël de Strasbourg", "marché de Noël de Colmar", "marché de Noël de Lille", "marché de Noël en train"],
   "lead": "À Strasbourg, les chalets ferment le 24 décembre 2026 à 18 h. Pour une sortie après Noël, regarde du côté de Colmar, Lille, Reims ou Metz. Voici leurs horaires, vérifiés au 8 décembre, et les temps de trajet en train depuis Paris.",
+  "cover": {
+    "src": "/images/news/marche-de-noel-strasbourg.jpg",
+    "alt": "Arche lumineuse « Strasbourg, capitale de Noël » dans une rue du centre, la nuit",
+    "width": 1600,
+    "height": 900,
+    "caption": "L’arche « Strasbourg, capitale de Noël », photographiée lors d’une édition précédente."
+  },
   "blocks": [
     { "type": "h2", "text": "Quand visiter le marché de Noël de Strasbourg en 2026 ?" },
     {

@@ -51,7 +51,8 @@ function ActionLinks({
       {links.map((l, i) => {
         const primary = i === 0 && !booked;
         const verb = bookingLinkVerb(l, booked, bookable);
-        const price = option ? bookingLinkPrice(option, l) : null;
+        const price = option ? bookingLinkPrice(option, l, false) : null;
+        const details = [l.roundTrip ? "Aller-retour" : null, price].filter(Boolean).join(" · ");
         return (
           <a
             key={`${l.provider}-${l.mode}`}
@@ -59,14 +60,13 @@ function ActionLinks({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => onOpened(l)}
-            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-center text-[15px] font-bold transition-colors ${primary ? "bg-billet text-white hover:bg-billet-600" : "bg-white text-ink ring-1 ring-inset ring-line hover:bg-mist"
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-[15px] font-bold transition-colors ${primary ? "bg-billet text-white hover:bg-billet-600" : "bg-white text-ink ring-1 ring-inset ring-line hover:bg-mist"
               }`}
           >
-            <span className="min-w-0 flex-1 text-left">
-              {verb} {l.provider}
-              {l.roundTrip ? " (aller-retour)" : ""}
+            <span className="min-w-0 flex-1 text-left leading-snug">
+              {verb} {l.provider}{" "}
+              {details ? <span className="block text-[13px] font-semibold tabular-nums">{details}</span> : null}
             </span>
-            {price ? <span className="shrink-0 tabular-nums opacity-90">{price}</span> : null}
             <IconExternal size={15} className="shrink-0" />
           </a>
         );
@@ -149,7 +149,7 @@ function CardTop({
           <IconCheck size={13} /> Réservé
         </span>
       ) : (
-        <button type="button" onClick={onEdit} className="text-[14px] font-semibold text-ink underline underline-offset-4">
+        <button type="button" onClick={onEdit} className="-my-2 py-2 text-[14px] font-semibold text-ink underline underline-offset-4">
           Modifier
         </button>
       )}
@@ -335,7 +335,7 @@ function HotelCard({
           />
           <BookedToggle booked={booked} onToggle={onToggle} />
           {onRemove && (
-            <button type="button" onClick={onRemove} className="justify-self-start text-[14px] font-semibold text-slate-500 underline underline-offset-4">
+            <button type="button" onClick={onRemove} className="justify-self-start py-1.5 text-[14px] font-semibold text-slate-500 underline underline-offset-4">
               Retirer l&apos;hôtel
             </button>
           )}
@@ -370,14 +370,14 @@ function EventCard({ trip, onEditDates, wide }: { trip: TripSummary; onEditDates
       <div className="relative grid gap-1.5">
         <span className="eyebrow text-white/70">L&apos;événement</span>
         <h2 className="font-display text-[24px] font-extrabold leading-tight">{trip.venue?.name ?? "Ton événement"}</h2>
-        <p className="text-[14px] text-white/75">
+        <p className="ph-no-capture text-[14px] text-white/75">
           {trip.dateLabel} · depuis {trip.departure?.name ?? "ton départ"}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-semibold ring-1 ring-white/30">
             {trip.preference ? `Ton choix : ${PREFERENCE_LABEL[trip.preference].toLowerCase()}` : "Choix personnalisé"}
           </span>
-          <button type="button" onClick={onEditDates} className="text-[14px] font-semibold underline underline-offset-4">
+          <button type="button" onClick={onEditDates} className="-my-1.5 py-1.5 text-[14px] font-semibold underline underline-offset-4">
             Modifier les dates
           </button>
         </div>

@@ -9,7 +9,7 @@ vi.mock("@/src/lib/posthog-logs", () => ({
   flushPostHogLogs: vi.fn(),
 }));
 
-const { db } = vi.hoisted(() => ({ db: { select: vi.fn(), updated: [] as unknown[] } }));
+const { db } = vi.hoisted(() => ({ db: { select: vi.fn(), updated: [] as unknown[], missing: false } }));
 vi.mock("@/src/lib/supabase/server", () => ({
   getSupabaseAdmin: () => ({
     from: () => {
@@ -18,9 +18,9 @@ vi.mock("@/src/lib/supabase/server", () => ({
           db.select(cols);
           return q;
         },
-        update: () => ({ eq: () => ({ select: async () => ({ data: db.updated, error: null }) }) }),
+        update: () => ({ eq: () => ({ or: () => ({ select: async () => ({ data: db.updated, error: null }) }) }) }),
         eq: () => q,
-        maybeSingle: async () => ({ data: { uuid: UUID, data: {} }, error: null }),
+        maybeSingle: async () => ({ data: db.missing ? null : { uuid: UUID, data: {} }, error: null }),
       };
       return q;
     },
@@ -35,7 +35,7 @@ import { GET as searchHotels } from "@/src/app/api/hotels/search/route";
 
 const UUID = "3f2b8c1e-4d5a-4b6c-9e8f-0a1b2c3d4e5f";
 const ctx = (uuid: string) => ({ params: Promise.resolve({ uuid }) });
-const req = (url: string, init?: { method: string; body: string }) => new NextRequest(`http://localhost${url}`, init);
+const req = (url: string, init?: { method: string; body: string; headers?: Record<string, string> }) => new NextRequest(`http://localhost${url}`, init);
 
 describe("escapeHtml", () => {
   it("neutralises markup in names shown in map popups", () => {
@@ -61,6 +61,7 @@ describe("/api/bundles/[uuid]", () => {
   beforeEach(() => {
     db.select.mockReset();
     db.updated = [];
+    db.missing = false;
   });
 
   it("never selects the owner's email for the public read", async () => {
@@ -76,6 +77,7 @@ describe("/api/bundles/[uuid]", () => {
   });
 
   it("answers 404 when PATCH matches no row", async () => {
+    db.missing = true;
     const body = JSON.stringify({ data: { checkin: "2026-12-01" } });
     const res = await patchBundle(req(`/api/bundles/${UUID}`, { method: "PATCH", body }), ctx(UUID));
     expect(res.status).toBe(404);
@@ -87,7 +89,7 @@ describe("/api/bundles/[uuid]", () => {
   });
 
   it("rejects a non-string email", async () => {
-    const res = await saveBundle(req(`/api/bundles/${UUID}/save`, { method: "POST", body: '{"email":["a@b.co"]}' }), ctx(UUID));
+    const res = await saveBundle(req(`/api/bundles/${UUID}/save`, { method: "POST", body: '{"email":["a@b.co"]}', headers: { origin: "http://localhost", host: "localhost" } }), ctx(UUID));
     expect(res.status).toBe(400);
   });
 });
@@ -97,6 +99,9 @@ describe("/api/hotels/search input validation", () => {
     "lat=abc&lng=2.39&checkin=2026-12-10&checkout=2026-12-11",
     "lat=95&lng=2.39&checkin=2026-12-10&checkout=2026-12-11",
     "lat=48.89&lng=2.39&checkin=tomorrow&checkout=2026-12-11",
+    "lat=48.89&lng=2.39&checkin=2099-13-45&checkout=2099-13-46",
+    "lat=48.89&lng=2.39&checkin=2099-05-02&checkout=2099-05-01",
+    "lat=48.89&lng=2.39&checkin=2099-01-01&checkout=2099-12-31",
   ])("rejects %s", async (qs) => {
     const res = await searchHotels(req(`/api/hotels/search?${qs}`));
     expect(res.status).toBe(400);

@@ -29,7 +29,7 @@ export function PriceTag({ option, loading, size = "sm", className = "", caption
 
   return (
     <span className={`grid justify-items-end gap-0.5 ${className}`}>
-      <span className={amountClass}>{priceAmountLabel(display, option.mode)}</span>
+      <span className={`whitespace-nowrap ${amountClass}`}>{priceAmountLabel(display, option.mode)}</span>
       <span className={`text-[12px] text-slate-500 ${captionClassName}`}>{priceCaption(display)}</span>
     </span>
   );

@@ -5,5 +5,6 @@ export const EVENT_CATEGORIES = [
   { id: "sport", label: "Sport", keywords: ["match", "sport", "course"], ticketmaster: "sports" },
   { id: "caritatif", label: "Caritatif", keywords: ["solidarité", "caritatif", "bénévolat"] },
   { id: "politique", label: "Débats & politique", keywords: ["débat", "conférence", "politique", "citoyen"] },
-  { id: "expo", label: "Expos", keywords: ["exposition"] },
+  { id: "expo", label: "Expos", keywords: ["exposition", "expo"] },
+  { id: "musee", label: "Musées", keywords: ["musée"] },
 ] as const;

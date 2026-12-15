@@ -7,7 +7,7 @@ Le voyage est déjà une URL permanente Supabase (`/{uuid}/reserver` ; l'ancien 
 ## UI — `src/components/SaveBundleModal.tsx`
 
 Popup « Partager mon voyage », ouverte par le bouton **« Partager mon voyage »** (`trip/ShareTripButton.tsx`) placé en haut de Ton voyage (à côté de « Modifier la recherche ») et en haut de Réserver (issue #267 ; il remplace l'ancien bouton flottant « Partager » en bas de Réserver). Elle ne s'ouvre plus toute seule : quelqu'un qui ouvre un lien partagé voit directement le voyage (ticket #141).
-- **Lien copiable** (« Copier le lien ») + **Partager** (`navigator.share`, mobile) + **QR code** à la demande (« Afficher le QR code », image `api.qrserver.com`, `<img>` simple, sans dépendance, avec la consigne « Scanne-le avec l'appareil photo du téléphone… »).
+- **Lien copiable** (« Copier le lien ») + **Partager** (`navigator.share`, mobile) + **QR code** à la demande (« Afficher le QR code », dessiné dans le navigateur par `uqr`, chargé à la demande : le lien permet de modifier le voyage, il ne part donc chez aucun tiers, avec la consigne « Scanne-le avec l'appareil photo du téléphone… »).
 - Le lien et le QR code encodent la même adresse publique : `{base}/{uuid}/reserver` (`tripShareLink`, `src/utils/share-link.ts`). `base` est `siteConfig.url` (`NEXT_PUBLIC_SITE_URL`) quand elle est configurée et n'est pas une adresse locale, sinon `window.location.origin` (`shareBaseUrl`). Avant l'issue #267, le lien venait toujours de `window.location.origin` : partagé depuis une preview Vercel protégée ou depuis `localhost`, le QR code scanné sur un autre téléphone ne s'ouvrait pas (« le QR code n'est plus valide »). L'e-mail utilise déjà `NEXT_PUBLIC_SITE_URL`.
 - **Télécharger le PDF** (ticket #150) : au clic, le navigateur génère un PDF A4 du voyage affiché et le télécharge (`voyage-<événement>.pdf`), depuis Ton voyage comme depuis Réserver. `@react-pdf/renderer` n'est chargé qu'à ce moment-là. Pendant la génération le bouton affiche « Préparation… » ; en cas d'échec, une ligne sous les boutons, le lien et l'e-mail restent utilisables.
 - Chaque action est mesurée dans PostHog avec l'étape (`step`) : ouverture, copie, partage natif, QR code affiché, PDF téléchargé, e-mail (voir [analytics.md](./analytics.md)).
@@ -22,7 +22,7 @@ Le document ([`src/components/pdf/BundlePdfDocument.tsx`](../../src/components/p
 
 ## Backend — `/api/bundles/[uuid]/save`
 
-`POST` : limite le débit (5 / 10 min par IP, 5 / h par adresse), valide l'email (regex), l'enregistre sur la ligne `bundles`, envoie le récapitulatif construit depuis `data`, retourne `{ ok, link, sent, failed }`.
+`POST` : limite le débit (5 / 10 min par IP, 5 / h par adresse, 150 / jour sur tout le site, `BUNDLES_DAILY_EMAIL_LIMIT`), vérifie l'origine, valide l'email (regex), l'enregistre sur la ligne `bundles` si elle n'en a pas encore, envoie le récapitulatif construit depuis `data` (noms et adresses réduits par `plainLabel` à une ligne de 120 caractères sans adresse web, car quiconque a le lien peut modifier le voyage), retourne `{ ok, link, sent, failed }`.
 
 ## Envoi email — `src/lib/email.ts`
 
