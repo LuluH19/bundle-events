@@ -23,7 +23,7 @@ Si `returnDateISO` est fourni, un mode ticketé devient un lien A/R (`roundTrip:
 - **Train** : `/api/booking/train?...&returnDate=YYYY-MM-DD` → Trainline `journeySearchType=return` + `inwardDate={retour}T08:00:00` + `inwardDateType=departAfter` (**vérifié**).
 - **Bus** : `/api/booking/bus?...&returnDate=YYYY-MM-DD` → FlixBus `backRideDate` en `DD.MM.YYYY` (**vérifié** : le shop ignore `returnDate` et ouvrait un aller simple).
 
-Dans `BookView`, un mode présent **dans les deux directions** est réservé une seule fois en A/R depuis la carte **Aller** (« Réserver sur Trainline », avec « Aller-retour » et le prix sur la ligne du dessous) ; la carte Retour indique alors « Inclus dans la réservation aller-retour ».
+Un mode présent **dans les deux directions** est réservé une seule fois en A/R depuis la carte **Aller** (« Réserver sur Trainline », avec « Aller-retour » et le prix sur la ligne du dessous) ; la carte Retour indique alors « Inclus dans la réservation aller-retour ». Cette règle vit dans `tripBookingLinks(trip)` (`src/utils/booking.ts`), avec le prix du bouton `bookingLinkPrice(option, link)` (fourchette pour une estimation, doublé pour un lien aller-retour ; le PDF y ajoute « A/R ») et son verbe `bookingLinkVerb` (« Itinéraire sur » pour Google Maps) : la page Réserver (`BookView`) et le PDF du voyage l'utilisent tous les deux.
 
 ## Pourquoi des proxys serveur pour train/bus
 

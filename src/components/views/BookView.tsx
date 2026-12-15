@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { captureEvent } from "@/src/lib/consent";
 import type { BookingKey, BookViewProps, HotelMapItem, RouteOption, TripSummary } from "@/src/types";
-import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/utils/booking";
+import { bookingLinkPrice, bookingLinkVerb, getHotelBookingLink, tripBookingLinks, type BookingLink } from "@/src/utils/booking";
 import { formatDay, toLocalIso } from "@/src/utils/date";
 import { MODE_COLOR, segmentColor } from "@/src/utils/constants/transport";
 import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
@@ -33,34 +33,6 @@ type LegItem = {
   includedInRoundTrip: boolean;
 };
 
-const TICKETED = new Set(["plane", "train", "bus"]);
-
-function legLinks(trip: TripSummary): { outbound: BookingLink[]; ret: BookingLink[]; roundTripModes: Set<string> } {
-  const { outbound, ret, departure, venue, checkin, returnDate, roundTrip } = trip;
-  if (!outbound) return { outbound: [], ret: [], roundTripModes: new Set() };
-  const retLinks = roundTrip && ret ? getBookingLinks(ret, venue, departure, returnDate) : [];
-  const retModes = new Set(retLinks.filter(l => l.provider !== "Google Maps").map(l => l.mode));
-  const combined =
-    roundTrip && ret ? getBookingLinks(outbound, departure, venue, checkin, { returnDateISO: returnDate }).filter((l) => l.roundTrip && retModes.has(l.mode)) : [];
-  const roundTripModes = new Set<string>(combined.map((l) => l.mode));
-  const single = getBookingLinks(outbound, departure, venue, checkin).filter((l) => !roundTripModes.has(l.mode));
-  return {
-    outbound: [...combined, ...single],
-    ret: retLinks.filter((l) => !roundTripModes.has(l.mode)),
-    roundTripModes,
-  };
-}
-
-function linkPriceLabel(option: RouteOption, link: BookingLink): string | null {
-  if (!TICKETED.has(link.mode)) return null;
-  const part = option.modeQuotes?.[link.mode as "plane" | "train" | "bus"];
-  if (!part) return null;
-  const approx = part.source !== "live" ? "≈ " : "";
-  const times = link.roundTrip ? 2 : 1;
-  if (part.source !== "live" && part.max != null && part.max > part.amount) return `${part.amount * times} à ${part.max * times} €`;
-  return `${approx}${part.amount * times} €`;
-}
-
 function ActionLinks({
   links,
   booked,
@@ -78,8 +50,8 @@ function ActionLinks({
     <>
       {links.map((l, i) => {
         const primary = i === 0 && !booked;
-        const verb = bookable || (l.provider !== "Google Maps" && TICKETED.has(l.mode)) ? (booked ? "Revoir sur" : "Réserver sur") : "Itinéraire sur";
-        const price = option ? linkPriceLabel(option, l) : null;
+        const verb = bookingLinkVerb(l, booked, bookable);
+        const price = option ? bookingLinkPrice(option, l, false) : null;
         const details = [l.roundTrip ? "Aller-retour" : null, price].filter(Boolean).join(" · ");
         return (
           <a
@@ -649,7 +621,7 @@ function scrollToCard(key: BookingKey) {
 }
 
 export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenPanel, onShare, onAddHotel, onRemoveHotel }: BookViewProps) {
-  const links = legLinks(trip);
+  const links = tripBookingLinks(trip);
   const legs: LegItem[] = [];
   if (trip.outbound) {
     legs.push({ key: "outbound", kind: "Aller", date: formatDay(trip.checkin), option: trip.outbound, links: links.outbound, includedInRoundTrip: false });
