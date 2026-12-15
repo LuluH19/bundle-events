@@ -63,7 +63,7 @@ export function isSameDayTrip(roundTrip: boolean, checkin: string, checkout: str
 export function addDaysIso(iso: string, days: number): string {
   const [y, m, d] = dateOnly(iso).split("-").map(Number);
   const date = new Date(Date.UTC(y, (m ?? 1) - 1, (d ?? 1) + days));
-  return date.toISOString().slice(0, 10);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 }
 
 export function toSncfDateTime(iso: string): string {

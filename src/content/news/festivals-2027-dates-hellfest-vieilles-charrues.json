@@ -1,54 +1,132 @@
 {
   "slug": "festivals-2027-dates-hellfest-vieilles-charrues",
-  "title": "Festivals 2027 : Hellfest et Vieilles Charrues, les dates connues",
-  "description": "Hellfest du 17 au 20 juin à Clisson, Vieilles Charrues du 15 au 18 juillet à Carhaix : les dates 2027 déjà annoncées et nos conseils pour y aller.",
+  "title": "Hellfest et Vieilles Charrues 2027 : dates, billets, accès",
+  "description": "Hellfest du 17 au 20 juin à Clisson, Vieilles Charrues du 15 au 18 juillet à Carhaix : dates, têtes d'affiche, billets encore en vente et accès en train.",
   "publishedAt": "2026-11-28",
+  "updatedAt": "2026-12-15",
   "author": "Équipe Bundle Events",
-  "tags": ["festivals 2027", "Hellfest", "Vieilles Charrues", "Clisson", "Carhaix", "transport festival"],
-  "lead": "L'été 2027 se prépare déjà. Deux des plus gros festivals de France ont annoncé leurs dates : le Hellfest en juin à Clisson, les Vieilles Charrues en juillet à Carhaix. Voici ce qu'on sait, et comment t'organiser pour y aller sans stress.",
+  "tags": [
+    "Hellfest 2027",
+    "Vieilles Charrues 2027",
+    "festivals 2027",
+    "billets Hellfest 2027",
+    "programmation Vieilles Charrues 2027",
+    "festival en train"
+  ],
+  "lead": "Le Hellfest 2027 a lieu du 17 au 20 juin à Clisson, les Vieilles Charrues du 15 au 18 juillet à Carhaix. Au 15 décembre 2026, les pass 4 jours du Hellfest sont épuisés, comme les billets du jeudi aux Vieilles Charrues. Voici ce qui reste à acheter, qui joue et comment y aller.",
+  "cover": {
+    "src": "/images/news/foule-concert-festival.jpg",
+    "alt": "Foule de dos, bras levés, devant une scène de concert éclairée en orange",
+    "width": 1600,
+    "height": 900,
+    "caption": "Image d’illustration : le public pendant un concert."
+  },
   "blocks": [
-    { "type": "h2", "text": "Hellfest 2027 : du 17 au 20 juin à Clisson" },
     {
-      "type": "p",
-      "text": "Le Hellfest fêtera sa 20e édition du jeudi 17 au dimanche 20 juin 2027 à Clisson, en Loire-Atlantique. Pour cet anniversaire, Sortiraparis annonce plus de 300 groupes répartis sur 10 scènes."
+      "type": "h2",
+      "text": "Quelles sont les dates du Hellfest 2027 ?"
     },
     {
       "type": "p",
-      "text": "Côté billets, la FAQ officielle du festival indique que tous les pass 4 jours sont déjà épuisés et renvoie vers la revente officielle. Les pass 1 jour doivent être mis en vente au premier trimestre 2027, uniquement sur la billetterie officielle : méfie-toi des sites de revente non officiels."
+      "text": "Le Hellfest fête sa 20e édition du jeudi 17 au dimanche 20 juin 2027 à Clisson, en Loire-Atlantique. D'après JDS, l'affiche dévoilée le 26 novembre compte 308 groupes sur 10 scènes. Blink-182 est annoncé le jeudi, Gojira et Evanescence le dimanche. Faith No More, The Prodigy et Judas Priest sont aussi au programme."
     },
-    { "type": "h2", "text": "Vieilles Charrues 2027 : du 15 au 18 juillet à Carhaix" },
+    {
+      "type": "h2",
+      "text": "Peut-on encore acheter des billets pour le Hellfest 2027 ?"
+    },
     {
       "type": "p",
-      "text": "Les Vieilles Charrues reviennent pour leur 35e édition du jeudi 15 au dimanche 18 juillet 2027, sur le site de Kerampuilh à Carhaix, dans le Finistère. Ces dates sont reprises par plusieurs calendriers de festivals. D'après Sortiraparis, Muse et Angèle font partie des premiers noms annoncés : vérifie la programmation complète sur le site officiel du festival."
+      "text": "Le festival indique que tous les pass 4 jours sont vendus, y compris ceux de l'Extreme Zone. Il reste deux solutions officielles :"
     },
-    { "type": "h2", "text": "Comment s'y rendre sans galérer" },
     {
       "type": "ul",
       "items": [
-        "Pour le Hellfest, le plus simple est souvent de passer par Nantes, à une trentaine de kilomètres de Clisson, puis de finir en TER.",
-        "Pour les Vieilles Charrues, Carhaix se rejoint en train via Guingamp ; les liaisons des jours de festival se remplissent vite.",
-        "Les hébergements autour des sites partent des mois à l'avance : loger dans une grande ville voisine et faire l'aller-retour chaque jour est souvent plus facile.",
+        "La revente officielle, uniquement sur tickets.hellfest.fr.",
+        "Les pass 1 jour, que le festival mettra en vente au premier trimestre 2027. La date exacte n'est pas encore annoncée."
+      ]
+    },
+    {
+      "type": "h2",
+      "text": "Vieilles Charrues 2027 : quelles dates et qui joue quel jour ?"
+    },
+    {
+      "type": "p",
+      "text": "La 35e édition se tient du jeudi 15 au dimanche 18 juillet 2027 sur le site de Kerampuilh à Carhaix, dans le Finistère. Voici les principaux noms annoncés début décembre par JDS et Jaimeradio. D'autres artistes doivent s'ajouter."
+    },
+    {
+      "type": "ul",
+      "items": [
+        "Jeudi 15 juillet : Muse, MC Solaar avec Youssoupha.",
+        "Vendredi 16 juillet : Angèle, Ben Harper & The Innocent Criminals.",
+        "Samedi 17 juillet : Theodora, Kraftwerk, SDM, Jain.",
+        "Dimanche 18 juillet : Placebo, Vianney, Suzanne Vega."
+      ]
+    },
+    {
+      "type": "h2",
+      "text": "Quels billets restent en vente pour les Vieilles Charrues ?"
+    },
+    {
+      "type": "p",
+      "text": "Les billets du jeudi sont épuisés, selon la billetterie officielle. Elle a annoncé pour le 4 décembre à 13 h la vente des billets du vendredi, du samedi et du dimanche, et des pass 3 et 4 jours. Au 15 décembre, elle affiche des tarifs à partir de 53 € pour un jour et de 147 € pour trois jours. Le pass 4 jours débute à 199 € selon JDS et Jaimeradio. Vérifie les places restantes sur vieillescharrues.asso.fr."
+    },
+    {
+      "type": "h2",
+      "text": "Comment aller au Hellfest et aux Vieilles Charrues en train ?"
+    },
+    {
+      "type": "ul",
+      "items": [
+        "Pour le Hellfest, passe par Nantes : Clisson est à une trentaine de kilomètres, soit environ 20 minutes de TER selon La Belle Bretagne.",
+        "Pour les Vieilles Charrues, vise Guingamp, Morlaix ou Quimper, puis termine en navette ou en car. Les navettes 2027 ne sont pas encore annoncées.",
+        "Les hébergements proches des sites partent des mois à l'avance. Loger dans une ville voisine est souvent plus facile.",
         "Réserve l'aller et le retour en même temps, dès l'ouverture des ventes de train pour l'été."
       ]
     },
-    { "type": "h2", "text": "Préparer ton voyage avec Bundle Events" },
+    {
+      "type": "h2",
+      "text": "Préparer ton voyage avec Bundle Events"
+    },
     {
       "type": "p",
       "text": "Sur Bundle Events, indique d'où tu pars, le lieu du festival et tes dates : on te propose un trajet de porte à porte, un hôtel près du site et le retour, au même endroit. Tu peux ensuite partager le voyage avec ta bande en un lien."
     }
   ],
   "sources": [
-    { "title": "Tickets Hellfest 2027 (FAQ)", "publisher": "Hellfest", "url": "https://hellfest.fr/en/faq/tickets-hellfest-2027" },
     {
-      "title": "Hellfest 2027 : nouvelles scènes, prix du pass 4 jours, premiers détails de la 20e édition",
-      "publisher": "Sortiraparis",
-      "url": "https://www.sortiraparis.com/en/getaways-from-paris/northwest/articles/347744-hellfest-2027-new-stages-4-day-pass-price-first-details-around-the-20th-edition"
+      "title": "Billetterie - Hellfest 2027",
+      "publisher": "Hellfest",
+      "url": "https://hellfest.fr/infos-pratiques/billetterie-hellfest-2027"
     },
     {
-      "title": "Les Vieilles Charrues : les dates de l'édition 2027",
-      "publisher": "Sortiraparis",
-      "url": "https://www.sortiraparis.com/en/getaways-from-paris/northwest/articles/50235-les-vieilles-charrues-here-are-the-dates-for-the-2027-edition"
+      "title": "Billetterie",
+      "publisher": "Festival des Vieilles Charrues",
+      "url": "https://www.vieillescharrues.asso.fr/billetterie/"
     },
-    { "title": "Festivals et grands événements 2027 en France : calendrier", "publisher": "Allovoyages", "url": "https://allovoyages.fr/mags/festivals-2027-calendrier/" }
+    {
+      "title": "Hellfest 2027 : Gojira, Blink-182, Evanescence… une programmation XXL dévoilée et de nouvelles places annoncées",
+      "publisher": "JDS",
+      "url": "https://www.jds.fr/actu/hellfest-2027-gojira-blink-182-evanescence-une-programmation-xxl-devoilee-et-de-nouvelles-places-annoncees-1864932_A"
+    },
+    {
+      "title": "Vieilles Charrues 2027 : Placebo, Theodora, Kraftwerk, Vianney… 21 nouveaux artistes rejoignent Muse et Angèle",
+      "publisher": "JDS",
+      "url": "https://www.jds.fr/carhaix-plouguer/actu/vieilles-charrues-2027-placebo-theodora-kraftwerk-vianney-21-nouveaux-artistes-rejoignent-muse-et-angele-1875305_A"
+    },
+    {
+      "title": "Vieilles Charrues 2027 : 21 nouveaux artistes et billetterie le 4 décembre",
+      "publisher": "Jaimeradio",
+      "url": "https://www.jaimeradio.fr/2026/12/02/vieilles-charrues-2027-nouveaux-artistes-billetterie/"
+    },
+    {
+      "title": "Hellfest 2027 : la programmation complète jour par jour",
+      "publisher": "La Belle Bretagne",
+      "url": "https://labellebretagne.bzh/journal/hellfest-2027-programmation-annonce-26-novembre"
+    },
+    {
+      "title": "Vieilles Charrues 2027 : Muse, Angèle, billets et camping",
+      "publisher": "Allovoyages",
+      "url": "https://allovoyages.fr/mags/vieilles-charrues-2027/"
+    }
   ]
 }

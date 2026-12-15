@@ -124,7 +124,7 @@ export function HomeAddressModal({ open, current, onClose }: HomeAddressModalPro
             aria-controls="home-address-list"
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Numéro, rue, ville"
-            className="rounded-xl border border-line bg-white px-4 py-3.5 text-[15px] text-ink transition-colors focus:border-billet"
+            className="rounded-xl border border-line bg-white px-4 py-3.5 text-[16px] text-ink md:text-[15px] transition-colors focus:border-billet"
           />
         )}
         {showList && (

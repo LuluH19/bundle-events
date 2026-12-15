@@ -17,7 +17,7 @@ vi.mock("@/src/lib/supabase/server", () => ({
       },
       update: (row: unknown) => {
         db.update(row);
-        return { eq: () => ({ select: async () => ({ data: [{ uuid: UUID }], error: null }) }) };
+        return { eq: () => ({ or: () => ({ select: async () => ({ data: [{ uuid: UUID }], error: null }) }) }) };
       },
     }),
   }),
@@ -138,7 +138,7 @@ describe("bundles API limits", () => {
   it("creates a valid bundle", async () => {
     const res = await post(JSON.stringify({ data: snapshot }));
     expect(res.status).toBe(201);
-    expect(db.insert).toHaveBeenCalledWith({ data: snapshot, user_id: null });
+    expect(db.insert).toHaveBeenCalledWith({ data: { ...snapshot, savedAt: expect.any(Number) }, user_id: null });
   });
 
   it("answers 400 and writes nothing for invalid data", async () => {
@@ -174,6 +174,6 @@ describe("bundles API limits", () => {
 
   it("still saves the autosave PATCH", async () => {
     expect((await patch(JSON.stringify({ data: snapshot }))).status).toBe(200);
-    expect(db.update).toHaveBeenCalledWith({ data: snapshot });
+    expect(db.update).toHaveBeenCalledWith({ data: { ...snapshot, savedAt: expect.any(Number) } });
   });
 });

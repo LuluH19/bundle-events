@@ -472,6 +472,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
           >
             <SearchField
               id="departure"
+              personal
               label="Tu pars d'où ?"
               icon={<IconPin size={18} />}
               placeholder="Adresse, gare ou ville"

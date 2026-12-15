@@ -47,3 +47,10 @@ next-env.d.ts
 
 # lighthouse ci
 /.lighthouseci/
+
+# Local exports (compressed deployment fallback is versioned)
+src/data/eventMock.json
+src/data/eventIndex.json
+src/data/*.tmp
+src/data/*.previous
+__pycache__/

@@ -55,6 +55,23 @@ export interface TripRecap {
 const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const euros = (n: number) => `${Math.round(n)} €`;
 
+const MAX_LABEL = 120;
+
+/**
+ * Names and addresses come from the stored trip, which anyone with the link can edit. One short line
+ * without a clickable web address: the recap must not carry a stranger's message from our domain.
+ */
+export function plainLabel(value: string | null | undefined): string {
+  const line = (value ?? "")
+    .replace(/[\s\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]+/g, " ")
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S*/gi, "")
+    .replace(/\bwww\.\S*/gi, "")
+    .replace(/([\p{L}\p{N}-])\.(?=\p{L})/gu, "$1. ")
+    .replace(/ {2,}/g, " ")
+    .trim();
+  return line.length > MAX_LABEL ? `${line.slice(0, MAX_LABEL - 1).trimEnd()}…` : line;
+}
+
 function quoteLabel(option: RouteOption): string {
   const quote: PriceQuote | undefined = option.quote;
   if (!quote) return option.price > 0 ? `≈ ${euros(option.price)}` : "";
@@ -82,8 +99,8 @@ function buildLeg(
   return {
     title,
     day: capitalize(formatDay(date)),
-    from: from?.name ?? "",
-    to: to?.name ?? "",
+    from: plainLabel(from?.name),
+    to: plainLabel(to?.name),
     summary: `${modeSummary(option)} · ${transferLabel(option)}`,
     departure,
     arrival,
@@ -126,14 +143,14 @@ export function buildTripRecap(snap: BundleSnapshot, siteUrl: string, uuid: stri
   return {
     siteUrl: site,
     tripLink: `${site}/${uuid}/reserver`,
-    eventName: venue?.name ?? "Ton événement",
-    eventAddress: venue?.address ?? "",
+    eventName: plainLabel(venue?.name) || "Ton événement",
+    eventAddress: plainLabel(venue?.address),
     dateLabel,
     legs,
     hotel: hotel
       ? {
-          name: hotel.name,
-          place: hotel.locationName,
+          name: plainLabel(hotel.name),
+          place: plainLabel(hotel.locationName),
           stay: `${nights} nuit${nights > 1 ? "s" : ""}, du ${formatDay(checkin)} au ${formatDay(stayCheckout)}`,
           price: hotel.pricePerNight ? `${euros(hotel.pricePerNight * nights)} (${euros(hotel.pricePerNight)} la nuit)` : "Prix à voir sur Booking.com",
           link: getHotelBookingLink(hotel, checkin, stayCheckout),

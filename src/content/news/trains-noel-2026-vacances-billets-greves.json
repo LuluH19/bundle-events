@@ -1,28 +1,66 @@
 {
   "slug": "trains-noel-2026-vacances-billets-greves",
-  "title": "Trains de Noël 2026 : vacances, billets et grèves, le point",
-  "description": "Vacances du 19 décembre au 4 janvier, billets SNCF en vente depuis le 30 septembre, préavis de grève : ce qu'il faut savoir avant tes sorties des fêtes.",
+  "title": "Trains de Noël 2026 : dates, billets et grève SNCF",
+  "description": "Grève SNCF à Noël 2026, dates des vacances du 19 décembre au 4 janvier, billets de train : le point au 15 décembre pour tes sorties des fêtes.",
   "publishedAt": "2026-11-28",
+  "updatedAt": "2026-12-15",
   "author": "Équipe Bundle Events",
-  "tags": ["vacances de Noël 2026", "SNCF", "billets de train", "grève SNCF", "concert fin d'année"],
-  "lead": "Un concert, un match ou un festival d'hiver pendant les fêtes ? Les vacances de Noël approchent et les trains vont être pleins. Dates des vacances, ouverture des ventes et risque de grève : on fait le point au 28 novembre 2026.",
+  "tags": [
+    "grève SNCF Noël 2026",
+    "trains de Noël 2026",
+    "vacances de Noël 2026",
+    "billets de train Noël",
+    "SNCF décembre 2026"
+  ],
+  "lead": "Au 15 décembre 2026, d'après la presse, aucun appel national à la grève ne vise la SNCF pendant les vacances de Noël, du 19 décembre au 4 janvier. Les billets sont en vente depuis le 30 septembre. Voici comment organiser ton concert ou ton match pendant les fêtes.",
+  "cover": {
+    "src": "/images/news/tgv-inoui-ouigo-gare-rennes.jpg",
+    "alt": "Un TGV Inoui et un TGV Ouigo côte à côte à quai en gare de Rennes",
+    "width": 1600,
+    "height": 900,
+    "caption": "TGV Inoui et Ouigo en gare de Rennes."
+  },
   "blocks": [
-    { "type": "h2", "text": "Quelles sont les dates des vacances de Noël 2026 ?" },
+    {
+      "type": "h2",
+      "text": "Y a-t-il une grève SNCF pendant les vacances de Noël 2026 ?"
+    },
+    {
+      "type": "p",
+      "text": "Aucun appel national n'est annoncé à ce jour. Le préavis national de la CGT-Cheminots court jusqu'au 15 décembre, avant le début des vacances. Celui de SUD-Rail sur le TGV Sud-Est s'est terminé le 14 décembre, selon MisterTravel."
+    },
+    {
+      "type": "p",
+      "text": "Un nouveau préavis doit être déposé au moins cinq jours francs avant une grève. La situation peut donc encore changer : vérifie ton train la veille et le matin du départ."
+    },
+    {
+      "type": "h2",
+      "text": "Quelles sont les dates des vacances de Noël 2026 ?"
+    },
     {
       "type": "p",
       "text": "En France métropolitaine, les vacances de Noël vont du samedi 19 décembre 2026 au lundi 4 janvier 2027, jour de la reprise des cours. Les dates sont les mêmes pour les zones A, B et C : les départs se concentreront donc sur les mêmes week-ends dans tout le pays."
     },
-    { "type": "h2", "text": "Les billets de train sont en vente depuis le 30 septembre" },
+    {
+      "type": "h2",
+      "text": "Quand acheter ses billets de train pour Noël ?"
+    },
     {
       "type": "p",
       "text": "SNCF Voyageurs a ouvert le 30 septembre 2026 les ventes de TGV INOUI, OUIGO et Intercités pour les trajets du 13 décembre 2026 au 6 janvier 2027. Pour OUIGO, la réservation est même ouverte jusqu'au 2 juillet 2027. Les trains des week-ends autour de Noël et du jour de l'An partent en premier : si ton événement tombe pendant les fêtes, n'attends pas."
     },
-    { "type": "h2", "text": "Faut-il craindre une grève pendant les fêtes ?" },
+    {
+      "type": "h2",
+      "text": "Que faire si ton train est annulé ou en retard ?"
+    },
     {
       "type": "p",
-      "text": "À la date de publication, d'après la presse, aucun appel national à la grève ne vise la SNCF pendant les vacances de Noël. Un préavis de la CGT-Cheminots court jusqu'au 15 décembre, avant le début des vacances. La situation peut évoluer : vérifie l'état du trafic la veille de ton départ."
+      "text": "Si ton train est annulé, ou retardé de plus d'une heure au départ, tu peux choisir un autre train sans frais ou te faire rembourser le billet, rappelle Actu Alt Plus en citant service-public.fr. Garde ton billet et tes justificatifs jusqu'à la réponse du transporteur."
     },
-    { "type": "h2", "text": "Nos conseils pour un concert ou un match pendant les fêtes" },
+    {
+      "type": "h2",
+      "text": "Nos conseils pour un concert ou un match pendant les fêtes"
+    },
     {
       "type": "ul",
       "items": [
@@ -32,7 +70,10 @@
         "Partage ton voyage avec tes amis pour réserver les mêmes trains."
       ]
     },
-    { "type": "h2", "text": "Préparer ton voyage avec Bundle Events" },
+    {
+      "type": "h2",
+      "text": "Préparer ton voyage avec Bundle Events"
+    },
     {
       "type": "p",
       "text": "Sur Bundle Events, une seule recherche te propose le trajet de porte à porte, un hôtel près de la salle et le retour. Chaque bouton « Réserver » ouvre directement le site du transporteur ou de l'hôtel, prérempli avec tes dates."
@@ -44,16 +85,25 @@
       "publisher": "SNCF Voyageurs",
       "url": "https://www.sncf-voyageurs.com/fr/voyagez-avec-nous/en-france/actualites/reservez-vos-billets-pour-les-fetes-de-fin-dannee/"
     },
-    { "title": "Vacances scolaires : calendrier 2026-2027", "publisher": "Onisep", "url": "https://www.onisep.fr/vacances-scolaires-calendrier-2026-2027" },
+    {
+      "title": "Vacances scolaires : calendrier 2026-2027",
+      "publisher": "Onisep",
+      "url": "https://www.onisep.fr/vacances-scolaires-calendrier-2026-2027"
+    },
     {
       "title": "Calendrier des vacances scolaires 2026-2027 en France métropolitaine",
       "publisher": "franceinfo",
       "url": "https://www.franceinfo.fr/societe/education/scolarite/calendrier-des-vacances-scolaires/calendrier-2026-2027-en-france-metropolitaine/"
     },
     {
-      "title": "Grève SNCF décembre 2026 : aucun appel après le 17 novembre",
+      "title": "Prochaine grève SNCF : décembre et Noël 2026",
       "publisher": "Actu Alt Plus",
       "url": "https://www.actu-alt-plus.com/idees-solutions/prochaine-greve-sncf-decembre-2026-noel-preavis/42679/"
+    },
+    {
+      "title": "Transports de la semaine : grève chez Chiltern au Royaume-Uni, fin du préavis SUD-Rail et vigilance hivernale",
+      "publisher": "MisterTravel",
+      "url": "https://mistertravel.news/2026/12/14/transports-semaine-chiltern-fin-preavis-sud-rail-hiver/"
     }
   ]
 }

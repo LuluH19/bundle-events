@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { captureEvent } from "@/src/lib/consent";
 import type { BookingKey, BookViewProps, HotelMapItem, RouteOption, TripSummary } from "@/src/types";
-import { getBookingLinks, getHotelBookingLink, type BookingLink } from "@/src/utils/booking";
+import { bookingLinkPrice, bookingLinkVerb, getHotelBookingLink, tripBookingLinks, type BookingLink } from "@/src/utils/booking";
 import { formatDay, toLocalIso } from "@/src/utils/date";
 import { MODE_COLOR, segmentColor } from "@/src/utils/constants/transport";
 import { getHotelDistance, walkingMinutes } from "@/src/utils/hotel";
@@ -33,35 +33,6 @@ type LegItem = {
   includedInRoundTrip: boolean;
 };
 
-const TICKETED = new Set(["plane", "train", "bus"]);
-
-function legLinks(trip: TripSummary): { outbound: BookingLink[]; ret: BookingLink[]; roundTripModes: Set<string> } {
-  const { outbound, ret, departure, venue, checkin, returnDate, roundTrip } = trip;
-  if (!outbound) return { outbound: [], ret: [], roundTripModes: new Set() };
-  const retLinks = roundTrip && ret ? getBookingLinks(ret, venue, departure, returnDate) : [];
-  const retModes = new Set(retLinks.filter(l => l.provider !== "Google Maps").map(l => l.mode));
-  const combined =
-    roundTrip && ret ? getBookingLinks(outbound, departure, venue, checkin, { returnDateISO: returnDate }).filter((l) => l.roundTrip && retModes.has(l.mode)) : [];
-  const roundTripModes = new Set<string>(combined.map((l) => l.mode));
-  const single = getBookingLinks(outbound, departure, venue, checkin).filter((l) => !roundTripModes.has(l.mode));
-  return {
-    outbound: [...combined, ...single],
-    ret: retLinks.filter((l) => !roundTripModes.has(l.mode)),
-    roundTripModes,
-  };
-}
-
-function linkPriceLabel(option: RouteOption, link: BookingLink): string | null {
-  if (!TICKETED.has(link.mode)) return null;
-  const part = option.modeQuotes?.[link.mode as "plane" | "train" | "bus"];
-  if (!part) return null;
-  const approx = part.source !== "live" ? "≈ " : "";
-  const times = link.roundTrip ? 2 : 1;
-  const suffix = link.roundTrip ? " € A/R" : " €";
-  if (part.source !== "live" && part.max != null && part.max > part.amount) return `${part.amount * times} à ${part.max * times}${suffix}`;
-  return `${approx}${part.amount * times}${suffix}`;
-}
-
 function ActionLinks({
   links,
   booked,
@@ -79,8 +50,9 @@ function ActionLinks({
     <>
       {links.map((l, i) => {
         const primary = i === 0 && !booked;
-        const verb = bookable || (l.provider !== "Google Maps" && TICKETED.has(l.mode)) ? (booked ? "Revoir sur" : "Réserver sur") : "Itinéraire sur";
-        const price = option ? linkPriceLabel(option, l) : null;
+        const verb = bookingLinkVerb(l, booked, bookable);
+        const price = option ? bookingLinkPrice(option, l, false) : null;
+        const details = [l.roundTrip ? "Aller-retour" : null, price].filter(Boolean).join(" · ");
         return (
           <a
             key={`${l.provider}-${l.mode}`}
@@ -88,14 +60,13 @@ function ActionLinks({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => onOpened(l)}
-            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-center text-[15px] font-bold transition-colors ${primary ? "bg-billet text-white hover:bg-billet-600" : "bg-white text-ink ring-1 ring-inset ring-line hover:bg-mist"
+            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-[15px] font-bold transition-colors ${primary ? "bg-billet text-white hover:bg-billet-600" : "bg-white text-ink ring-1 ring-inset ring-line hover:bg-mist"
               }`}
           >
-            <span className="min-w-0 flex-1 text-left">
-              {verb} {l.provider}
-              {l.roundTrip ? " (aller-retour)" : ""}
+            <span className="min-w-0 flex-1 text-left leading-snug">
+              {verb} {l.provider}{" "}
+              {details ? <span className="block text-[13px] font-semibold tabular-nums">{details}</span> : null}
             </span>
-            {price ? <span className="shrink-0 tabular-nums opacity-90">{price}</span> : null}
             <IconExternal size={15} className="shrink-0" />
           </a>
         );
@@ -178,7 +149,7 @@ function CardTop({
           <IconCheck size={13} /> Réservé
         </span>
       ) : (
-        <button type="button" onClick={onEdit} className="text-[14px] font-semibold text-ink underline underline-offset-4">
+        <button type="button" onClick={onEdit} className="-my-2 py-2 text-[14px] font-semibold text-ink underline underline-offset-4">
           Modifier
         </button>
       )}
@@ -364,7 +335,7 @@ function HotelCard({
           />
           <BookedToggle booked={booked} onToggle={onToggle} />
           {onRemove && (
-            <button type="button" onClick={onRemove} className="justify-self-start text-[14px] font-semibold text-slate-500 underline underline-offset-4">
+            <button type="button" onClick={onRemove} className="justify-self-start py-1.5 text-[14px] font-semibold text-slate-500 underline underline-offset-4">
               Retirer l&apos;hôtel
             </button>
           )}
@@ -399,14 +370,14 @@ function EventCard({ trip, onEditDates, wide }: { trip: TripSummary; onEditDates
       <div className="relative grid gap-1.5">
         <span className="eyebrow text-white/70">L&apos;événement</span>
         <h2 className="font-display text-[24px] font-extrabold leading-tight">{trip.venue?.name ?? "Ton événement"}</h2>
-        <p className="text-[14px] text-white/75">
+        <p className="ph-no-capture text-[14px] text-white/75">
           {trip.dateLabel} · depuis {trip.departure?.name ?? "ton départ"}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-semibold ring-1 ring-white/30">
             {trip.preference ? `Ton choix : ${PREFERENCE_LABEL[trip.preference].toLowerCase()}` : "Choix personnalisé"}
           </span>
-          <button type="button" onClick={onEditDates} className="text-[14px] font-semibold underline underline-offset-4">
+          <button type="button" onClick={onEditDates} className="-my-1.5 py-1.5 text-[14px] font-semibold underline underline-offset-4">
             Modifier les dates
           </button>
         </div>
@@ -650,7 +621,7 @@ function scrollToCard(key: BookingKey) {
 }
 
 export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenPanel, onShare, onAddHotel, onRemoveHotel }: BookViewProps) {
-  const links = legLinks(trip);
+  const links = tripBookingLinks(trip);
   const legs: LegItem[] = [];
   if (trip.outbound) {
     legs.push({ key: "outbound", kind: "Aller", date: formatDay(trip.checkin), option: trip.outbound, links: links.outbound, includedInRoundTrip: false });
