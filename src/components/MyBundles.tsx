@@ -43,7 +43,7 @@ function BundleCard({ bundle }: { bundle: BundleSummary }) {
         {departure && (
           <span className="flex items-center gap-2 text-[13px] text-slate-500">
             <IconPin size={14} className="shrink-0" />
-            <span className="truncate">Depuis {departure.name}</span>
+            <span className="ph-no-capture truncate">Depuis {departure.name}</span>
           </span>
         )}
         {dates && (

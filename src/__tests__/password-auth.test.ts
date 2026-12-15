@@ -43,6 +43,15 @@ vi.mock("@/src/lib/supabase/session", () => ({
 
 import { resetRateLimits } from "@/src/lib/rate-limit";
 import { checkPassword, isSamePassword, isStrongPassword, passwordScore } from "@/src/utils/password";
+const { afterTasks } = vi.hoisted(() => ({ afterTasks: [] as (() => Promise<void>)[] }));
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: (task: () => Promise<void>) => afterTasks.push(task),
+}));
+async function runAfterTasks() {
+  for (const task of afterTasks.splice(0)) await task();
+}
+
 import { POST as signup } from "@/src/app/api/auth/signup/route";
 import { POST as complete } from "@/src/app/api/auth/signup/complete/route";
 import { POST as login } from "@/src/app/api/auth/login/route";
@@ -187,10 +196,14 @@ describe("POST /api/auth/login", () => {
 describe("password reset", () => {
   it("answers ok whether the account exists or not", async () => {
     expect(await (await forgot(req("/api/auth/password/forgot", { email: "lea@exemple.fr" }))).json()).toEqual({ ok: true });
+    // The answer left before any email work: its duration does not reveal the account.
+    expect(generateLink).not.toHaveBeenCalled();
+    await runAfterTasks();
     expect(sendAuthEmail).toHaveBeenCalledWith("lea@exemple.fr", "reset", expect.stringContaining("/connexion/nouveau-mot-de-passe?jeton="));
     sendAuthEmail.mockClear();
     state.recoveryUserExists = false;
     expect(await (await forgot(req("/api/auth/password/forgot", { email: "ghost@exemple.fr" }))).json()).toEqual({ ok: true });
+    await runAfterTasks();
     expect(sendAuthEmail).not.toHaveBeenCalled();
   });
 

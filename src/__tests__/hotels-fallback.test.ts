@@ -46,17 +46,17 @@ describe("/api/hotels/search fallback chain", () => {
 
   it("returns LiteAPI hotels sorted by price", async () => {
     liteapiSearch.mockResolvedValue([hotel("b", 120), hotel("a", 80)]);
-    const res = await search("2026-12-10", "2026-12-11");
+    const res = await search("2098-12-10", "2098-12-11");
     expect(res.headers.get("X-Data-Source")).toBe("liteapi");
     expect((await res.json()).map((h: HotelMapItem) => h.id)).toEqual(["a", "b"]);
   });
 
   it("falls back to hotels seen around the venue for other dates, without prices", async () => {
     liteapiSearch.mockResolvedValueOnce([hotel("a", 80)]);
-    await search("2026-12-10", "2026-12-11");
+    await search("2098-12-10", "2098-12-11");
 
     liteapiSearch.mockRejectedValue(new Error("LiteAPI 429"));
-    const res = await search("2027-01-05", "2027-01-06");
+    const res = await search("2099-01-05", "2099-01-06");
     expect(res.headers.get("X-Data-Source")).toBe("liteapi-venue");
     const body = await res.json();
     expect(body).toHaveLength(1);
@@ -64,10 +64,16 @@ describe("/api/hotels/search fallback chain", () => {
     expect(overpassSearch).not.toHaveBeenCalled();
   });
 
+  it("asks LiteAPI nothing for past nights", async () => {
+    overpassSearch.mockResolvedValue([hotel("osm-1")]);
+    expect((await search("2020-01-01", "2020-01-02")).headers.get("X-Data-Source")).toBe("overpass");
+    expect(liteapiSearch).not.toHaveBeenCalled();
+  });
+
   it("falls back to OpenStreetMap when LiteAPI never answered for this venue", async () => {
     liteapiSearch.mockRejectedValue(new Error("LiteAPI 500"));
     overpassSearch.mockResolvedValue([hotel("osm-1")]);
-    const res = await search("2026-12-10", "2026-12-11");
+    const res = await search("2098-12-10", "2098-12-11");
     expect(res.headers.get("X-Data-Source")).toBe("overpass");
     expect(overpassSearch).toHaveBeenCalledWith(expect.objectContaining({ radiusKm: "5" }));
   });
@@ -75,7 +81,7 @@ describe("/api/hotels/search fallback chain", () => {
   it("returns an empty list when every source fails", async () => {
     liteapiSearch.mockRejectedValue(new Error("down"));
     overpassSearch.mockRejectedValue(new Error("down"));
-    const res = await search("2026-12-10", "2026-12-11");
+    const res = await search("2098-12-10", "2098-12-11");
     expect(res.status).toBe(200);
     expect(res.headers.get("X-Data-Source")).toBe("none");
     expect(await res.json()).toEqual([]);

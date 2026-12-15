@@ -98,7 +98,7 @@ function HomeSection({ user }: { user: SessionUser }) {
   return (
     <Section icon={<IconHome size={18} />} title="Adresse de domicile" lead="Facultative. Elle remplit ton point de départ à chaque nouvelle recherche.">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="ph-no-capture min-w-0 flex-1">
           {home ? (
             <>
               <p className="truncate text-[15px] font-semibold text-ink">{home.label}</p>

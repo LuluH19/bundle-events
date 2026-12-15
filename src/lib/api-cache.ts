@@ -184,6 +184,11 @@ async function gate(provider: ApiProvider): Promise<ApiDegradedReason | null> {
   return used != null && used > limit ? "quota" : null;
 }
 
+/** Counts an extra upstream call made inside a `fetcher` (`cached()` only counts one per miss). */
+export function countUpstreamCall(provider: ApiProvider): void {
+  void countUsage(provider);
+}
+
 function recordFailure(provider: ApiProvider) {
   const b = breakers.get(provider) ?? { failures: 0, openUntil: 0 };
   b.failures += 1;

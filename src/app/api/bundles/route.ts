@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/src/lib/supabase/session";
 import { flushPostHogLogs, logBundleCreated } from "@/src/lib/posthog-logs";
 import { allowRequest, clientIp, underDailyLimit } from "@/src/lib/rate-limit";
 import { bundlesConfig } from "@/src/config";
-import { validateBundleData } from "@/src/utils/bundle-validation";
+import { normalizeSavedAt, validateBundleData } from "@/src/utils/bundle-validation";
 import { readJsonBody } from "@/src/utils/request-body";
 
 const tooMany = () => Response.json({ error: "Too many bundles created, try again later" }, { status: 429 });
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   const supabase = getSupabaseAdmin();
   const { data: row, error } = await supabase
     .from("bundles")
-    .insert({ data: valid.data, user_id: user?.id ?? null })
+    .insert({ data: { ...valid.data, savedAt: normalizeSavedAt(valid.data.savedAt, Date.now()) }, user_id: user?.id ?? null })
     .select("uuid")
     .single();
 
