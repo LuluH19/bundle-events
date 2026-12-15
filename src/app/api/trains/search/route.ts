@@ -4,6 +4,7 @@ import { formatSncfDate, toSncfDateTime } from "@/src/utils/date";
 import { apiCacheConfig, sncfConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
 import { sncfFare, sncfPlatform, sncfTrainName, sncfTrainNumber, sncfTrainType } from "@/src/utils/sncf-display";
+import { isStopAreaId } from "@/src/utils/sncf-id";
 
 export async function GET(request: NextRequest) {
   const fromId = request.nextUrl.searchParams.get("from");
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
   const datetime = request.nextUrl.searchParams.get("datetime");
   const represents = request.nextUrl.searchParams.get("represents") === "arrival" ? "arrival" : "departure";
 
-  if (!fromId || !toId) {
+  if (!isStopAreaId(fromId) || !isStopAreaId(toId)) {
     return Response.json({ error: "from and to SNCF stop_area IDs required" }, { status: 400 });
   }
 

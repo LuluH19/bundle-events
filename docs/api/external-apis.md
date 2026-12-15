@@ -29,7 +29,6 @@
 | **Google Maps** | Itinéraires voiture/marche + replis transit | `utils/booking.ts`, routes booking |
 | **Supabase** | Persistance des bundles | `lib/supabase/server.ts`, `/api/bundles/*` |
 | **Brevo** | Emailing | `lib/email.ts` |
-| **api.qrserver.com** | QR code du lien | `SaveBundleModal.tsx` |
 
 Les configs (baseUrl, timeouts, clés) sont dans `src/config/*` (barrel `config/index.ts`) :
 `liteapi, mapbox, map, geoplateforme, events, bus, sncf, overpass, travelpayouts, osrm, openrailwayrouting, supabase, nominatim, api-cache`. Les durées de cache et quotas sont dans `config/api-cache.ts`. Les flux GTFS sont dans `config/bus-gtfs.json` (lu aussi par le script de synchronisation).

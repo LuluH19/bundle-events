@@ -34,6 +34,7 @@ export function SaveBundleModal({ bundleId, step, onClose }: SaveBundleModalProp
   );
   const [copied, setCopied] = useState<"" | "ok" | "failed">("");
   const [showQr, setShowQr] = useState(false);
+  const [qrSrc, setQrSrc] = useState("");
   const link = origin ? tripShareLink(bundleId, shareBaseUrl(siteConfig.url, origin)) : "";
 
   useEffect(() => {
@@ -62,9 +63,16 @@ export function SaveBundleModal({ bundleId, step, onClose }: SaveBundleModalProp
     }
   };
 
-  const toggleQr = () => {
-    if (!showQr) captureEvent("bundle_qr_shown", { step });
-    setShowQr(!showQr);
+  const toggleQr = async () => {
+    if (showQr) {
+      setShowQr(false);
+      return;
+    }
+    captureEvent("bundle_qr_shown", { step });
+    // Drawn in the browser: the link opens and edits the trip, no other site may receive it.
+    const { renderSVG } = await import("uqr");
+    setQrSrc(`data:image/svg+xml,${encodeURIComponent(renderSVG(link, { border: 2 }))}`);
+    setShowQr(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -156,11 +164,11 @@ export function SaveBundleModal({ bundleId, step, onClose }: SaveBundleModalProp
           </button>
         </div>
 
-        {showQr && link && (
+        {showQr && qrSrc && (
           <div className="mt-4 flex flex-col items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=${encodeURIComponent(link)}`}
+              src={qrSrc}
               alt="QR code du voyage"
               width={180}
               height={180}

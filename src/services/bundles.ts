@@ -93,6 +93,8 @@ export async function fetchBundle(uuid: string): Promise<BundleRecord | null> {
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`fetchBundle failed: ${res.status}`);
   const record = (await res.json()) as BundleRecord;
+  // A device whose clock runs late must still stamp its changes after the version it just read.
+  lastStamp = Math.max(lastStamp, record.data?.savedAt ?? 0);
   const pending = readPending(uuid);
   if (!pending?.savedAt) return record;
   if (pending.savedAt > (record.data?.savedAt ?? 0)) return { ...record, data: pending };

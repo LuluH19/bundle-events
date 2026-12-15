@@ -61,30 +61,6 @@ function parseFrom(): Sender {
   return { name: fallbackName, email: raw };
 }
 
-export function emailConfig() {
-  return { brevoConfigured: !!process.env.BREVO_API_KEY, from: parseFrom() };
-}
-
-export async function sendTestEmail(to: string): Promise<{ ok: boolean; status: number; body: string }> {
-  if (!process.env.BREVO_API_KEY) return { ok: false, status: 0, body: "BREVO_API_KEY not set" };
-  const from = parseFrom();
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: {
-      "api-key": process.env.BREVO_API_KEY,
-      "Content-Type": "application/json",
-      accept: "application/json",
-    },
-    body: JSON.stringify({
-      sender: from,
-      to: [{ email: to }],
-      subject: "BundleEvent — health-check",
-      htmlContent: "<p>health-check</p>",
-    }),
-  });
-  return { ok: res.ok, status: res.status, body: await res.text() };
-}
-
 async function sendViaBrevo(to: string, subject: string, html: string, from: Sender, text?: string): Promise<boolean> {
   try {
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {

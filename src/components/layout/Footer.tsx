@@ -1,6 +1,4 @@
 import Link from "next/link";
-import { socialConfig } from "@/src/config/social";
-import { IconInstagram } from "@/src/components/ui";
 import { ManageCookiesButton } from "@/src/components/CookieBanner";
 
 const BOTTOM_SPACE = {
@@ -30,16 +28,6 @@ export function Footer({ bottomSpace = "none" }: { bottomSpace?: keyof typeof BO
           ))}
           <ManageCookiesButton className="py-1.5 font-semibold text-ink hover:text-billet" />
         </nav>
-        <a
-          href={socialConfig.instagram.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`${socialConfig.instagram.handle} — Suivre Bundle Events sur ${socialConfig.instagram.label}`}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-mist hover:text-billet"
-        >
-          <IconInstagram size={18} />
-          {socialConfig.instagram.handle}
-        </a>
       </div>
     </footer>
   );

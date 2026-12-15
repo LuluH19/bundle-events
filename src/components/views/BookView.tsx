@@ -398,7 +398,7 @@ function EventCard({ trip, onEditDates, wide }: { trip: TripSummary; onEditDates
       <div className="relative grid gap-1.5">
         <span className="eyebrow text-white/70">L&apos;événement</span>
         <h2 className="font-display text-[24px] font-extrabold leading-tight">{trip.venue?.name ?? "Ton événement"}</h2>
-        <p className="text-[14px] text-white/75">
+        <p className="ph-no-capture text-[14px] text-white/75">
           {trip.dateLabel} · depuis {trip.departure?.name ?? "ton départ"}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">

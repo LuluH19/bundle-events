@@ -26,11 +26,11 @@ export function priceLegParams(leg: PriceLeg): URLSearchParams {
   });
 }
 
-/** Cache key: ~100 m precision on both ends, departure rounded to the hour. */
+/** Cache key: names (FlixBus looks the city up by name), ~100 m precision on both ends, departure rounded to the hour. */
 export const priceLegKey = (leg: PriceLeg) =>
   [leg.from.coords.lat, leg.from.coords.lng, leg.to.coords.lat, leg.to.coords.lng]
     .map((n) => n.toFixed(3))
-    .concat(leg.datetime.slice(0, 13))
+    .concat(leg.datetime.slice(0, 13), [leg.from.name, leg.to.name].map((n) => encodeURIComponent(n.trim().toLowerCase().slice(0, 120))))
     .join("|");
 
 export const PRICE_LEG_ERROR = "fromName, fromLat, fromLng, toName, toLat, toLng and datetime required";

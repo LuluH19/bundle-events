@@ -89,7 +89,12 @@ export class OpenDataEventAdapter implements EventProvider {
     const c = city?.trim().replace(/["\\]/g, "");
 
     const recent = `firstdate_begin >= now(days=-${eventsConfig.maxEventSpanDays})`;
-    const ideas = (keywords?.length ? keywords : eventsConfig.ideaKeywords).map((k) => `search(keywords_fr, "${k}") OR search(title_fr, "${k}")`).join(" OR ");
+    const ideas = (keywords?.length ? keywords : eventsConfig.ideaKeywords)
+      .map((k) => {
+        const match = `search(keywords_fr, "${k}") OR search(title_fr, "${k}")`;
+        return k === "musée" ? `${match} OR search(location_name, "musée")` : match;
+      })
+      .join(" OR ");
     const window = parseDateWindow(from ?? null, to ?? null);
     const startsToday = !!window && window.from <= (parisIsoDate(new Date().toISOString()) ?? "");
     const upcoming = window

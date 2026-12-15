@@ -31,7 +31,7 @@ Tout ce qui rend le site trouvable par les moteurs de recherche et compréhensib
 
 ## Données structurées (JSON-LD)
 
-Le layout insère un `<script type="application/ld+json">` construit par `buildJsonLd` : un graphe `Organization` (logo, Instagram en `sameAs`), `WebSite` et `WebApplication` (catégorie `TravelApplication`, gratuite). Les pages d’actualités et d’événements ajoutent leur propre JSON-LD (voir [Actualités et page Événements](./news-and-events.md)). Pour chaque script JSON-LD, `serializeJsonLd` échappe `<` afin que les données ne puissent fermer la balise. Vérifier avec le [Rich Results Test](https://search.google.com/test/rich-results) ou le [Schema Markup Validator](https://validator.schema.org/).
+Le layout insère un `<script type="application/ld+json">` construit par `buildJsonLd` : un graphe `Organization` (nom, URL, logo), `WebSite` et `WebApplication` (catégorie `TravelApplication`, gratuite). Les pages d’actualités et d’événements ajoutent leur propre JSON-LD (voir [Actualités et page Événements](./news-and-events.md)). Pour chaque script JSON-LD, `serializeJsonLd` échappe `<` afin que les données ne puissent fermer la balise. Vérifier avec le [Rich Results Test](https://search.google.com/test/rich-results) ou le [Schema Markup Validator](https://validator.schema.org/).
 
 ## À maintenir
 

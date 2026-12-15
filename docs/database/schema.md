@@ -72,7 +72,7 @@ Bucket **public** de Supabase Storage pour les images des actualités, créé pa
 | `day` | date | jour UTC |
 | `calls` | integer | appels réels au fournisseur (hors cache) |
 
-Le compteur `sncf-transit` isole les recherches urbaines de `sncf` (gares et trains). Chaque recherche urbaine incrémente aussi `sncf`, qui mesure donc l’usage total de la clé SNCF. Clé primaire `(provider, day)`. Incrémentée par `increment_api_usage(p_provider)` (renvoie le total du jour), qui sert aussi aux quotas `API_DAILY_LIMIT_*` et au total journalier de créations de bundles (ligne `bundles-create`, `BUNDLES_DAILY_CREATE_LIMIT`). Pour suivre la consommation : `select * from api_usage order by day desc;`.
+Le compteur `sncf-transit` isole les recherches urbaines de `sncf` (gares et trains). Chaque recherche urbaine incrémente aussi `sncf`, qui mesure donc l’usage total de la clé SNCF. Clé primaire `(provider, day)`. Incrémentée par `increment_api_usage(p_provider)` (renvoie le total du jour), qui sert aussi aux quotas `API_DAILY_LIMIT_*` et au total journalier de créations de bundles (ligne `bundles-create`, `BUNDLES_DAILY_CREATE_LIMIT`) et d'e-mails de partage (ligne `bundle-email`, `BUNDLES_DAILY_EMAIL_LIMIT`). Pour suivre la consommation : `select * from api_usage order by day desc;`.
 
 ## Accès & sécurité
 
