@@ -40,14 +40,14 @@ Lien expiré, déjà utilisé ou incomplet → la page affiche « Ce lien ne mar
 
 « Continuer avec Google » (`auth/GoogleSignIn.tsx`) est en haut de la connexion et de l'inscription, dans la fenêtre comme sur `/connexion`. Le bouton n'apparaît que si `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` sont renseignées (`google: true` dans `GET /api/auth/session`).
 
-1. Le bouton est un formulaire vers `POST /api/auth/google`. La route pose le cookie `be-google` (10 minutes, `httpOnly` : `state`, `nonce`, vérificateur PKCE, « Rester connecté », page de retour) et envoie chez Google.
+1. Le bouton est un formulaire vers `POST /api/auth/google`. La route pose le cookie `be-google` (`__Host-be-google` en production, 10 minutes, `httpOnly` : `state`, `nonce`, vérificateur PKCE, « Rester connecté », page de retour) et envoie chez Google.
 2. Google revient sur `GET /api/auth/google/callback`. La route supprime le cookie, compare `state`, échange le code côté serveur (`lib/google-oauth.ts`), puis ouvre la session avec `signInWithIdToken`. Le navigateur ne passe jamais par le fournisseur de base de données, et Google affiche notre domaine.
 3. Compte avec pseudo → retour à la page de départ (par exemple le voyage en cours sur Réserver), ou `/#mes-voyages`. Compte sans pseudo → `/inscription/pseudo?suite=…` : **un seul champ, le pseudo**, prérempli avec le prénom donné par Google (`suggestPseudo`). Il est enregistré par `PATCH /api/me/profile`. Si on quitte cette page, le compte existe et la question revient à la prochaine connexion Google.
 
 - **Pas de mot de passe demandé.** On peut en ajouter un dans « Mon compte » pour se connecter aussi par e-mail.
 - **Même adresse = même compte** : Supabase rattache l'identité Google au compte qui a déjà cette adresse confirmée. Pseudo, mot de passe et voyages sont gardés.
 - `safeReturnPath` (`utils/auth.ts`) n'accepte qu'un chemin de notre site, hors `/api`, `/connexion` et `/inscription`.
-- Refus chez Google → `/connexion` sans message. Autre échec → `/connexion?erreur=google`, avec un message neutre ; le détail va dans les logs.
+- Annulation chez Google → retour à la page de départ, ou `/connexion`, sans message. Autre échec → `/connexion?erreur=google`, avec un message neutre ; le détail va dans les logs.
 
 Réglages à faire une fois : [Variables d'environnement](../getting-started/environment.md#connexion-avec-google).
 

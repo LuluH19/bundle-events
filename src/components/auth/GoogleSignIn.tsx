@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { captureEvent } from "@/src/lib/consent";
+import { authConfig } from "@/src/config/auth";
 import { useSession } from "@/src/hooks/useCurrentUser";
 
 function GoogleLogo() {
@@ -26,7 +27,8 @@ export function GoogleSignIn({ remember }: { remember: boolean }) {
         action="/api/auth/google"
         method="post"
         onSubmit={() => {
-          if (next.current) next.current.value = `${window.location.pathname}${window.location.search}`;
+          const path = `${window.location.pathname}${window.location.search}`;
+          if (next.current) next.current.value = encodeURIComponent(path).length > authConfig.maxReturnPathLength ? window.location.pathname : path;
           captureEvent("google_auth_started", { remember });
         }}
       >

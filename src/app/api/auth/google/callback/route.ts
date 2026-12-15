@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfig } from "@/src/config/auth";
+import { allowed } from "@/src/lib/auth-route";
 import { exchangeGoogleCode, googleAuthAvailable, takeGoogleFlow } from "@/src/lib/google-oauth";
+import { clientIp } from "@/src/lib/rate-limit";
 import { getSupabaseSession } from "@/src/lib/supabase/session";
 import { normalizePseudo, pseudoPath } from "@/src/utils/auth";
 
@@ -12,9 +14,9 @@ export async function GET(request: NextRequest) {
 
   const flow = await takeGoogleFlow(searchParams.get("state"));
   if (!flow || !googleAuthAvailable()) return go(authConfig.googleErrorPath);
-  if (searchParams.get("error") === "access_denied") return go(authConfig.loginPath);
+  if (searchParams.get("error") === "access_denied") return go(flow.next === authConfig.signedInPath ? authConfig.loginPath : flow.next);
   const code = searchParams.get("code");
-  if (!code) return go(authConfig.googleErrorPath);
+  if (!code || !allowed(`auth:google-callback:ip:${clientIp(request)}`, authConfig.signInPerIp)) return go(authConfig.googleErrorPath);
 
   try {
     const { idToken, accessToken } = await exchangeGoogleCode(origin, code, flow.verifier);

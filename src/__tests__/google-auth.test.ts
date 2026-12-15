@@ -123,6 +123,12 @@ describe("POST /api/auth/google", () => {
     expect(jar.size).toBe(0);
   });
 
+  it("ignores an oversized form instead of failing", async () => {
+    const { url } = await begin({ next: `/${"a".repeat(3000)}` });
+    expect(url.hostname).toBe("accounts.google.com");
+    expect(JSON.parse(jar.get("be-google")!).next).toBe("/#mes-voyages");
+  });
+
   it("limits attempts per IP", async () => {
     for (let i = 0; i < authConfig.signInPerIp.max; i++) await begin();
     expect((await begin()).url.pathname).toBe("/connexion");
@@ -159,6 +165,20 @@ describe("GET /api/auth/google/callback", () => {
     expect((await back({ code: "c", state })).headers.get("location")).toBe(`${ORIGIN}/connexion?erreur=google`);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(signInWithIdToken).not.toHaveBeenCalled();
+  });
+
+  it("brings a visitor who cancels back to their trip", async () => {
+    const { url } = await begin({ next: "/abc/reserver" });
+    const res = await back({ error: "access_denied", state: url.searchParams.get("state")! });
+    expect(res.headers.get("location")).toBe(`${ORIGIN}/abc/reserver`);
+  });
+
+  it("stops calling Google when one IP forges its own flow cookie", async () => {
+    for (let i = 0; i < authConfig.signInPerIp.max + 3; i++) {
+      jar.set("be-google", JSON.stringify({ state: "x", nonce: "x", verifier: "x" }));
+      await back({ code: "junk", state: "x" });
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(authConfig.signInPerIp.max);
   });
 
   it("goes back to the form without an error when the visitor cancels", async () => {
