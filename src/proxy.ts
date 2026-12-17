@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { authConfig } from "@/src/config/auth";
 import { supabaseConfig } from "@/src/config/supabase";
 import { authAvailable, hasSessionCookie, rememberFromCookie, sessionCookieOptions, sessionCookieWrite } from "@/src/lib/supabase/session";
+import { stripTrailingSlash } from "@/src/utils/seo";
 
 /**
  * `/ingest` is rewritten to PostHog (next.config.ts). It is on our domain, so the browser attaches the
@@ -15,7 +16,15 @@ function withoutPrivateHeaders(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
-  if (/^\/ingest(\/|$)/.test(request.nextUrl.pathname)) return withoutPrivateHeaders(request);
+  const { pathname } = request.nextUrl;
+  if (/^\/ingest(\/|$)/.test(pathname)) return withoutPrivateHeaders(request);
+
+  const canonicalPath = stripTrailingSlash(pathname);
+  if (canonicalPath !== null) {
+    // Use a plain URL (not `nextUrl.clone()`) because NextURL preserves its internal trailing-slash state.
+    const target = new URL(`${canonicalPath}${request.nextUrl.search}`, request.nextUrl.origin);
+    return NextResponse.redirect(target, 308);
+  }
 
   let response = NextResponse.next({ request });
 

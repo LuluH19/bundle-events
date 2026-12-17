@@ -11,6 +11,7 @@ import {
   buildSitemap,
   DEFAULT_OG_IMAGE,
   serializeJsonLd,
+  stripTrailingSlash,
 } from "@/src/utils/seo";
 import type { Venue } from "@/src/types";
 
@@ -73,7 +74,7 @@ describe("sitemap", () => {
 
   it("liste les pages publiques, jamais un voyage partagé", () => {
     const urls = buildSitemap(BASE, now).map((e) => e.url);
-    expect(urls).toEqual([`${BASE}/`, `${BASE}/evenements`, `${BASE}/actualites`, `${BASE}/confidentialite`, `${BASE}/cookies`]);
+    expect(urls).toEqual([BASE, `${BASE}/evenements`, `${BASE}/actualites`, `${BASE}/confidentialite`, `${BASE}/cookies`]);
   });
 
   it("ajoute chaque article avec sa date de mise à jour", () => {
@@ -84,6 +85,21 @@ describe("sitemap", () => {
     expect(entries.find((e) => e.url === `${BASE}/actualites`)?.lastModified).toEqual(new Date("2026-11-20"));
     expect(entries.find((e) => e.url === `${BASE}/actualites/b`)?.lastModified).toEqual(new Date("2026-11-20"));
     expect(entries).toHaveLength(7);
+  });
+});
+
+describe("stripTrailingSlash", () => {
+  it("retire le slash final des pages publiques et ignore la racine et /ingest", () => {
+    expect(stripTrailingSlash("/")).toBeNull();
+    expect(stripTrailingSlash("/evenements")).toBeNull();
+    expect(stripTrailingSlash("/evenements/")).toBe("/evenements");
+    expect(stripTrailingSlash("/actualites/mon-article/")).toBe("/actualites/mon-article");
+    expect(stripTrailingSlash("/evenements///")).toBe("/evenements");
+    expect(stripTrailingSlash("///")).toBe("/");
+    expect(stripTrailingSlash("//evil.com/")).toBe("/evil.com");
+    expect(stripTrailingSlash("/ingest/")).toBeNull();
+    expect(stripTrailingSlash("/ingest/e/")).toBeNull();
+    expect(stripTrailingSlash("/ingestion/")).toBe("/ingestion");
   });
 });
 
