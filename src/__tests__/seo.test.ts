@@ -11,6 +11,7 @@ import {
   buildSitemap,
   DEFAULT_OG_IMAGE,
   serializeJsonLd,
+  stripTrailingSlash,
 } from "@/src/utils/seo";
 import type { Venue } from "@/src/types";
 
@@ -71,9 +72,9 @@ describe("robots", () => {
 describe("sitemap", () => {
   const now = new Date("2026-11-28T00:00:00Z");
 
-  it("liste les pages publiques, jamais un voyage partagé", () => {
+  it("liste les pages publiques, jamais un voyage partagé ni /cookies", () => {
     const urls = buildSitemap(BASE, now).map((e) => e.url);
-    expect(urls).toEqual([`${BASE}/`, `${BASE}/evenements`, `${BASE}/actualites`, `${BASE}/confidentialite`, `${BASE}/cookies`]);
+    expect(urls).toEqual([BASE, `${BASE}/evenements`, `${BASE}/actualites`, `${BASE}/confidentialite`]);
   });
 
   it("ajoute chaque article avec sa date de mise à jour", () => {
@@ -83,7 +84,22 @@ describe("sitemap", () => {
     ]);
     expect(entries.find((e) => e.url === `${BASE}/actualites`)?.lastModified).toEqual(new Date("2026-11-20"));
     expect(entries.find((e) => e.url === `${BASE}/actualites/b`)?.lastModified).toEqual(new Date("2026-11-20"));
-    expect(entries).toHaveLength(7);
+    expect(entries).toHaveLength(6);
+  });
+});
+
+describe("stripTrailingSlash", () => {
+  it("retire le slash final des pages publiques et ignore la racine et /ingest", () => {
+    expect(stripTrailingSlash("/")).toBeNull();
+    expect(stripTrailingSlash("/evenements")).toBeNull();
+    expect(stripTrailingSlash("/evenements/")).toBe("/evenements");
+    expect(stripTrailingSlash("/actualites/mon-article/")).toBe("/actualites/mon-article");
+    expect(stripTrailingSlash("/evenements///")).toBe("/evenements");
+    expect(stripTrailingSlash("///")).toBe("/");
+    expect(stripTrailingSlash("//evil.com/")).toBe("/evil.com");
+    expect(stripTrailingSlash("/ingest/")).toBeNull();
+    expect(stripTrailingSlash("/ingest/e/")).toBeNull();
+    expect(stripTrailingSlash("/ingestion/")).toBe("/ingestion");
   });
 });
 
@@ -103,10 +119,19 @@ describe("manifest", () => {
 });
 
 describe("JSON-LD", () => {
-  it("décrit l'organisation, le site et l'application avec des URL absolues", () => {
+  it("décrit l'organisation, le site et l'application avec des URL absolues et les variantes de nom", () => {
     const graph = buildJsonLd(BASE)["@graph"];
     expect(graph.map((n) => n["@type"])).toEqual(["Organization", "WebSite", "WebApplication"]);
-    expect(graph[0]).toMatchObject({ url: `${BASE}/`, sameAs: ["https://www.instagram.com/bundleevent/"] });
+    expect(graph[0]).toMatchObject({
+      url: `${BASE}/`,
+      name: "Bundle Events",
+      alternateName: expect.arrayContaining(["Bundle Event", "bundle-event", "bundle-events", "bundleevent"]),
+    });
+    expect(graph[1]).toMatchObject({
+      url: `${BASE}/`,
+      name: "Bundle Events",
+      alternateName: expect.arrayContaining(["Bundle Event", "bundle-event", "bundle-events", "bundleevent"]),
+    });
   });
 
   it("échappe < pour qu'aucune donnée ne puisse fermer la balise script", () => {

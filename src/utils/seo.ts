@@ -1,5 +1,5 @@
 import type { Metadata, MetadataRoute } from "next";
-import { siteConfig, socialConfig } from "@/src/config";
+import { siteConfig } from "@/src/config";
 import type { EventStatus, Venue } from "@/src/types";
 import { EVENT_DESCRIPTION_MAX_LENGTH } from "@/src/utils/event-details";
 import { cleanText, httpsUrl } from "@/src/utils/format";
@@ -88,6 +88,20 @@ export interface SitemapArticle {
   updatedAt?: string;
 }
 
+/**
+ * `skipTrailingSlashRedirect: true` in `next.config.ts` is needed for the PostHog `/ingest` proxy,
+ * which turns off Next.js's automatic trailing-slash redirects site-wide. Strip trailing slashes
+ * from every other path so search engines don't index duplicate URLs (`/evenements/` vs `/evenements`).
+ */
+export function stripTrailingSlash(pathname: string): string | null {
+  if (pathname.length <= 1 || !pathname.endsWith("/")) return null;
+  if (/^\/ingest(\/|$)/.test(pathname)) return null;
+  const trimmed = pathname.replace(/\/+$/, "");
+  // Collapse leading slashes so paths like `//example.com/` can never form a protocol-relative URL.
+  const normalized = trimmed.replace(/^\/+/, "/");
+  return normalized || "/";
+}
+
 export function buildSitemap(
   baseUrl: string = siteConfig.url,
   now: Date = new Date(),
@@ -95,7 +109,8 @@ export function buildSitemap(
 ): MetadataRoute.Sitemap {
   const latest = articles.map((a) => a.updatedAt ?? a.publishedAt).sort().at(-1);
   return [
-    { url: `${baseUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
+    // Next.js renders the root canonical as `origin` without a trailing slash when `trailingSlash` is false.
+    { url: baseUrl, lastModified: now, changeFrequency: "weekly", priority: 1 },
     { url: `${baseUrl}/evenements`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${baseUrl}/actualites`, lastModified: latest ? new Date(latest) : now, changeFrequency: "daily", priority: 0.8 },
     ...articles.map((a) => ({
@@ -105,7 +120,6 @@ export function buildSitemap(
       priority: 0.7,
     })),
     { url: `${baseUrl}/confidentialite`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
-    { url: `${baseUrl}/cookies`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 }
 
@@ -136,9 +150,9 @@ export function buildJsonLd(baseUrl: string = siteConfig.url) {
     "@type": "Organization",
     "@id": `${baseUrl}/#organization`,
     name: siteConfig.name,
+    alternateName: siteConfig.alternateNames,
     url: `${baseUrl}/`,
     logo: `${baseUrl}/favicon/web-app-manifest-512x512.png`,
-    sameAs: [socialConfig.instagram.url],
   };
   return {
     "@context": "https://schema.org",
@@ -149,6 +163,7 @@ export function buildJsonLd(baseUrl: string = siteConfig.url) {
         "@id": `${baseUrl}/#website`,
         url: `${baseUrl}/`,
         name: siteConfig.name,
+        alternateName: siteConfig.alternateNames,
         description: siteConfig.description,
         inLanguage: siteConfig.language,
         publisher: { "@id": `${baseUrl}/#organization` },
@@ -287,9 +302,5 @@ ${siteConfig.name} est une application web gratuite, en français. Ce n'est pas 
 - Faut-il un compte ? Non, tout fonctionne sans compte ; un compte gratuit facultatif permet d'enregistrer son domicile et de retrouver ses voyages.
 - Peut-on réserver directement sur ${siteConfig.name} ? Non, chaque bouton « Réserver » ouvre le site du transporteur ou de l'hôtel, prérempli.
 - Quels pays ? La France métropolitaine.
-
-## Contact
-
-- [Instagram](${socialConfig.instagram.url})
 `;
 }

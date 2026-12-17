@@ -3,6 +3,7 @@ import type { AccountBundleStatus } from "@/src/utils/account-bundle";
 
 export interface SessionInfo {
   available: boolean;
+  google?: boolean;
   user: { id?: string; email: string | null; pseudo?: string | null; home?: HomeAddress | null; hasPassword?: boolean; isAdmin?: boolean } | null;
 }
 

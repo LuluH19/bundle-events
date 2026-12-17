@@ -5,7 +5,7 @@ import { IconCheck, IconEye, IconEyeOff } from "@/src/components/ui";
 import { checkPassword, PASSWORD_RULES, PASSWORD_SCORE_LABEL, passwordScore } from "@/src/utils/password";
 
 export const INPUT_CLASS =
-  "field-input w-full rounded-xl border border-line bg-white px-4 py-3.5 text-[15px] text-ink transition-colors placeholder:text-slate-400 focus:border-ink disabled:bg-page disabled:text-slate-500";
+  "field-input w-full rounded-xl border border-line bg-white px-4 py-3.5 text-[16px] text-ink md:text-[15px] transition-colors placeholder:text-slate-400 focus:border-ink disabled:bg-page disabled:text-slate-500";
 
 export function Field({ label, hint, children, htmlFor }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor: string }) {
   return (

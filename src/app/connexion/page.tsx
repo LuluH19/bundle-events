@@ -8,14 +8,14 @@ export const metadata: Metadata = {
   robots: NOINDEX_ROBOTS,
 };
 
-type Props = { searchParams: Promise<{ mode?: string }> };
+type Props = { searchParams: Promise<{ mode?: string; erreur?: string }> };
 
 export default async function ConnexionPage({ searchParams }: Props) {
-  const { mode } = await searchParams;
+  const { mode, erreur } = await searchParams;
   const initial = mode === "inscription" ? "signup" : mode === "oubli" ? "forgot" : "login";
   return (
     <AuthPageShell title="Ton compte Bundle Events" lead="Connecte-toi pour retrouver tous tes voyages, sur tous tes appareils.">
-      <LoginPage initialMode={initial} />
+      <LoginPage initialMode={initial} googleFailed={erreur === "google"} />
     </AuthPageShell>
   );
 }

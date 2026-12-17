@@ -40,6 +40,29 @@ export function loginLink(siteUrl: string): string {
   return siteLink(siteUrl, authConfig.loginPath, {});
 }
 
+export function safeReturnPath(value: unknown): string {
+  const fallback = authConfig.signedInPath;
+  if (typeof value !== "string" || !value.startsWith("/") || value.length > authConfig.maxReturnPathLength) return fallback;
+  const base = "https://site.invalid";
+  try {
+    const url = new URL(value, base);
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    if (url.origin !== base || path === "/" || path.startsWith("//")) return fallback;
+    return /^\/(api|connexion|inscription)(\/|$)/.test(url.pathname) ? fallback : path;
+  } catch {
+    return fallback;
+  }
+}
+
+export function pseudoPath(next: string): string {
+  return `${authConfig.pseudoPath}?${new URLSearchParams({ suite: next })}`;
+}
+
+export function suggestPseudo(metadata: Record<string, unknown> | undefined): string {
+  const name = metadata?.full_name ?? metadata?.name;
+  return (typeof name === "string" && normalizePseudo(name.trim().split(/\s+/)[0])) || "";
+}
+
 export function sameOrigin(origin: string | null, host: string | null): boolean {
   if (!origin || !host) return false;
   try {

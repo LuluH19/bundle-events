@@ -18,7 +18,7 @@ Sur les pages avec UUID, le segment de l’URL détermine la prop `step` de `Bun
 
 - `src/app/connexion/page.tsx` → connexion, inscription (`?mode=inscription`) et mot de passe oublié (`?mode=oubli`). `src/app/inscription/finaliser/page.tsx` → pseudo + mot de passe après le lien d'inscription (`?jeton=&email=`). `src/app/connexion/nouveau-mot-de-passe/page.tsx` → nouveau mot de passe (`?jeton=`). `src/app/compte/page.tsx` → « Mon compte ». `src/app/connexion/confirmer/page.tsx` → redirige les anciens liens vers l'inscription. Toutes en `noindex`.
 - `src/app/confidentialite/page.tsx` et `src/app/cookies/page.tsx` → pages légales. Segments statiques, prioritaires sur `[uuid]`.
-- `src/proxy.ts` (convention Next 16, ex-`middleware`) → rafraîchit le cookie de session Supabase quand un cookie `sb-*` est présent. Aucune redirection : le compte est facultatif.
+- `src/proxy.ts` (convention Next 16, ex-`middleware`) → retire les en-têtes privés sur `/ingest`, redirige en `308` les URL avec slash final (sauf `/` et `/ingest`, nécessaires à PostHog) vers leur forme sans slash, puis rafraîchit le cookie de session Supabase quand un cookie `be-session` est présent. Aucune redirection d'authentification : le compte est facultatif.
 - Ancre `/#mes-voyages` → section « Mes voyages » de l'accueil (visible une fois connecté).
 
 ## Étapes (`src/types/step.ts`, `STEPS`)

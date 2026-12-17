@@ -36,12 +36,27 @@ Lien expiré, déjà utilisé ou incomplet → la page affiche « Ce lien ne mar
 - Dans la fenêtre, la connexion se fait sans quitter la page : `refreshSession()` (`hooks/useCurrentUser.ts`) recharge la session, puis la fenêtre se ferme.
 - Un compte créé avec l'ancienne connexion par lien n'a pas de mot de passe : il passe par « Mot de passe oublié » ou par une nouvelle inscription.
 
+## Connexion et inscription avec Google
+
+« Continuer avec Google » (`auth/GoogleSignIn.tsx`) est en haut de la connexion et de l'inscription, dans la fenêtre comme sur `/connexion`. Le bouton n'apparaît que si `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` sont renseignées (`google: true` dans `GET /api/auth/session`).
+
+1. Le bouton est un formulaire vers `POST /api/auth/google`. La route pose le cookie `be-google` (`__Host-be-google` en production, 10 minutes, `httpOnly` : `state`, `nonce`, vérificateur PKCE, « Rester connecté », page de retour) et envoie chez Google.
+2. Google revient sur `GET /api/auth/google/callback`. La route supprime le cookie, compare `state`, échange le code côté serveur (`lib/google-oauth.ts`), puis ouvre la session avec `signInWithIdToken`. Le navigateur ne passe jamais par le fournisseur de base de données, et Google affiche notre domaine.
+3. Compte avec pseudo → retour à la page de départ (par exemple le voyage en cours sur Réserver), ou `/#mes-voyages`. Compte sans pseudo → `/inscription/pseudo?suite=…` : **un seul champ, le pseudo**, prérempli avec le prénom donné par Google (`suggestPseudo`). Il est enregistré par `PATCH /api/me/profile`. Si on quitte cette page, le compte existe et la question revient à la prochaine connexion Google.
+
+- **Pas de mot de passe demandé.** On peut en ajouter un dans « Mon compte » pour se connecter aussi par e-mail.
+- **Même adresse = même compte** : Supabase rattache l'identité Google au compte qui a déjà cette adresse confirmée. Pseudo, mot de passe et voyages sont gardés.
+- `safeReturnPath` (`utils/auth.ts`) n'accepte qu'un chemin de notre site, hors `/api`, `/connexion` et `/inscription`.
+- Annulation chez Google → retour à la page de départ, ou `/connexion`, sans message. Autre échec → `/connexion?erreur=google`, avec un message neutre ; le détail va dans les logs.
+
+Réglages à faire une fois : [Variables d'environnement](../getting-started/environment.md#connexion-avec-google).
+
 ## Mot de passe
 
 - Critères (`utils/password.ts`, mêmes règles dans le navigateur et sur le serveur) : 10 caractères minimum (72 octets au plus, limite du hachage), une minuscule, une majuscule, un chiffre, un caractère spécial, ni le pseudo ni le début de l'e-mail, pas un mot de passe trop courant (petite liste : `azerty`, `motdepasse`, `123456`… avec ou sans chiffres autour). Le formulaire affiche chaque critère et une jauge en 4 niveaux (`auth/fields.tsx`, `PasswordField`).
 - Le mot de passe est haché par le fournisseur d'authentification : ni nous ni la base ne le lisent.
 - Changer un mot de passe par l'API admin (`auth.admin.updateUserById`) révoque toutes les sessions du compte, y compris celle que le lien vient d'ouvrir. Les trois routes qui enregistrent un mot de passe (`signup/complete`, `password/reset`, `me/password`) reconnectent donc l'utilisateur juste après avec `signInWithPassword`, ce qui pose une session neuve. Sans ça, on arrivait sur l'accueil déconnecté.
-- **Oublié** : `POST /api/auth/password/forgot` (`{ email }`) → `generateLink({ type: "recovery" })` → e-mail `reset` vers `/connexion/nouveau-mot-de-passe?jeton=…`. Réponse `{ ok: true }` même si l'adresse n'a pas de compte. `POST /api/auth/password/reset` (`{ jeton, password, remember }`) vérifie le mot de passe, `verifyOtp({ type: "recovery" })`, enregistre le nouveau mot de passe et connecte. Un nouveau mot de passe identique à l'actuel est refusé (issue #276) : la route le détecte par une connexion jetable avec ce mot de passe (`passwordMatches`, `lib/supabase/password-check.ts`), ou par le code `same_password` de Supabase, ferme la session et répond `same_password_link` : « C'est déjà ton mot de passe actuel : connecte-toi avec lui, ou demande un nouveau lien pour en choisir un autre. » (le lien est déjà consommé à ce stade, car on ne connaît le compte qu'après `verifyOtp`).
+- **Oublié** : `POST /api/auth/password/forgot` (`{ email }`) → `generateLink({ type: "recovery" })` → e-mail `reset` vers `/connexion/nouveau-mot-de-passe?jeton=…`. Réponse `{ ok: true }` même si l'adresse n'a pas de compte ; le lien et l'e-mail sont faits après la réponse (`after()`). `POST /api/auth/password/reset` (`{ jeton, password, remember }`) vérifie le mot de passe, `verifyOtp({ type: "recovery" })`, enregistre le nouveau mot de passe et connecte. Un nouveau mot de passe identique à l'actuel est refusé (issue #276) : la route le détecte par une connexion jetable avec ce mot de passe (`passwordMatches`, `lib/supabase/password-check.ts`), ou par le code `same_password` de Supabase, ferme la session et répond `same_password_link` : « C'est déjà ton mot de passe actuel : connecte-toi avec lui, ou demande un nouveau lien pour en choisir un autre. » (le lien est déjà consommé à ce stade, car on ne connaît le compte qu'après `verifyOtp`).
 - **Changer** depuis « Mon compte » : `POST /api/me/password` (`{ current, password }`). Le mot de passe actuel est vérifié par une connexion jetable (client sans session gardée, aussitôt fermée) ; un compte sans mot de passe en choisit un sans donner l'ancien. Un nouveau mot de passe identique à l'actuel est refusé (issue #276) : dans le formulaire avant l'envoi, puis par la route (400 `same_password`, `isSamePassword` dans `utils/password.ts`) : « Ton nouveau mot de passe doit être différent de ton mot de passe actuel. »
 
 ## Mon compte (`/compte`)
@@ -58,7 +73,7 @@ Partager un voyage en étant connecté : la fenêtre « Partager mon voyage » p
 
 ## Rattachement des voyages
 
-Un voyage apparaît dans le compte s'il a été créé en étant connecté (`POST /api/bundles` renseigne `user_id`) ou enregistré avec la même adresse e-mail (colonne `email`, modale de partage). `GET /api/me/bundles` fait deux requêtes (`user_id`, puis `email`), les fusionne sans doublon (`utils/account.ts`), trie par `updated_at` et garde les 100 derniers.
+Un voyage apparaît dans le compte s'il a été créé en étant connecté (`POST /api/bundles` renseigne `user_id`) ou enregistré avec la même adresse e-mail (colonne `email`, modale de partage : seule la première adresse est gardée). `GET /api/me/bundles` fait deux requêtes (`user_id`, puis `email`), les fusionne sans doublon (`utils/account.ts`), trie par `updated_at` et garde les 100 derniers.
 
 > L'e-mail de la modale de partage n'est pas vérifié : un tiers peut faire apparaître un voyage dans le compte d'une autre adresse. Aucune donnée de la victime n'est exposée.
 
@@ -86,7 +101,7 @@ Contrôle d'accès : `GET /api/me/bundles` ne lit que les voyages dont `user_id`
 
 `components/MyBundles.tsx` (hook `useMyBundles`), rendue dans `HomeView` après le hero, seulement si connecté (ancre `#mes-voyages`). Chaque carte mène à `/{uuid}/reserver`.
 
-**Statut de réservation** (issue #277) : sous chaque carte, « Réservé » (`IconCheck`, `ok`) quand tous les éléments du voyage sont marqués « J'ai réservé » sur Réserver, « À finaliser » (`IconClock`, `ink`) quand une partie seulement l'est, rien quand aucun ne l'est. Calculé côté client depuis le snapshot déjà renvoyé par `GET /api/me/bundles` (`bundleBookingStatus`, `utils/account.ts`, testé) : les éléments à réserver sont l'aller (`outboundOption`), l'hôtel (`selectedHotel`) et le retour (`returnOption` d'un aller-retour), comme sur Réserver ; un `booked` resté sur un élément retiré est ignoré. Aucun nouveau champ stocké, aucune migration. Le lien de la carte est décrit par le statut (`aria-describedby`).
+**Statut de réservation** (issue #277) : en bas de chaque carte, « Réservé » (`IconCheck`, `ok`) quand tous les éléments du voyage sont marqués « J'ai réservé » sur Réserver, « À finaliser » (`IconClock`, `ink`) quand une partie seulement l'est, rien quand aucun ne l'est. Calculé côté client depuis le snapshot déjà renvoyé par `GET /api/me/bundles` (`bundleBookingStatus`, `utils/account.ts`, testé) : les éléments à réserver sont l'aller (`outboundOption`), l'hôtel (`selectedHotel`) et le retour (`returnOption` d'un aller-retour), comme sur Réserver ; un `booked` resté sur un élément retiré est ignoré. Aucun nouveau champ stocké, aucune migration. Le lien de la carte est décrit par le statut (`aria-describedby`).
 
 ## Mise en place
 

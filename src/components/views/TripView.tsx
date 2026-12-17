@@ -65,13 +65,13 @@ function LegBlock({
         <span className="eyebrow text-slate-500">
           {kind} · {formatDay(legDepartureDate || "") || date}
           {legDepartureTime && (
-            <>
+            <span className="hidden sm:inline">
               {" · "}
               Départ à <span className="font-mono font-bold text-ink">{timeOf(legDepartureTime)}</span>
-            </>
+            </span>
           )}
         </span>
-        <button type="button" onClick={onChange} className="text-[14px] font-semibold text-ink underline underline-offset-4">
+        <button type="button" onClick={onChange} className="-my-2 py-2 text-[14px] font-semibold text-ink underline underline-offset-4">
           Changer
         </button>
       </div>
@@ -123,11 +123,11 @@ function HotelBlock({ trip, onChange, onRemove }: { trip: TripViewProps["trip"];
         </span>
         <span className="flex items-center gap-3">
           {onRemove && (
-            <button type="button" onClick={onRemove} className="text-[14px] font-semibold text-slate-500 underline underline-offset-4">
+            <button type="button" onClick={onRemove} className="-my-2 py-2 text-[14px] font-semibold text-slate-500 underline underline-offset-4">
               Retirer
             </button>
           )}
-          <button type="button" onClick={onChange} className="text-[14px] font-semibold text-ink underline underline-offset-4">
+          <button type="button" onClick={onChange} className="-my-2 py-2 text-[14px] font-semibold text-ink underline underline-offset-4">
             Changer
           </button>
         </span>
@@ -216,7 +216,7 @@ function NextAction({ trip, onBook }: { trip: TripViewProps["trip"]; onBook: () 
       <button
         type="button"
         onClick={onBook}
-        className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-billet px-6 text-[16px] font-bold text-white transition-colors hover:bg-billet-600 lg:flex-none"
+        className="flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-billet px-3 text-[16px] font-bold text-white transition-colors hover:bg-billet-600 sm:px-6 lg:flex-none"
       >
         Réserver mon voyage <IconArrow size={16} />
       </button>
@@ -237,11 +237,11 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, on
 
       <div className="grid content-start gap-4">
         <div className="grid gap-1">
-          <h1 className="font-display text-[26px] font-extrabold leading-tight text-ink md:text-[34px]">{title}</h1>
+          <h1 className="ph-no-capture font-display text-[26px] font-extrabold leading-tight text-ink md:text-[34px]">{title}</h1>
           <p className="text-[14px] text-slate-500">{trip.dateLabel} · 1 voyageur</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
             {onShare && <ShareTripButton onShare={onShare} />}
-            <button type="button" onClick={() => onGo("home")} className="w-fit text-[14px] font-semibold text-ink underline underline-offset-4">
+            <button type="button" onClick={() => onGo("home")} className="-my-1.5 w-fit py-1.5 text-[14px] font-semibold text-ink underline underline-offset-4">
               Modifier la recherche
             </button>
           </div>
@@ -254,7 +254,7 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, on
               type="button"
               onClick={() => onPreference(p)}
               aria-pressed={trip.preference === p}
-              className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold ring-1 ring-inset ${
+              className={`flex-1 shrink-0 whitespace-nowrap rounded-full px-2 py-2 text-[14px] font-semibold ring-1 ring-inset sm:flex-none sm:px-4 ${
                 trip.preference === p ? "bg-nuit text-white ring-nuit" : "bg-white text-ink ring-line hover:bg-mist"
               }`}
             >

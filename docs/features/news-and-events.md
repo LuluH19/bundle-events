@@ -33,6 +33,17 @@ Un article = un fichier JSON dans `src/content/news/<slug>.json`. Pas de base de
 
 `updatedAt` et `cover` (image en avant) sont facultatifs. `parseNewsArticle` (`src/utils/news.ts`) valide chaque fichier et fait échouer la build et les tests s'il ne respecte pas les règles : slug en minuscules et tirets égal au nom du fichier, titre de 70 caractères au plus, description de 110 à 160 caractères, dates `AAAA-MM-JJ`, au moins un `h2`, au moins deux sources en `https`. Une image (`cover` ou bloc `img`) a un texte alternatif (200 caractères max), une largeur et une hauteur en pixels, une légende (300) et un crédit (120) facultatifs ; sa source est un chemin de `public/` ou un fichier du bucket `news-images` (`isNewsImageSrc` : https, pas de `..`, pas de paramètres). `src/__tests__/news.test.ts` charge tous les fichiers réels du dossier, donc un article mal formé est bloqué en CI.
 
+Les images des articles sont rangées dans `public/images/news/`, en JPEG 1600×900 (le webp n’est pas repris dans l’image de partage). Choisir des photos en CC0 ou du domaine public, sans filigrane : aucun crédit n’est exigé. Une photo sous une autre licence doit avoir son `credit`. Une image qui ne montre pas l’événement de l’article le dit dans sa légende. Provenance des images actuelles :
+
+| Fichier | Source | Licence |
+| --- | --- | --- |
+| `foule-concert-festival.jpg` | [rawpixel 5926941](https://www.rawpixel.com/image/5926941/photo-image-public-domain-people-free) | CC0 |
+| `marche-de-noel-strasbourg.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Strasbourg_capitale_de_No%C3%ABl.jpg) | Domaine public |
+| `rugby-stade-twickenham.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:2024_Gallagher_Premiership_Rugby_Final.jpg) | CC0 |
+| `tgv-inoui-ouigo-gare-rennes.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:TGV_OuiGo_764_%26_2N2_826,_Rennes.jpg) | CC0 |
+| `ouigo-gare-valence-tgv.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ouigo_TGV_trainset.jpg) | CC0 |
+| `arc-de-triomphe-nuit.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_de_l%27%C3%89toile_at_night_vertical_fix.jpg) | CC0 |
+
 Les articles sont créés avec le skill d'équipe `bundle-news` (dépôt bundle-events-skills), qui cherche l'actualité, recoupe les faits et écrit le fichier.
 
 Un admin peut aussi publier, modifier ou supprimer un article directement sur le site, sans pull request : voir [Administration](./admin.md). Ces articles sont rangés dans la table `news_articles`, au même format et avec les mêmes règles de validation. `getAllNews()` (`src/services/news.ts`, asynchrone) fusionne les deux sources ; en cas de slug commun, le fichier l'emporte. Si la base ne répond pas, seuls les fichiers sont affichés.
@@ -76,3 +87,29 @@ Sur `/evenements`, le JSON-LD (`buildEventsJsonLd`, `src/utils/seo.ts`) décrit 
 - `image` (une seule, en tableau), `offers` (`Offer` avec le lien de billetterie, et le prix minimum et la devise s’ils sont connus), `performer` (`PerformingGroup`) et `organizer` (`Organization`) : seulement si le fournisseur les donne. L’image et le lien de billetterie ne sont repris que s’ils sont en `https` ; sans lien de billetterie, pas d’`offers`.
 
 Les billets de lieux ouverts toute l’année (aquarium, musée de cire, collections permanentes, visite de stade) ne sont pas déclarés comme `Event`. Une courte liste de motifs sur le nom, sans tenir compte de la casse ni des accents, les écarte du JSON-LD (`PERMANENT_PLACE_TICKETS` : « … - basse / haute saison » en fin de nom, « billet daté » ou « billet non daté » en fin de nom, éventuellement suivi de l'année, « collections permanentes » / « coll. permanentes », « stadium tour » avec « visite »). Ces cartes restent affichées sur la page. Les motifs collent à la formulation des billets pour ne pas écarter un concert (« MUSE - STADIUM TOUR 2026 », « HELLFEST - BILLET DATÉ VENDREDI ») ou une pièce intitulée « Haute saison » ; sans la classification Ticketmaster, ils ne repèrent pas tous les billets de ce type. Les expositions (« ENTRÉE SIMPLE », « EXPOSITION … ») et les visites guidées datées restent balisées. L’éligibilité aux résultats enrichis de Google demande aussi une URL dédiée à chaque événement. [Critères de Google](https://developers.google.com/search/docs/appearance/structured-data/event#technical-guidelines)
+
+## Catalogue 2027
+
+Vercel Cron lance `GET /api/sync_events` chaque jour à 03 h 15 UTC, soit 04 h 15 à Paris en hiver et 05 h 15 en été. La fonction Python vérifie le jeton Bearer `CRON_SECRET` de production. Elle utilise `TICKETMASTER_API_KEY`, `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` côté serveur. Les déploiements de production doivent inclure `vercel.json`, `api/sync_events.py` et les modules Python de `scripts/`. Vérifier les exécutions dans Vercel → Cron Jobs et les journaux de la fonction. Une réponse 200 contient l’horodatage UTC du catalogue publié. Une erreur de collecte renvoie 503 et conserve le catalogue précédent.
+
+Le bucket privé Supabase Storage `event-catalog` contient des fichiers versionnés. Chaque commune occupe un bloc JSON compressé indépendamment avec gzip. La fonction vérifie la lecture d’un bloc avant de remplacer `current.gz`, qui contient l’index, les musées et le nom du fichier actif. Elle nettoie les anciennes versions inactives de plus de trois jours. Le serveur Next.js conserve l’index cinq minutes par instance et demande uniquement les octets de la commune. Le cache HTTP de la route peut ensuite prolonger la durée d’affichage. En cas d’indisponibilité du stockage, il utilise le couple `src/data/fallback.gz` et `src/data/fallback.bin` du déploiement.
+
+### Export manuel
+
+La commande `npm run events:sync` (Python 3.11+ sous macOS ou Linux avec les fuseaux IANA) reconstruit les deux JSON locaux exclus de Git. La clé `TICKETMASTER_API_KEY` est lue depuis l’environnement ou le fichier local `.env` ignoré par Git. Pour renouveler la copie de secours à partir de ces fichiers, exécuter `python3 scripts/event_storage.py`, puis versionner les deux fichiers compressés ensemble. Ces commandes ne modifient pas le stockage de production.
+
+- `eventMock.json` contient les fiches géolocalisées dont au moins une période croise 2027. Chaque ligne de la liste `events` porte une fiche, son identifiant préfixé, ses coordonnées, son lien source et ses catégories booléennes déduites des types, mots-clés, titres et lieux. Les catégories peuvent se recouper ou être toutes fausses pour les autres activités. `periods` contient les couples début et fin publiés en heure locale, parfois sans heure. Une période longue peut inclure des jours de fermeture. Les bornes globales ne constituent pas un calendrier d’ouverture.
+- `eventIndex.json` contient les positions et longueurs en octets UTF-8 par nom de commune normalisé. `cityCatalog` lit uniquement la plage demandée côté serveur. Ne pas reformater le fichier de données sans régénérer l’index. Des communes homonymes peuvent partager une entrée.
+- La liste `museums` de l’index reprend les établissements géolocalisés du [répertoire Muséofile du ministère de la Culture](https://www.data.gouv.fr/datasets/musees-de-france-base-museofile/) (Licence Ouverte 2.0). Le filtre Musées sans date les affiche par commune. La recherche libre complète les résultats par nom à partir de trois caractères. L’inscription au répertoire ne garantit pas l’ouverture.
+
+### Sources des événements
+
+- Ticketmaster Discovery, préfixe `tm-`. Recherche nationale par date locale, pages de 200 résultats. Les fenêtres dépassant 1 000 résultats sont divisées récursivement. Les appels du script consomment le quota de la clé indépendamment du cache du site.
+- [OpenAgenda national](https://public.opendatasoft.com/explore/dataset/evenements-publics-openagenda/) et [Île-de-France](https://opendata.iledefrance.fr/explore/dataset/evenements-publics-cibul/), préfixe `oa-`.
+- [Que faire à Paris ?](https://opendata.paris.fr/explore/dataset/que-faire-a-paris-/), `paris-`, et [Nantes Métropole](https://data.nantesmetropole.fr/explore/dataset/244400404_agenda-evenements-nantes-metropole_v3/), `nantes-`.
+- [DATAtourisme, réseau des organismes touristiques territoriaux](https://www.data.gouv.fr/datasets/datatourisme-la-plateforme-nationale-des-donnees-touristiques/), export national fêtes et manifestations, `dt-`.
+- [Localrun.fr](https://localrun.fr/calendrier-des-courses/), Licence Ouverte 2.0, `run-`, et [Agenda du Libre](https://www.agendadulibre.org/), `adl-`.
+
+Les identifiants identiques, liens communs et signatures identiques (nom, commune, code postal, périodes, coordonnées arrondies) sont dédoublonnés. Des différences de libellé ou de programmation peuvent laisser des doublons. Les données reflètent les annonces disponibles à `generatedAt`. La collecte 2027 couvre uniquement les données publiées par les fournisseurs.
+
+Les recherches par ville privilégient les API en direct, puis complètent les places restantes avec les périodes du catalogue commençant après aujourd’hui en 2027, dans la limite de 31 jours par période. Les fiches OpenAgenda locales ne servent que si la requête nationale échoue. Les autres sources locales ne garantissent pas la prise en compte des annulations postérieures à l’export.

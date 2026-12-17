@@ -110,6 +110,15 @@ export function IconShare({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+export function IconDownload({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M12 3v12" />
+      <path d="m7 11 5 5 5-5" />
+      <path d="M5 21h14" />
+    </svg>
+  );
+}
 export function IconTrain({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size, className)}>
@@ -269,15 +278,6 @@ export function IconExternal({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size, className)}>
       <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
-    </svg>
-  );
-}
-export function IconInstagram({ size = 16, className }: IconProps) {
-  return (
-    <svg {...base(size, className)}>
-      <rect x="3" y="3" width="18" height="18" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
     </svg>
   );
 }

@@ -9,7 +9,7 @@ vi.mock("@/src/lib/supabase/server", () => ({
   getSupabaseAdmin: () => ({
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row.data ? { uuid: UUID, data: row.data } : null, error: null }) }) }),
-      update: () => ({ eq: async () => ({ error: null }) }),
+      update: () => ({ eq: () => ({ is: async () => ({ error: null }) }) }),
     }),
   }),
 }));
@@ -128,7 +128,7 @@ describe("POST /api/bundles/[uuid]/save", () => {
       new NextRequest(`${SITE}/api/bundles/${UUID}/save`, {
         method: "POST",
         body: JSON.stringify({ email }),
-        headers: { "x-forwarded-for": "203.0.113.7" },
+        headers: { "x-forwarded-for": "203.0.113.7", origin: SITE, host: new URL(SITE).host },
       }),
       { params: Promise.resolve({ uuid: UUID }) },
     );

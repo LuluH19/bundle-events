@@ -1,17 +1,23 @@
 import { NextRequest } from "next/server";
+import { bundlesConfig } from "@/src/config";
 import { getSupabaseAdmin } from "@/src/lib/supabase/server";
 import { sendBundleLinkEmail } from "@/src/lib/email";
 import { flushPostHogLogs, logBundleLinkEmailRequested } from "@/src/lib/posthog-logs";
-import { allowRequest, clientIp } from "@/src/lib/rate-limit";
+import { allowRequest, clientIp, underDailyLimit } from "@/src/lib/rate-limit";
 import type { BundleSnapshot } from "@/src/types";
+import { sameOrigin } from "@/src/utils/auth";
 import { isUuid } from "@/src/utils/uuid";
 
 type Ctx = { params: Promise<{ uuid: string }> };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOO_MANY = { error: "Trop d'envois d'affilée. Réessaie dans quelques minutes." };
+const TOO_MANY_TODAY = { error: "L'envoi par e-mail est fermé pour aujourd'hui. Copie le lien pour partager ton voyage." };
 
 export async function POST(request: NextRequest, { params }: Ctx) {
+  if (!sameOrigin(request.headers.get("origin"), request.headers.get("host"))) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { uuid } = await params;
   if (!isUuid(uuid)) {
     return Response.json({ error: "Bundle not found" }, { status: 404 });
@@ -53,10 +59,17 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     return Response.json({ error: "Bundle not found" }, { status: 404 });
   }
 
+  if (!(await underDailyLimit("bundle-email", bundlesConfig.dailyEmailLimit))) {
+    return Response.json(TOO_MANY_TODAY, { status: 429 });
+  }
+
+  // `email` puts the trip in that account's « Mes voyages »: only the first address is kept, so
+  // sending the trip to a friend never takes it away from the person who saved it.
   const { error: updateError } = await supabase
     .from("bundles")
     .update({ email })
-    .eq("uuid", uuid);
+    .eq("uuid", uuid)
+    .is("email", null);
 
   if (updateError) {
     console.error("[bundles] email update failed:", updateError.message);

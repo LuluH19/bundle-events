@@ -4,13 +4,16 @@ import { ManageCookiesButton } from "@/src/components/CookieBanner";
 import { H2, LegalPage, P } from "@/src/components/layout/LegalPage";
 import { authConfig, legalConfig } from "@/src/config";
 import { CONSENT_COOKIE } from "@/src/utils/consent";
-import { buildPageMetadata } from "@/src/utils/seo";
+import { buildPageMetadata, NOINDEX_ROBOTS } from "@/src/utils/seo";
 
-export const metadata: Metadata = buildPageMetadata({
-  title: "Cookies",
-  description: "Les cookies utilisés par Bundle Events, à quoi ils servent, combien de temps ils restent et comment changer ton choix.",
-  path: "/cookies",
-});
+export const metadata: Metadata = {
+  ...buildPageMetadata({
+    title: "Cookies",
+    description: "Les cookies utilisés par Bundle Events, à quoi ils servent, combien de temps ils restent et comment changer ton choix.",
+    path: "/cookies",
+  }),
+  robots: NOINDEX_ROBOTS,
+};
 
 const COOKIES = [
   {
@@ -18,6 +21,12 @@ const COOKIES = [
     kind: "Nécessaire",
     purpose: "Garde ta session ouverte quand tu te connectes. Illisible par les scripts de la page.",
     duration: `${legalConfig.sessionDays} jours`,
+  },
+  {
+    name: "be-google (ou __Host-be-google)",
+    kind: "Nécessaire",
+    purpose: "Sécurise l'aller-retour vers Google quand tu choisis « Continuer avec Google ». Supprimé dès ton retour.",
+    duration: "10 minutes au plus",
   },
   {
     name: CONSENT_COOKIE,

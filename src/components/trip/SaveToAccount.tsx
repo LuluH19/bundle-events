@@ -79,7 +79,7 @@ export function SaveToAccount({ bundleId }: { bundleId: string }) {
           <p className="text-[15px] font-bold text-ink">Dans tes voyages</p>
           <p className="text-[13px] text-slate-500">Tu le retrouves depuis « Mes voyages », sur tous tes appareils.</p>
         </div>
-        <Link href="/#mes-voyages" className="text-[14px] font-semibold text-ink underline hover:text-billet">
+        <Link href="/#mes-voyages" className="-my-1.5 basis-full py-1.5 pl-[52px] text-[14px] font-semibold text-ink underline hover:text-billet sm:basis-auto sm:pl-0">
           Voir mes voyages
         </Link>
       </Shell>
