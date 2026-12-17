@@ -7,6 +7,7 @@ export function resolveSiteUrl(siteUrl?: string, vercelProductionUrl?: string): 
 
 export const siteConfig = {
   name: "Bundle Events",
+  alternateNames: ["Bundle Event", "bundle-event", "bundle-events", "bundleevent"],
   emailLogoUrl: "https://bundleevent.me/favicon/web-app-manifest-192x192.png",
   shortName: "Bundle Events",
   url: resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL),
