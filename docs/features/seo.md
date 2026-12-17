@@ -25,7 +25,8 @@ Tout ce qui rend le site trouvable par les moteurs de recherche et compréhensib
 ## Métadonnées des pages
 
 - `src/app/layout.tsx` : `metadataBase`, titre par défaut et modèle `%s · Bundle Events`, description, mots-clés, Open Graph (`fr_FR`, `website`), carte Twitter `summary_large_image`, `robots` index/follow, `theme-color` (via `viewport`).
-- `src/app/page.tsx` (accueil) : `canonical` sur `/`. Il n'est pas dans le layout, pour ne pas être hérité par les voyages partagés.
+- `src/app/page.tsx` (accueil) : `canonical` sur `/` (rendu sans slash final par Next.js, aligné avec l'entrée racine de `buildSitemap`). Il n'est pas dans le layout, pour ne pas être hérité par les voyages partagés.
+- Redirection des slashs finaux : `next.config.ts` active `skipTrailingSlashRedirect: true` uniquement pour le reverse proxy PostHog (`/ingest`), ce qui désactive la normalisation automatique de Next.js. `src/proxy.ts` (`stripTrailingSlash` dans `src/utils/seo.ts`) redirige donc en `308` toute autre URL terminant par `/` vers sa forme sans slash final, afin d'éviter les doublons d'indexation.
 - Pages publiques (`/evenements`, `/actualites`, `/confidentialite`, `/cookies`) : construites avec `buildPageMetadata` (`src/utils/seo.ts`), qui garde `canonical`, `og:locale`, `og:site_name`, `/opengraph-image` et les balises Twitter propres à la page (Next.js remplace `openGraph` et `twitter` au premier niveau). Les articles `/actualites/[slug]` déclarent aussi `locale` et `siteName` tout en conservant leur `opengraph-image.tsx` dédiée.
 - Pages privées (`/[uuid]/[[...step]]`, `/connexion`, `/connexion/confirmer`, `/connexion/nouveau-mot-de-passe`, `/inscription/finaliser`, `/compte`) : titre court (complété par le modèle du layout) et `NOINDEX_ROBOTS` (`noindex, nofollow` + `googleBot`). Ces liens ne doivent jamais apparaître dans un moteur ou une IA.
 

@@ -88,6 +88,20 @@ export interface SitemapArticle {
   updatedAt?: string;
 }
 
+/**
+ * `skipTrailingSlashRedirect: true` in `next.config.ts` is needed for the PostHog `/ingest` proxy,
+ * which turns off Next.js's automatic trailing-slash redirects site-wide. Strip trailing slashes
+ * from every other path so search engines don't index duplicate URLs (`/evenements/` vs `/evenements`).
+ */
+export function stripTrailingSlash(pathname: string): string | null {
+  if (pathname.length <= 1 || !pathname.endsWith("/")) return null;
+  if (/^\/ingest(\/|$)/.test(pathname)) return null;
+  const trimmed = pathname.replace(/\/+$/, "");
+  // Collapse leading slashes so paths like `//example.com/` can never form a protocol-relative URL.
+  const normalized = trimmed.replace(/^\/+/, "/");
+  return normalized || "/";
+}
+
 export function buildSitemap(
   baseUrl: string = siteConfig.url,
   now: Date = new Date(),
@@ -95,7 +109,8 @@ export function buildSitemap(
 ): MetadataRoute.Sitemap {
   const latest = articles.map((a) => a.updatedAt ?? a.publishedAt).sort().at(-1);
   return [
-    { url: `${baseUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
+    // Next.js renders the root canonical as `origin` without a trailing slash when `trailingSlash` is false.
+    { url: baseUrl, lastModified: now, changeFrequency: "weekly", priority: 1 },
     { url: `${baseUrl}/evenements`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${baseUrl}/actualites`, lastModified: latest ? new Date(latest) : now, changeFrequency: "daily", priority: 0.8 },
     ...articles.map((a) => ({
