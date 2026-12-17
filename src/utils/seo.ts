@@ -120,7 +120,6 @@ export function buildSitemap(
       priority: 0.7,
     })),
     { url: `${baseUrl}/confidentialite`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
-    { url: `${baseUrl}/cookies`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 }
 
@@ -151,6 +150,7 @@ export function buildJsonLd(baseUrl: string = siteConfig.url) {
     "@type": "Organization",
     "@id": `${baseUrl}/#organization`,
     name: siteConfig.name,
+    alternateName: siteConfig.alternateNames,
     url: `${baseUrl}/`,
     logo: `${baseUrl}/favicon/web-app-manifest-512x512.png`,
   };
@@ -163,6 +163,7 @@ export function buildJsonLd(baseUrl: string = siteConfig.url) {
         "@id": `${baseUrl}/#website`,
         url: `${baseUrl}/`,
         name: siteConfig.name,
+        alternateName: siteConfig.alternateNames,
         description: siteConfig.description,
         inLanguage: siteConfig.language,
         publisher: { "@id": `${baseUrl}/#organization` },
