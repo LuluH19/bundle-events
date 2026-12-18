@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "events:sync": "python3 scripts/sync_events.py",
     "gtfs:sync": "node scripts/sync-bus-gtfs.mjs",
-    "admin": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/admin.mjs"
+    "admin": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/admin.mjs",
+    "news:publish": "node scripts/news-publish.mjs"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
