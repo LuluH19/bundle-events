@@ -8,11 +8,20 @@ interface NearStop {
 }
 
 function nearestStops(network: BusNetwork, point: LatLng): NearStop[] {
-  return network.stops
-    .map(([, lat, lng], index) => ({ index, km: haversineDistance(point, { lat, lng }) }))
-    .filter((s) => s.km <= busConfig.maxAccessKm)
-    .sort((a, b) => a.km - b.km)
-    .slice(0, busConfig.stopCandidates);
+  const maxKm = busConfig.maxAccessKm;
+  const latDelta = maxKm / 111 + 0.01;
+  const cosLat = Math.max(0.01, Math.cos((point.lat * Math.PI) / 180));
+  const lngDelta = maxKm / (111 * cosLat) + 0.01;
+  const near: NearStop[] = [];
+  for (let index = 0; index < network.stops.length; index++) {
+    const [, lat, lng] = network.stops[index];
+    if (Math.abs(lat - point.lat) > latDelta) continue;
+    const dLng = Math.abs(lng - point.lng);
+    if (dLng > lngDelta && 360 - dLng > lngDelta) continue;
+    const km = haversineDistance(point, { lat, lng });
+    if (km <= maxKm) near.push({ index, km });
+  }
+  return near.sort((a, b) => a.km - b.km).slice(0, busConfig.stopCandidates);
 }
 
 function accessMinutes(km: number): number {
@@ -27,7 +36,9 @@ function hhmm(minutes: number): string {
 export function weekdayIndex(isoDate: string): number | null {
   const [y, m, d] = isoDate.slice(0, 10).split("-").map(Number);
   if (!y || !m || !d) return null;
-  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return (dt.getUTCDay() + 6) % 7;
 }
 
 export function findBusConnection(network: BusNetwork, from: LatLng, to: LatLng, date?: string): BusConnection | null {

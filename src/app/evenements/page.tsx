@@ -5,6 +5,7 @@ import { EventsBrowser } from "@/src/components/EventsBrowser";
 import { eventsConfig } from "@/src/config";
 import { listCityEvents } from "@/src/services/event-search";
 import { EVENT_CITIES } from "@/src/utils/constants/cities";
+import { withBudget } from "@/src/utils/fallback";
 import { buildEventsJsonLd, buildPageMetadata, serializeJsonLd } from "@/src/utils/seo";
 
 export const revalidate = 21600;
@@ -20,7 +21,11 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function EventsPage() {
-  const loaded = await listCityEvents(EVENT_CITIES, eventsConfig.eventsPageLimit).catch(() => []);
+  const loaded = await withBudget(
+    listCityEvents(EVENT_CITIES, eventsConfig.eventsPageLimit).catch(() => []),
+    4000,
+    []
+  );
   const groups = loaded.some((g) => g.events.length > 0) ? loaded : [];
 
   const jsonLd = buildEventsJsonLd(groups.flatMap((group) => group.events));

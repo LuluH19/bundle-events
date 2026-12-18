@@ -37,7 +37,17 @@ export class MapboxVenueAdapter implements EventProvider {
     const data: { features?: SearchBoxFeature[] } = await res.json();
     const venueIds = mapboxConfig.venueCategoryIds as readonly string[];
     return (data.features ?? [])
-      .filter((f) => (f.properties.poi_category_ids ?? []).some((id) => venueIds.includes(id)))
+      .filter((f) => {
+        const coords = f?.geometry?.coordinates;
+        return (
+          Boolean(f?.properties) &&
+          Array.isArray(coords) &&
+          coords.length >= 2 &&
+          Number.isFinite(coords[0]) &&
+          Number.isFinite(coords[1]) &&
+          (f.properties.poi_category_ids ?? []).some((id) => venueIds.includes(id))
+        );
+      })
       .slice(0, limit)
       .map((f) => ({
         id: `poi-${f.properties.mapbox_id}`,

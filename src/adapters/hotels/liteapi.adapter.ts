@@ -49,14 +49,18 @@ type LiteApiRate = {
 export function publicRateAmount(rate: LiteApiRoomRate | undefined): LiteApiAmount | null {
   const total = rate?.retailRate?.total?.[0];
   const net = Number(total?.amount);
-  if (!total || !(net > 0)) return null;
+  if (!total || !Number.isFinite(net) || net <= 0) return null;
   const currency = total.currency || "EUR";
   const ssp = rate?.retailRate?.suggestedSellingPrice?.[0];
-  const sspAmount = ssp && (ssp.currency || "EUR") === currency ? Number(ssp.amount) : 0;
+  const sspRaw = ssp && (ssp.currency || "EUR") === currency ? Number(ssp.amount) : 0;
+  const sspAmount = Number.isFinite(sspRaw) ? sspRaw : 0;
   const atHotel = (rate?.retailRate?.taxesAndFees ?? [])
-    .filter((t) => t.included === false && (t.currency || "EUR") === currency)
-    .reduce((sum, t) => sum + (Number(t.amount) > 0 ? Number(t.amount) : 0), 0);
-  return { amount: Math.max(net, sspAmount || 0) + atHotel, currency };
+    .filter((t) => t && t.included === false && (t.currency || "EUR") === currency)
+    .reduce((sum, t) => {
+      const amt = Number(t.amount);
+      return sum + (Number.isFinite(amt) && amt > 0 ? amt : 0);
+    }, 0);
+  return { amount: Math.max(net, sspAmount) + atHotel, currency };
 }
 
 export type RateConditions = Pick<HotelMapItem, "refundable" | "freeCancellationUntil" | "board">;

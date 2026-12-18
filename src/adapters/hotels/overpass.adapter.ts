@@ -57,12 +57,14 @@ export class OverpassHotelAdapter implements HotelProvider {
         const street = [tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" ");
         const cityLine = [tags["addr:postcode"], tags["addr:city"]].filter(Boolean).join(" ");
         const addr = [street, cityLine].filter(Boolean).join(", ");
+        const parsedStars = tags.stars ? parseInt(tags.stars, 10) : NaN;
+        const stars = Number.isFinite(parsedStars) && parsedStars >= 1 && parsedStars <= 5 ? parsedStars : undefined;
         return {
           id: `osm-${el.id}`,
           name: tags.name,
           locationName: addr,
           coords: { lat: elLat!, lng: elLng! },
-          stars: tags.stars ? Number(tags.stars) : undefined,
+          stars,
           website: tags.website || tags["contact:website"] || undefined,
           phone: tags.phone || tags["contact:phone"] || undefined,
           type: tags.tourism,

@@ -1,8 +1,11 @@
 import { open, readFile } from "node:fs/promises";
 import path from "node:path";
-import { gunzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 import type { Venue } from "@/src/types";
 import { normalizeName } from "@/src/utils/algorithms/venue-dedupe";
+
+const gunzipAsync = promisify(gunzip);
 
 export interface CatalogEvent extends Venue {
   categories: Record<string, boolean>;
@@ -20,7 +23,8 @@ interface CatalogIndex {
 let fallback: Promise<CatalogIndex> | undefined;
 function bundledIndex(): Promise<CatalogIndex> {
   return fallback ??= readFile(path.join(process.cwd(), "src/data/fallback.gz"))
-    .then((bytes) => JSON.parse(gunzipSync(bytes).toString()));
+    .then((bytes) => gunzipAsync(bytes))
+    .then((raw) => JSON.parse(raw.toString()));
 }
 
 async function download(name: string, range?: string) {
@@ -32,7 +36,8 @@ async function download(name: string, range?: string) {
     signal: AbortSignal.timeout(2000),
   });
   if (response.status !== (range ? 206 : 200)) throw new Error("Catalog unavailable");
-  return JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString());
+  const raw = await gunzipAsync(Buffer.from(await response.arrayBuffer()));
+  return JSON.parse(raw.toString());
 }
 
 let current: Promise<CatalogIndex> | undefined;
@@ -52,11 +57,12 @@ export function catalogIndex(): Promise<CatalogIndex> {
   return current;
 }
 
-// Every city is an independently compressed JSON array, addressed by byte range.
-export async function cityCatalog(city: string): Promise<CatalogEvent[]> {
-  const key = normalizeName(city);
-  const index = await catalogIndex();
-  if (!Object.hasOwn(index.cities, key)) return [];
+const CITY_CACHE_TTL_MS = 300_000;
+const CITY_CACHE_MAX = 100;
+const cityCache = new Map<string, { data: CatalogEvent[]; expires: number }>();
+const cityInflight = new Map<string, Promise<CatalogEvent[]>>();
+
+async function loadCityCatalog(index: CatalogIndex, key: string): Promise<CatalogEvent[]> {
   if (index.file) {
     const [offset, size] = index.cities[key];
     try {
@@ -73,8 +79,41 @@ export async function cityCatalog(city: string): Promise<CatalogEvent[]> {
     const bytes = Buffer.alloc(size);
     const { bytesRead } = await file.read(bytes, 0, size, offset);
     if (bytesRead !== size) throw new Error("Incomplete local catalog");
-    return JSON.parse(gunzipSync(bytes).toString());
+    const raw = await gunzipAsync(bytes);
+    return JSON.parse(raw.toString());
   } finally {
     await file.close();
   }
+}
+
+// Every city is an independently compressed JSON array, addressed by byte range.
+export async function cityCatalog(city: string): Promise<CatalogEvent[]> {
+  const key = normalizeName(city);
+  const index = await catalogIndex();
+  if (!Object.hasOwn(index.cities, key)) return [];
+
+  const cacheKey = `${index.file ?? "local"}:${key}`;
+  const hit = cityCache.get(cacheKey);
+  if (hit && hit.expires > Date.now()) return hit.data;
+
+  const pending = cityInflight.get(cacheKey);
+  if (pending) return pending;
+
+  const promise = loadCityCatalog(index, key)
+    .then((events) => {
+      cityCache.delete(cacheKey);
+      cityCache.set(cacheKey, { data: events, expires: Date.now() + CITY_CACHE_TTL_MS });
+      while (cityCache.size > CITY_CACHE_MAX) {
+        const oldest = cityCache.keys().next().value;
+        if (oldest === undefined) break;
+        cityCache.delete(oldest);
+      }
+      return events;
+    })
+    .finally(() => {
+      cityInflight.delete(cacheKey);
+    });
+
+  cityInflight.set(cacheKey, promise);
+  return promise;
 }

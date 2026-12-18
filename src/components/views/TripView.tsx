@@ -14,6 +14,7 @@ import { PREFERENCE_LABEL } from "@/src/components/trip/OptionList";
 import { PriceTag } from "@/src/components/trip/PriceTag";
 import { ShareTripButton } from "@/src/components/trip/ShareTripButton";
 import { IconArrow, IconBed, IconInfo, IconMap, IconStar } from "@/src/components/ui";
+import { useMediaQuery } from "@/src/hooks/useMediaQuery";
 
 const PREFERENCES: TripPreference[] = ["fast", "cheap", "green"];
 
@@ -226,6 +227,7 @@ function NextAction({ trip, onBook }: { trip: TripViewProps["trip"]; onBook: () 
 
 export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, onRemoveHotel, onShare }: TripViewProps) {
   const title = `${trip.departure?.name ?? "Départ"} → ${trip.venue?.name ?? "Événement"}`;
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [mapOpen, setMapOpen] = useState(false);
   const closeMap = useCallback(() => setMapOpen(false), []);
 
@@ -307,7 +309,7 @@ export function TripView({ trip, onGo, onOpenPanel, onPreference, onAddHotel, on
       </div>
 
       <aside className="hidden lg:grid lg:sticky lg:top-24 lg:content-start lg:gap-4 lg:self-start">
-        <TripMap trip={trip} onExpand={() => setMapOpen(true)} />
+        {isDesktop && <TripMap trip={trip} onExpand={() => setMapOpen(true)} />}
       </aside>
 
       {mapOpen && <TripMapDialog trip={trip} onClose={closeMap} />}

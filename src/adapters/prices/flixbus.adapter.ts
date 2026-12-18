@@ -14,10 +14,16 @@ export function parseFlixbusQuote(body: FlixbusSearchResponse, targetISO: string
   const rides = (body.trips ?? [])
     .flatMap((t) => Object.values(t.results ?? {}))
     .filter((r) => r.status === "available")
-    .map((r) => ({
-      price: r.price?.total_with_platform_fee ?? r.price?.total,
-      gap: Number.isFinite(target) && r.departure?.date ? Math.abs(Date.parse(r.departure.date) - target) : 0,
-    }))
+    .map((r) => {
+      const depMs = r.departure?.date ? Date.parse(r.departure.date) : NaN;
+      const gap = Number.isFinite(target)
+        ? (Number.isFinite(depMs) ? Math.abs(depMs - target) : Number.MAX_SAFE_INTEGER)
+        : 0;
+      return {
+        price: r.price?.total_with_platform_fee ?? r.price?.total,
+        gap,
+      };
+    })
     .filter((r): r is { price: number; gap: number } => typeof r.price === "number" && r.price > 0)
     .sort((a, b) => a.gap - b.gap || a.price - b.price);
 

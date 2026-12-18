@@ -28,7 +28,7 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
     return Response.json({ error: "Bundle not found" }, { status: 404 });
   }
 
-  return Response.json(data);
+  return Response.json(data, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PATCH(request: NextRequest, { params }: Ctx) {

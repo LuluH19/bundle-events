@@ -157,8 +157,13 @@ export async function prime(provider: ApiProvider, key: string, data: unknown, t
 /** Reads a value without ever calling the provider. Expired entries count while within `staleMs`. */
 export async function peek<T>(provider: ApiProvider, key: string, staleMs: number): Promise<T | null> {
   const fullKey = `${provider}:${key}`;
-  const known = fresher(memory.get(fullKey), await readStore(fullKey));
+  const mem = memory.get(fullKey);
+  if (mem && mem.expiresAt > Date.now()) return mem.data as T;
+
+  const stored = await readStore(fullKey);
+  const known = fresher(mem, stored);
   if (!known || Date.now() - known.expiresAt > staleMs) return null;
+  if (stored && known === stored) remember(fullKey, known);
   return known.data as T;
 }
 
@@ -169,13 +174,21 @@ async function gate(provider: ApiProvider): Promise<ApiDegradedReason | null> {
   if (breaker && breaker.openUntil > Date.now()) return "circuit_open";
 
   const shared = apiCacheConfig.sharedQuotas[provider];
+  const limit = apiCacheConfig.dailyLimits[provider];
+
+  if (shared && limit) {
+    const parentLimit = apiCacheConfig.dailyLimits[shared.provider];
+    const [total, used] = await Promise.all([countUsage(shared.provider), countUsage(provider)]);
+    if (parentLimit && total != null && total > parentLimit * shared.share) return "quota";
+    return used != null && used > limit ? "quota" : null;
+  }
+
   if (shared) {
     const parentLimit = apiCacheConfig.dailyLimits[shared.provider];
     const total = await countUsage(shared.provider);
     if (parentLimit && total != null && total > parentLimit * shared.share) return "quota";
   }
 
-  const limit = apiCacheConfig.dailyLimits[provider];
   if (!limit) {
     void countUsage(provider);
     return null;

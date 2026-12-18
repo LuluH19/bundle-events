@@ -37,15 +37,20 @@ export class OsmVenueAdapter implements EventProvider {
     const data: NominatimResult[] = await res.json();
     return data
       .filter((r) => r.name && (nominatimConfig.venueTypes as readonly string[]).includes(r.type))
-      .map((r) => {
+      .flatMap((r) => {
+        const lat = parseFloat(r.lat);
+        const lng = parseFloat(r.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+          return [];
+        }
         const a = r.address ?? {};
-        return {
+        return [{
           id: `osm-${r.osm_type}${r.osm_id}`,
           name: r.name!,
           address: r.display_name,
-          coords: { lat: parseFloat(r.lat), lng: parseFloat(r.lon) },
+          coords: { lat, lng },
           city: a.city ?? a.town ?? a.village ?? a.municipality ?? "",
-        };
+        }];
       });
   }
 }

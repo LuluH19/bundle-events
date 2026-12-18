@@ -153,15 +153,17 @@ function absolute(origin: string, href: string): string {
   return origin ? `${origin}${href}` : href;
 }
 
+const GENERATED_AT_FMT = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Paris",
+});
+
 function formatGeneratedAt(date: Date): string {
-  return new Intl.DateTimeFormat("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Paris",
-  }).format(date);
+  return GENERATED_AT_FMT.format(date);
 }
 
 function linkLabel(link: BookingLink, booked: boolean): string {

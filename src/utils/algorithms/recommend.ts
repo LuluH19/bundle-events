@@ -10,24 +10,25 @@ export function optionCo2Kg(option: RouteOption): number {
   return grams / 1000;
 }
 
-function minBy<T>(items: T[], score: (item: T) => number): T | null {
-  let best: T | null = null;
-  let bestScore = Infinity;
-  for (const item of items) {
-    const s = score(item);
-    if (s < bestScore) {
-      best = item;
-      bestScore = s;
-    }
+function minByCompare<T>(items: T[], compare: (a: T, b: T) => number): T | null {
+  if (!items.length) return null;
+  let best = items[0];
+  for (let i = 1; i < items.length; i++) {
+    if (compare(items[i], best) < 0) best = items[i];
   }
   return best;
 }
 
 export function pickOption(options: RouteOption[], preference: TripPreference): RouteOption | null {
   if (!options.length) return null;
-  if (preference === "cheap") return minBy(options, (o) => o.price * 1000 + o.durationMin);
-  if (preference === "green") return minBy(options, (o) => optionCo2Kg(o) * 1000 + o.durationMin);
-  return minBy(options, (o) => o.durationMin * 1000 + o.price);
+  if (preference === "cheap") {
+    return minByCompare(options, (a, b) => a.price - b.price || a.durationMin - b.durationMin);
+  }
+  if (preference === "green") {
+    const withCo2 = options.map((o) => ({ o, co2: optionCo2Kg(o) }));
+    return minByCompare(withCo2, (a, b) => a.co2 - b.co2 || a.o.durationMin - b.o.durationMin)?.o ?? null;
+  }
+  return minByCompare(options, (a, b) => a.durationMin - b.durationMin || a.price - b.price);
 }
 
 /** Old train/bus feeder estimates no longer exist. Keep the chosen intercity mode on reload. */
@@ -72,15 +73,15 @@ export function pickHotel(
   preference: TripPreference,
   maxKm?: number
 ): HotelMapItem | null {
-  const dist = (h: HotelMapItem) => (venue ? haversineDistance(h.coords, venue) : 0);
-  const inRadius = maxKm == null ? hotels : hotels.filter((h) => dist(h) <= maxKm);
-  const scope = inRadius.length ? inRadius : hotels;
-  const priced = scope.filter((h) => h.pricePerNight != null);
+  const entries = hotels.map((h) => ({ h, d: venue ? haversineDistance(h.coords, venue) : 0 }));
+  const inRadius = maxKm == null ? entries : entries.filter((e) => e.d <= maxKm);
+  const scope = inRadius.length ? inRadius : entries;
+  const priced = scope.filter((e) => e.h.pricePerNight != null);
   const pool = priced.length ? priced : scope;
   if (!pool.length) return null;
 
   if (preference === "cheap") {
-    return minBy(pool, (h) => (h.pricePerNight ?? 0) * 1000 + dist(h));
+    return minByCompare(pool, (a, b) => (a.h.pricePerNight ?? 0) - (b.h.pricePerNight ?? 0) || a.d - b.d)?.h ?? null;
   }
-  return minBy(pool, (h) => dist(h) * 1000 - hotelScore(h));
+  return minByCompare(pool, (a, b) => a.d - b.d || hotelScore(b.h) - hotelScore(a.h))?.h ?? null;
 }

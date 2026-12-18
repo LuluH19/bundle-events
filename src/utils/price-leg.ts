@@ -4,9 +4,13 @@ export function readPriceLeg(sp: URLSearchParams): PriceLeg | null {
   const fromName = sp.get("fromName");
   const toName = sp.get("toName");
   const datetime = sp.get("datetime");
-  const coords = ["fromLat", "fromLng", "toLat", "toLng"].map((k) => Number(sp.get(k)));
+  const coords = ["fromLat", "fromLng", "toLat", "toLng"].map((k) => {
+    const raw = sp.get(k);
+    return raw !== null && raw.trim() !== "" ? Number(raw) : NaN;
+  });
   if (!fromName || !toName || !datetime || !/^\d{4}-\d{2}-\d{2}/.test(datetime) || !coords.every(Number.isFinite)) return null;
   const [fromLat, fromLng, toLat, toLng] = coords;
+  if (Math.abs(fromLat) > 90 || Math.abs(toLat) > 90 || Math.abs(fromLng) > 180 || Math.abs(toLng) > 180) return null;
   return {
     from: { name: fromName, coords: { lat: fromLat, lng: fromLng } },
     to: { name: toName, coords: { lat: toLat, lng: toLng } },

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import type { Location, TripSummary } from "@/src/types";
+import type { HotelMapItem, Location, TripSummary } from "@/src/types";
 import { segmentColor, segmentLabel } from "@/src/utils/constants/transport";
 import { IconClose, IconExpand } from "@/src/components/ui";
 
@@ -11,12 +11,19 @@ const TravelMap = dynamic(() => import("@/src/components/TravelMap"), {
   loading: () => <div className="h-full w-full animate-pulse bg-mist" />,
 });
 
-export function TripMap({ trip, onExpand, full = false }: { trip: TripSummary; onExpand?: () => void; full?: boolean }) {
+const EMPTY_HOTELS: HotelMapItem[] = [];
+const NOOP = () => {};
+
+export const TripMap = memo(function TripMap({ trip, onExpand, full = false }: { trip: TripSummary; onExpand?: () => void; full?: boolean }) {
   const [direction, setDirection] = useState<"outbound" | "return">("outbound");
   const option = direction === "return" && trip.ret ? trip.ret : trip.outbound;
-  const hotelLocation: Location | null = trip.hotel
-    ? { id: trip.hotel.id, name: trip.hotel.name, coords: trip.hotel.coords, type: "hotel", address: trip.hotel.locationName }
-    : null;
+  const hotelLocation: Location | null = useMemo(
+    () =>
+      trip.hotel
+        ? { id: trip.hotel.id, name: trip.hotel.name, coords: trip.hotel.coords, type: "hotel", address: trip.hotel.locationName }
+        : null,
+    [trip.hotel],
+  );
   const modes = useMemo(() => {
     const lines = new Map<string, string>();
     option?.route.segments.forEach(s => lines.set(segmentLabel(s), segmentColor(s)));
@@ -48,9 +55,9 @@ export function TripMap({ trip, onExpand, full = false }: { trip: TripSummary; o
           venue={trip.venue}
           hotel={hotelLocation}
           route={option?.route ?? null}
-          hotelResults={[]}
+          hotelResults={EMPTY_HOTELS}
           selectedHotelId={null}
-          onHotelSelect={() => {}}
+          onHotelSelect={NOOP}
           hotelRadius={0}
           showHotels={false}
           fitPadding={full ? 80 : 50}
@@ -77,7 +84,7 @@ export function TripMap({ trip, onExpand, full = false }: { trip: TripSummary; o
       )}
     </div>
   );
-}
+});
 
 export function TripMapDialog({ trip, onClose }: { trip: TripSummary; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);

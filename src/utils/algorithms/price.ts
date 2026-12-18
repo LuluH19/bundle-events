@@ -2,6 +2,7 @@ import type { PriceLeg, PriceQuote, PriceSource, RouteOption, RouteSegment, Tran
 import { pricesConfig } from "@/src/config/prices";
 import { AIRPORT_CHECKIN_MIN } from "@/src/utils/constants/airports";
 import { segmentMinutes } from "./segments";
+import { addMinutesToIso } from "./timed-segments";
 import { priceEstimate } from "@/src/utils/travel";
 
 const TICKETED: TransportMode[] = ["plane", "train", "bus"];
@@ -210,12 +211,6 @@ export function aggregateModeQuotes(
   return byMode;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
-function formatLocal(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 /**
  * Departure time of the ticketed span. For an "arrive by" search we step back
  * by the option's duration so the provider is asked for the right train/bus.
@@ -223,10 +218,9 @@ function formatLocal(d: Date): string {
 export function spanDepartureTime(iso: string, represents: "departure" | "arrival", durationMin: number): string {
   const base = iso.slice(0, 16);
   if (represents === "departure") return base;
-  const d = new Date(base);
-  if (Number.isNaN(d.getTime())) return base;
-  d.setMinutes(d.getMinutes() - Math.round(durationMin));
-  return formatLocal(d);
+  const shift = Number.isFinite(durationMin) ? -Math.round(durationMin) : 0;
+  const shifted = addMinutesToIso(base, shift);
+  return shifted ? shifted.slice(0, 16) : base;
 }
 
 /** Departure time of a specific span, shifted by the duration of segments before it. */
@@ -237,12 +231,11 @@ export function spanDepartureAt(
 ): string {
   const base = spanDepartureTime(search.iso, search.represents, option.durationMin);
   if (span.mode !== "plane" && span.start === 0) return base;
-  const d = new Date(base);
-  if (Number.isNaN(d.getTime())) return base;
   const before = segmentMinutes(option.route.segments.slice(0, span.start));
   const checkIn = span.mode === "plane" ? AIRPORT_CHECKIN_MIN : 0;
-  d.setMinutes(d.getMinutes() + Math.round(before) + checkIn);
-  return formatLocal(d);
+  const shift = (Number.isFinite(before) ? Math.round(before) : 0) + checkIn;
+  const shifted = addMinutesToIso(base, shift);
+  return shifted ? shifted.slice(0, 16) : base;
 }
 
 export function spanLeg(span: MainSpan, datetime: string): PriceLeg {

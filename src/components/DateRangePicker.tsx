@@ -26,6 +26,8 @@ interface DateRangePickerProps {
 const DOW = ["L", "M", "M", "J", "V", "S", "D"];
 const ARRIVE_SLOTS = ["12:00", "14:00", "16:00", "18:00", "19:30"];
 const LEAVE_SLOTS = ["08:00", "10:00", "12:00", "15:00", "18:00", "23:00"];
+const DAY_LABEL_FMT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
+const MONTH_LABEL_FMT = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
 
 function monthKey(iso: string) {
   return iso.slice(0, 7);
@@ -39,7 +41,7 @@ function shiftMonth(key: string, delta: number) {
 
 function monthLabel(key: string) {
   const [y, m] = key.split("-").map(Number);
-  const label = new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const label = MONTH_LABEL_FMT.format(new Date(y, m - 1, 1));
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -83,12 +85,24 @@ function DateRangePickerPanel({ onClose, roundTrip: initialRoundTrip, onRoundTri
     if (iso === today && arriveBy && arriveBy <= nowTime) setArriveBy("");
   };
 
-  const [y, m] = month.split("-").map(Number);
-  const first = new Date(y, m - 1, 1);
-  const offset = (first.getDay() + 6) % 7;
-  const daysInMonth = new Date(y, m, 0).getDate();
-  const cells: (string | null)[] = [...Array(offset).fill(null)];
-  for (let d = 1; d <= daysInMonth; d++) cells.push(localIsoDate(new Date(y, m - 1, d)));
+  const cells = useMemo(() => {
+    const [y, m] = month.split("-").map(Number);
+    const first = new Date(y, m - 1, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const list: Array<{ iso: string; day: number; label: string } | null> = Array(offset).fill(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = new Date(y, m - 1, d);
+      list.push({
+        iso: localIsoDate(date),
+        day: d,
+        label: DAY_LABEL_FMT.format(date),
+      });
+    }
+    return list;
+  }, [month]);
+
+  const eventDateSet = useMemo(() => new Set(eventDates), [eventDates]);
 
   const missingReturn = !canSwitch && initialRoundTrip && !to;
   const canApply = !!from && !missingReturn && !arrivePast && !leaveInvalid;
@@ -207,8 +221,9 @@ function DateRangePickerPanel({ onClose, roundTrip: initialRoundTrip, onRoundTri
                   {d}
                 </span>
               ))}
-              {cells.map((iso, i) => {
-                if (!iso) return <span key={`e${i}`} />;
+              {cells.map((cell, i) => {
+                if (!cell) return <span key={`e${i}`} />;
+                const { iso, day, label } = cell;
                 const past = iso < today;
                 const isStart = iso === from;
                 const isEnd = !!rangeEnd && iso === rangeEnd;
@@ -218,8 +233,7 @@ function DateRangePickerPanel({ onClose, roundTrip: initialRoundTrip, onRoundTri
                 const inRange = !!from && !!rangeEnd && iso > from && iso < rangeEnd;
                 const band = !!from && !!rangeEnd && from !== rangeEnd && (inRange || isStart || isEnd);
                 const isToday = iso === today;
-                const hasEvent = eventDates.includes(iso);
-                const label = new Date(`${iso}T00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+                const hasEvent = eventDateSet.has(iso);
                 return (
                   <div key={iso} className="relative">
                     {band && (
@@ -248,7 +262,7 @@ function DateRangePickerPanel({ onClose, roundTrip: initialRoundTrip, onRoundTri
                               : "text-ink hover:bg-mist"
                       } ${isToday && !selected && !preview ? "ring-[1.5px] ring-inset ring-ink" : ""}`}
                     >
-                      {Number(iso.slice(8))}
+                      {day}
                       {hasEvent && (
                         <span className={`absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full ${selected ? "bg-white" : "bg-billet"}`} />
                       )}

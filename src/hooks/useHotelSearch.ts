@@ -39,7 +39,7 @@ export function useHotelSearch({ cached, venue, checkin, checkout, roundTrip, pr
   const dayTrip = sameDay && !hotelOptIn;
   const returnDate = roundTrip ? (sameDay && hotelOptIn ? stayCheckout : dateOnly(checkout)) : "";
   const nights = stayNights(checkin, stayCheckout);
-  const hotelLoading = hotelFetching && !!venue && !!checkin;
+  const hotelLoading = hotelFetching && !!venue && !!checkin && withHotel;
 
   const chooseDefault = useEffectEvent((list: HotelMapItem[], location: Location) => {
     const next = pickHotel(list, location.coords, preference ?? "fast", hotelRadius);
@@ -51,6 +51,7 @@ export function useHotelSearch({ cached, venue, checkin, checkout, roundTrip, pr
     const key = `${venue.coords.lat},${venue.coords.lng}|${dateOnly(checkin)}|${dateOnly(stayCheckout)}`;
     if (hotelsKeyRef.current === key) return;
     let cancelled = false;
+    const controller = new AbortController();
     const params = new URLSearchParams({
       lat: String(venue.coords.lat),
       lng: String(venue.coords.lng),
@@ -60,7 +61,7 @@ export function useHotelSearch({ cached, venue, checkin, checkout, roundTrip, pr
     });
     const t = setTimeout(() => {
       setHotelFetching(true);
-      fetch(`/api/hotels/search?${params}`)
+      fetch(`/api/hotels/search?${params}`, { signal: controller.signal })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
         .then((data: HotelMapItem[]) => {
           if (cancelled) return;
@@ -76,12 +77,14 @@ export function useHotelSearch({ cached, venue, checkin, checkout, roundTrip, pr
             setHotelError("La recherche d'hôtels a échoué. Réessaie dans un instant.");
           }
         })
-        .finally(() => !cancelled && setHotelFetching(false));
+        .finally(() => {
+          if (!cancelled) setHotelFetching(false);
+        });
     }, 400);
     return () => {
       cancelled = true;
+      controller.abort();
       clearTimeout(t);
-      setHotelFetching(false);
     };
   }, [venue, checkin, stayCheckout, withHotel]);
 
@@ -141,6 +144,7 @@ export function useHotelSearch({ cached, venue, checkin, checkout, roundTrip, pr
     captureEvent("hotel_opt_in", { enabled: false });
     setHotelOptIn(false);
     setSelectedHotel(null);
+    setHotelFetching(false);
     onRemove();
   };
 

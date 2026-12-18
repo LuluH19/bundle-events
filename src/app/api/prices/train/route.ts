@@ -30,7 +30,15 @@ export async function GET(request: NextRequest) {
     const { source, value } = await memoize(`train|${priceLegKey(leg)}`, pricesConfig.quoteCacheTtl, () =>
       firstSuccess(priceSteps(leg))
     );
-    return Response.json({ quote: value }, { headers: { "X-Data-Source": source ?? "none" } });
+    return Response.json(
+      { quote: value },
+      {
+        headers: {
+          "X-Data-Source": source ?? "none",
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        },
+      }
+    );
   } catch (e) {
     // The client then keeps its distance-based estimate (« ≈ X € · Prix estimé »).
     console.warn("[prices/train] no fare, client keeps the distance estimate:", (e as Error).message);

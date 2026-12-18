@@ -1,11 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { HotelMapItem, Location, RouteOption, TripPreference } from "@/src/types";
 import { Sheet } from "@/src/components/Sheet";
-import { DateRangePicker, type DateSelection } from "@/src/components/DateRangePicker";
-import { OptionList } from "@/src/components/trip/OptionList";
-import { HotelPicker } from "@/src/components/trip/HotelPicker";
+import type { DateSelection } from "@/src/components/DateRangePicker";
 import { eventDays } from "@/src/utils/date";
+
+const DateRangePicker = dynamic(() => import("@/src/components/DateRangePicker").then((m) => m.DateRangePicker));
+const OptionList = dynamic(() => import("@/src/components/trip/OptionList").then((m) => m.OptionList));
+const HotelPicker = dynamic(() => import("@/src/components/trip/HotelPicker").then((m) => m.HotelPicker));
 
 export type Panel = "outbound" | "return" | "hotel" | "dates" | null;
 
@@ -37,10 +40,10 @@ interface TripPanelsProps {
 }
 
 export function TripPanels(p: TripPanelsProps) {
-  return (
-    <>
+  if (p.panel === "dates") {
+    return (
       <DateRangePicker
-        open={p.panel === "dates"}
+        open
         onClose={p.onClose}
         roundTrip={p.roundTrip}
         onRoundTripChange={p.onRoundTrip}
@@ -48,7 +51,12 @@ export function TripPanels(p: TripPanelsProps) {
         onApply={p.onDates}
         eventDates={eventDays(p.venue?.startDate, p.venue?.endDate)}
       />
-      <Sheet open={p.panel === "outbound"} title="Changer l'aller" onClose={p.onClose}>
+    );
+  }
+
+  if (p.panel === "outbound") {
+    return (
+      <Sheet open title="Changer l'aller" onClose={p.onClose}>
         <OptionList
           direction="outbound"
           options={p.outboundOptions}
@@ -61,7 +69,12 @@ export function TripPanels(p: TripPanelsProps) {
           }}
         />
       </Sheet>
-      <Sheet open={p.panel === "return"} title="Changer le retour" onClose={p.onClose}>
+    );
+  }
+
+  if (p.panel === "return") {
+    return (
+      <Sheet open title="Changer le retour" onClose={p.onClose}>
         <OptionList
           direction="return"
           options={p.returnOptions}
@@ -74,7 +87,12 @@ export function TripPanels(p: TripPanelsProps) {
           }}
         />
       </Sheet>
-      <Sheet open={p.panel === "hotel"} title="Changer d'hôtel" onClose={p.onClose}>
+    );
+  }
+
+  if (p.panel === "hotel") {
+    return (
+      <Sheet open title="Changer d'hôtel" onClose={p.onClose}>
         <HotelPicker
           hotels={p.hotels}
           venue={p.venue}
@@ -92,6 +110,8 @@ export function TripPanels(p: TripPanelsProps) {
           }}
         />
       </Sheet>
-    </>
-  );
+    );
+  }
+
+  return null;
 }

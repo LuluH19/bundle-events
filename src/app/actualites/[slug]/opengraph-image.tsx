@@ -37,10 +37,19 @@ async function coverDataUri(cover: NewsImage | undefined): Promise<string | null
   }
 }
 
+let starSrcPromise: Promise<string> | null = null;
+function getStarSrc(): Promise<string> {
+  if (!starSrcPromise) {
+    starSrcPromise = readFile(join(process.cwd(), "public/favicon/logo-star-light.svg")).then(
+      (star) => `data:image/svg+xml;base64,${star.toString("base64")}`
+    );
+  }
+  return starSrcPromise;
+}
+
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
-  const article = await getNewsBySlug((await params).slug);
-  const star = await readFile(join(process.cwd(), "public/favicon/logo-star-light.svg"));
-  const starSrc = `data:image/svg+xml;base64,${star.toString("base64")}`;
+  const { slug } = await params;
+  const [article, starSrc] = await Promise.all([getNewsBySlug(slug), getStarSrc()]);
   const cover = await coverDataUri(article?.cover);
 
   if (article && cover) {

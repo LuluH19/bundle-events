@@ -7,9 +7,11 @@ import { pdfSafe } from "@/src/utils/bundle-pdf";
 Font.registerHyphenationCallback((word) => [word]);
 
 const PDF_FONT = "DejaVu Sans";
+let registeredFontsBase: string | null = null;
 
 /** `base` is the site origin in the browser, or the `public` folder path when rendering in Node. */
 export function registerPdfFonts(base: string): void {
+  if (registeredFontsBase === base) return;
   Font.register({
     family: PDF_FONT,
     fonts: [
@@ -17,6 +19,13 @@ export function registerPdfFonts(base: string): void {
       { src: `${base}/fonts/pdf/DejaVuSans-Bold.ttf`, fontWeight: "bold" },
     ],
   });
+  registeredFontsBase = base;
+}
+
+/** Pre-register fonts once the PDF chunk has been preloaded (without racing asset fetches on slow links). */
+export function preloadPdfAssets(): void {
+  if (typeof window === "undefined") return;
+  registerPdfFonts(window.location.origin);
 }
 
 const NUIT = "#16153a";

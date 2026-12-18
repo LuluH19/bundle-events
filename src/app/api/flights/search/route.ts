@@ -3,14 +3,24 @@ import { apiCacheConfig, travelpayoutsConfig } from "@/src/config";
 import { cached } from "@/src/lib/api-cache";
 import { normalizeFlights } from "@/src/adapters/flights/travelpayouts.adapter";
 
+const IATA_RE = /^[A-Z]{3}$/i;
+const DEPARTURE_AT_RE = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
+const FETCH_TIMEOUT_MS = 8000;
+
 export async function GET(request: NextRequest) {
-  const origin = request.nextUrl.searchParams.get("origin");
-  const destination = request.nextUrl.searchParams.get("destination");
+  const rawOrigin = request.nextUrl.searchParams.get("origin");
+  const rawDestination = request.nextUrl.searchParams.get("destination");
   const departureAt = request.nextUrl.searchParams.get("departure_at");
 
-  if (!origin || !destination) {
-    return Response.json({ error: "origin and destination IATA codes required" }, { status: 400 });
+  if (!rawOrigin || !rawDestination || !IATA_RE.test(rawOrigin) || !IATA_RE.test(rawDestination)) {
+    return Response.json({ error: "Valid 3-letter origin and destination IATA codes required" }, { status: 400 });
   }
+  if (departureAt && !DEPARTURE_AT_RE.test(departureAt)) {
+    return Response.json({ error: "departure_at must be YYYY-MM or YYYY-MM-DD" }, { status: 400 });
+  }
+
+  const origin = rawOrigin.toUpperCase();
+  const destination = rawDestination.toUpperCase();
 
   const token = travelpayoutsConfig.apiKey;
   if (!token) {
@@ -38,7 +48,10 @@ export async function GET(request: NextRequest) {
       ...apiCacheConfig.policies.flights,
       fetcher: () => fetchFlights(params),
     });
-    return Response.json({ flights: normalizeFlights(flights) }, { headers: { "X-Cache": status } });
+    return Response.json(
+      { flights: normalizeFlights(flights) },
+      { headers: { "X-Cache": status, "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } }
+    );
   } catch {
     return Response.json({ flights: [], degraded: true }, { status: 503 });
   }
@@ -46,7 +59,8 @@ export async function GET(request: NextRequest) {
 
 async function fetchFlights(params: URLSearchParams) {
   const res = await fetch(
-    `${travelpayoutsConfig.baseUrl}/prices_for_dates?${params}`
+    `${travelpayoutsConfig.baseUrl}/prices_for_dates?${params}`,
+    { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
   );
 
   if (!res.ok) {
