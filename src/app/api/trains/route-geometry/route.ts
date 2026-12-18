@@ -14,6 +14,11 @@ const FETCH_TIMEOUT_MS = 8000;
 
 type Geometry = { coordinates: [number, number][]; sections: RouteSection[]; stops: string[]; precise?: boolean };
 
+const CDN_CACHE = "public, s-maxage=86400, stale-while-revalidate=604800";
+
+/** An empty or approximate line comes from a provider outage: no cache may keep it, ours or the CDN. */
+const isComplete = (g: Geometry) => g.sections.length > 0 && g.precise !== false;
+
 export async function GET(request: NextRequest) {
   const fromId = request.nextUrl.searchParams.get("from");
   const toId = request.nextUrl.searchParams.get("to");
@@ -34,17 +39,17 @@ export async function GET(request: NextRequest) {
       key: `geometry:v6:${fromId}:${toId}`,
       ...apiCacheConfig.policies.routeGeometry,
       fetcher: () => buildGeometry(fromId, toId, apiKey),
-      shouldStore: (g) => g.sections.length > 0 && g.precise !== false,
+      shouldStore: isComplete,
     });
     return Response.json(data, {
       headers: {
         "X-Cache": status,
-        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
+        "Cache-Control": isComplete(data) ? CDN_CACHE : "no-store",
       },
     });
   } catch {
     // The client falls back to OpenRailRouting on an empty geometry.
-    return Response.json({ coordinates: [], sections: [] });
+    return Response.json({ coordinates: [], sections: [] }, { headers: { "Cache-Control": "no-store" } });
   }
 }
 
