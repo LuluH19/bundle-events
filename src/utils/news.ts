@@ -127,6 +127,21 @@ export function slugifyNewsTitle(title: string): string {
     .replace(/-+$/, "");
 }
 
+/** Today's date in Paris (AAAA-MM-JJ), the day an article with that `publishedAt` goes live. */
+export function newsToday(now: Date = new Date()): string {
+  // sv-SE formats as YYYY-MM-DD.
+  return now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+}
+
+/** An article is visible from the day of its `publishedAt` (Paris time); a later date means it is scheduled. */
+export function isNewsPublished(article: Pick<NewsArticle, "publishedAt">, today: string = newsToday()): boolean {
+  return article.publishedAt <= today;
+}
+
+export function filterPublishedNews<T extends Pick<NewsArticle, "publishedAt">>(articles: T[], today: string = newsToday()): T[] {
+  return articles.filter((a) => isNewsPublished(a, today));
+}
+
 export function sortNews(articles: NewsArticle[]): NewsArticle[] {
   return [...articles].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.slug.localeCompare(b.slug));
 }

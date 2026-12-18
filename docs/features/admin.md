@@ -30,6 +30,20 @@ Toutes en `noindex`, exclues de `robots.txt` (`/admin`) et rendues à chaque req
 - `/admin/actualites` : tous les articles, les plus récents d'abord. Ceux publiés depuis l'admin (badge « Admin ») ont « Voir », « Modifier » et « Supprimer » (avec confirmation) ; ceux du dépôt (badge « Fichier du dépôt ») sont en lecture seule.
 - `/admin/actualites/nouveau` et `/admin/actualites/<slug>` : formulaire `components/admin/NewsEditor.tsx`. Titre (compteur 70), slug proposé à partir du titre (`slugifyNewsTitle`) puis figé après publication, description (compteur 110 à 160), dates (bouton « Aujourd'hui » pour la mise à jour), auteur, mots-clés séparés par des virgules, chapeau, blocs (intertitre, paragraphe, liste à un élément par ligne ; monter, descendre, supprimer) et sources. Le formulaire valide en direct avec `parseNewsArticle`, le même validateur que les fichiers et que le serveur.
 
+## Programmer un article
+
+La date « Publié le » décide du jour de mise en ligne : un article est visible à partir de ce jour (heure de Paris, `newsToday`, `utils/news.ts`). Avec une date future, il est **programmé** : `getAllNews` (`services/news.ts`) le retire de `/actualites`, de la page d'accueil, du sitemap, de la page de l'article (404) et de son image de partage, et la liste de l'admin le marque « Programmé » avec « Visible le … ». `getAllNewsWithScheduled` garde tout, pour l'admin et le contrôle des slugs. Ça marche aussi pour un article en fichier.
+
+Les pages sont mises en cache (`revalidate = 3600`) : un article programmé apparaît au plus tard une heure après minuit à Paris, ou tout de suite si on le modifie dans l'admin. Il n'y a pas de tâche planifiée.
+
+### Script de publication
+
+`npm run news:publish -- <fichier.json | dossier> [options]` (`scripts/news-publish.mjs`) se connecte avec un compte admin et envoie les articles à `POST /api/admin/news`, comme le formulaire. Il sert à préparer plusieurs articles d'un coup :
+
+- `--start AAAA-MM-JJ --per-day N` répartit les articles : N par jour à partir de la date de départ, dans l'ordre des fichiers. Sans `--start`, la date de chaque fichier est gardée.
+- `--dry-run` vérifie les fichiers et affiche les dates sans rien envoyer ; `--check` vérifie seulement la connexion ; `--update` remplace un article dont le slug existe déjà ; `--site URL` change de site.
+- Identifiants : `NEWS_ADMIN_EMAIL` et `NEWS_ADMIN_PASSWORD`, dans l'environnement, `.env.local` ou `~/.bundle-news.env` (hors dépôt). Le mot de passe n'est jamais affiché. Le serveur revalide chaque article.
+
 ## Images
 
 - **Image en avant** (facultative, conseillée) : carte « Image en avant » du formulaire. Affichée en haut de l'article, sur sa carte dans `/actualites`, en fond de l'image de partage et en premier dans le JSON-LD. Format paysage, 1200 px de large au moins (Google Discover).

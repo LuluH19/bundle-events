@@ -48,7 +48,7 @@ Les images des articles sont rangées dans `public/images/news/`, en JPEG 1600×
 
 Les articles sont créés avec le skill d'équipe `bundle-news` (dépôt bundle-events-skills), qui cherche l'actualité, recoupe les faits et écrit le fichier.
 
-Un admin peut aussi publier, modifier ou supprimer un article directement sur le site, sans pull request : voir [Administration](./admin.md). Ces articles sont rangés dans la table `news_articles`, au même format et avec les mêmes règles de validation. `getAllNews()` (`src/services/news.ts`, asynchrone) fusionne les deux sources ; en cas de slug commun, le fichier l'emporte. Si la base ne répond pas, seuls les fichiers sont affichés.
+Un admin peut aussi publier, modifier ou supprimer un article directement sur le site, sans pull request : voir [Administration](./admin.md). Une `publishedAt` future programme l'article (voir [Programmer un article](./admin.md#programmer-un-article)) : tant que le jour n'est pas arrivé, il n'apparaît nulle part côté public. Ces articles sont rangés dans la table `news_articles`, au même format et avec les mêmes règles de validation. `getAllNews()` (`src/services/news.ts`, asynchrone) fusionne les deux sources ; en cas de slug commun, le fichier l'emporte. Si la base ne répond pas, seuls les fichiers sont affichés.
 
 ### Pages
 

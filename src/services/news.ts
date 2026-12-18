@@ -6,7 +6,7 @@ import { adminConfig } from "@/src/config";
 import { supabaseConfig } from "@/src/config/supabase";
 import { getSupabaseAdmin } from "@/src/lib/supabase/server";
 import type { NewsArticle } from "@/src/types";
-import { parseNewsArticle, sortNews } from "@/src/utils/news";
+import { filterPublishedNews, newsToday, parseNewsArticle, sortNews } from "@/src/utils/news";
 
 export const NEWS_DIR = join(process.cwd(), "src/content/news");
 
@@ -73,7 +73,8 @@ export function mergeNews(fileNews: NewsArticle[], dbNews: NewsArticle[]): NewsA
   return sortNews([...fileNews, ...dbNews.filter((a) => !taken.has(a.slug))]);
 }
 
-export async function getAllNews(): Promise<NewsArticle[]> {
+/** Every article, scheduled ones included: for the admin and slug checks, never for public pages. */
+export async function getAllNewsWithScheduled(): Promise<NewsArticle[]> {
   const fileNews = getFileNews();
   if (!newsDbAvailable()) return fileNews;
   try {
@@ -82,6 +83,11 @@ export async function getAllNews(): Promise<NewsArticle[]> {
     console.error("[news] database articles skipped:", err instanceof Error ? err.message : err);
     return fileNews;
   }
+}
+
+/** The articles the public can read: an article whose `publishedAt` is still in the future stays hidden. */
+export async function getAllNews(now: Date = new Date()): Promise<NewsArticle[]> {
+  return filterPublishedNews(await getAllNewsWithScheduled(), newsToday(now));
 }
 
 export async function getNewsBySlug(slug: string): Promise<NewsArticle | undefined> {

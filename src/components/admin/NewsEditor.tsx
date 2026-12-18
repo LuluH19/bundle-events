@@ -150,7 +150,7 @@ export function NewsEditor({ initial, today }: Props) {
           <textarea id="news-description" value={draft.description} onChange={(e) => set("description", e.target.value)} className={TEXTAREA_CLASS} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Publié le" htmlFor="news-published">
+          <Field label="Publié le" htmlFor="news-published" hint={<span className="text-[12px] text-slate-500">Une date future programme l&apos;article.</span>}>
             <input id="news-published" type="date" value={draft.publishedAt} onChange={(e) => set("publishedAt", e.target.value)} className={INPUT_CLASS} />
           </Field>
           <Field
