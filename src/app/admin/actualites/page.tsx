@@ -6,7 +6,7 @@ import { DeleteNewsButton } from "@/src/components/admin/DeleteNewsButton";
 import { adminConfig } from "@/src/config/admin";
 import { getCurrentAdmin } from "@/src/lib/supabase/session";
 import { listAdminNews } from "@/src/services/news-admin";
-import { formatNewsDate, NEWS_PATH } from "@/src/utils/news";
+import { formatNewsDate, isNewsPublished, NEWS_PATH, newsToday } from "@/src/utils/news";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +14,10 @@ export default async function AdminNewsPage() {
   // Not an admin, or signed out: the page does not exist for them.
   if (!(await getCurrentAdmin())) notFound();
   const { items, dbError } = await listAdminNews();
+  const today = newsToday();
 
   return (
-    <AdminShell title="Actualités" lead="Les articles publiés ici apparaissent tout de suite sur /actualites, dans le sitemap et dans Google.">
+    <AdminShell title="Actualités" lead="Un article apparaît sur /actualites, dans le sitemap et dans Google à sa date de publication. Une date future le programme.">
       <Link
         href={`${adminConfig.newsPath}/nouveau`}
         className="inline-flex items-center justify-center rounded-full bg-ember px-6 py-3.5 text-[15px] font-semibold text-white hover:bg-ember-600"
@@ -56,12 +57,19 @@ export default async function AdminNewsPage() {
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${source === "admin" ? "bg-ok-soft text-ok" : "bg-mist text-slate-500"}`}>
                   {source === "admin" ? "Admin" : "Fichier du dépôt"}
                 </span>
+                {!isNewsPublished(article, today) && (
+                  <span className="rounded-full bg-billet-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ember-ink">Programmé</span>
+                )}
               </p>
               <h2 className="mt-1 font-display text-[19px] font-extrabold leading-snug text-ink">{article.title}</h2>
               <div className="mt-3 flex flex-wrap items-center gap-4">
-                <Link href={`${NEWS_PATH}/${article.slug}`} className="text-[14px] font-semibold text-ink underline hover:text-billet">
-                  Voir
-                </Link>
+                {isNewsPublished(article, today) ? (
+                  <Link href={`${NEWS_PATH}/${article.slug}`} className="text-[14px] font-semibold text-ink underline hover:text-billet">
+                    Voir
+                  </Link>
+                ) : (
+                  <span className="text-[13px] text-slate-500">Visible le {formatNewsDate(article.publishedAt)}</span>
+                )}
                 {source === "admin" ? (
                   <>
                     <Link href={`${adminConfig.newsPath}/${article.slug}`} className="text-[14px] font-semibold text-ink underline hover:text-billet">
