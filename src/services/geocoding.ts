@@ -63,12 +63,19 @@ async function searchNominatim(query: string, signal?: AbortSignal): Promise<Geo
     const res = await fetch(`${nominatimConfig.baseUrl}/search?${params}`, { signal: combined });
     if (!res.ok) throw new Error(`Nominatim error: ${res.status}`);
     const data: NominatimPlace[] = await res.json();
-    return data.map((p) => ({
-      displayName: p.display_name,
-      address: p.display_name,
-      coords: { lat: parseFloat(p.lat), lng: parseFloat(p.lon) },
-      type: p.addresstype ?? "",
-    }));
+    return data.flatMap((p) => {
+      const lat = parseFloat(p.lat);
+      const lng = parseFloat(p.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        return [];
+      }
+      return [{
+        displayName: p.display_name,
+        address: p.display_name,
+        coords: { lat, lng },
+        type: p.addresstype ?? "",
+      }];
+    });
   } finally {
     cleanup();
   }
@@ -123,7 +130,9 @@ async function reverseMapbox(coords: LatLng): Promise<string> {
     language: mapboxConfig.defaultLanguage,
     limit: "1",
   });
-  const res = await fetch(`${mapboxConfig.baseUrl}/reverse?${params}`);
+  const res = await fetch(`${mapboxConfig.baseUrl}/reverse?${params}`, {
+    signal: AbortSignal.timeout(geoplateformeConfig.timeoutMs),
+  });
   if (!res.ok) throw new Error(`Mapbox reverse error: ${res.status}`);
   const data: { features?: MapboxFeature[] } = await res.json();
   const label = data.features?.[0]?.properties?.full_address;

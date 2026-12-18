@@ -39,7 +39,15 @@ function mapboxStyleApiUrl(): string {
 }
 
 async function resolveEngine(): Promise<MapEngine> {
-  if (mapboxConfig.token && (await styleReachable(mapboxStyleApiUrl()))) return mapboxEngine();
+  if (mapboxConfig.token) {
+    // Download the Mapbox bundle in parallel with the style reachability check to avoid a serial waterfall.
+    const reachability = styleReachable(mapboxStyleApiUrl());
+    const mapboxPromise = mapboxEngine().catch(() => null);
+    if (await reachability) {
+      const loaded = await mapboxPromise;
+      if (loaded) return loaded;
+    }
+  }
   return maplibreEngine();
 }
 

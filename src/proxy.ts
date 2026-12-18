@@ -5,6 +5,9 @@ import { supabaseConfig } from "@/src/config/supabase";
 import { authAvailable, hasSessionCookie, rememberFromCookie, sessionCookieOptions, sessionCookieWrite } from "@/src/lib/supabase/session";
 import { stripTrailingSlash } from "@/src/utils/seo";
 
+const PUBLIC_STATELESS_API_RE =
+  /^\/api\/(events|trains|buses|flights|hotels|prices|stations|transit|booking)(\/|$)/;
+
 /**
  * `/ingest` is rewritten to PostHog (next.config.ts). It is on our domain, so the browser attaches the
  * session cookie, and the Referer may hold a sign-up or reset token: none of them may leave our server.
@@ -27,6 +30,8 @@ export async function proxy(request: NextRequest) {
   }
 
   let response = NextResponse.next({ request });
+
+  if (PUBLIC_STATELESS_API_RE.test(pathname)) return response;
 
   if (!authAvailable() || !hasSessionCookie(request.cookies.getAll().map((c) => c.name))) return response;
 

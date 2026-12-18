@@ -115,17 +115,26 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
   };
 
   useEffect(() => {
-    if (!depSearch.trim() || departure) return;
+    const q = depSearch.trim();
+    if (q.length < 3 || departure) return;
+    let cancelled = false;
+    const controller = new AbortController();
     const t = setTimeout(async () => {
       try {
         const { searchLocation } = await import("@/src/services/geocoding");
-        const r = await searchLocation(depSearch);
+        if (cancelled) return;
+        const r = await searchLocation(q, controller.signal);
+        if (cancelled) return;
         setDepResults(r.map((x) => ({ displayName: x.displayName, address: x.address, coords: x.coords })));
       } catch {
-        setDepResults([]);
+        if (!cancelled) setDepResults([]);
       }
     }, 150);
-    return () => clearTimeout(t);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      clearTimeout(t);
+    };
   }, [depSearch, departure]);
 
   const trimmedVenueSearch = venueSearch.trim();
@@ -571,6 +580,7 @@ export function HomeClient({ initialIdeas, heroBackground, heroHeading, reasons 
                 setVenueResults([]);
                 selectedHotelRef.current = null;
                 hotelResultsRef.current = [];
+                hotelsKeyRef.current = "";
                 resetPrewarm();
               }}
               invalid={missingPrompt.highlighted.includes("venue")}

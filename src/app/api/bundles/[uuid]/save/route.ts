@@ -1,11 +1,12 @@
-import { NextRequest } from "next/server";
-import { bundlesConfig } from "@/src/config";
+import { after, NextRequest } from "next/server";
+import { authConfig, bundlesConfig } from "@/src/config";
 import { getSupabaseAdmin } from "@/src/lib/supabase/server";
 import { sendBundleLinkEmail } from "@/src/lib/email";
 import { flushPostHogLogs, logBundleLinkEmailRequested } from "@/src/lib/posthog-logs";
 import { allowRequest, clientIp, underDailyLimit } from "@/src/lib/rate-limit";
 import type { BundleSnapshot } from "@/src/types";
 import { sameOrigin } from "@/src/utils/auth";
+import { readJsonBody } from "@/src/utils/request-body";
 import { isUuid } from "@/src/utils/uuid";
 
 type Ctx = { params: Promise<{ uuid: string }> };
@@ -27,12 +28,9 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     return Response.json(TOO_MANY, { status: 429 });
   }
 
-  let body: { email?: string };
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const read = await readJsonBody(request, authConfig.maxBodyBytes);
+  if (!read.ok) return Response.json({ error: read.error }, { status: read.status });
+  const body = read.body as { email?: string } | null;
 
   const email = (typeof body?.email === "string" ? body.email : "").trim().toLowerCase();
   if (email.length > 254 || !EMAIL_RE.test(email)) {
@@ -79,7 +77,12 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   const { link, sent, failed } = await sendBundleLinkEmail(email, uuid, existing.data as BundleSnapshot);
 
   logBundleLinkEmailRequested(sent);
-  await flushPostHogLogs();
+  const flush = () => Promise.resolve(flushPostHogLogs()).catch(() => {});
+  try {
+    after(flush);
+  } catch {
+    void flush();
+  }
 
   return Response.json({ ok: true, link, sent, failed });
 }

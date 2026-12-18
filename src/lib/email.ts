@@ -70,6 +70,7 @@ async function sendViaBrevo(to: string, subject: string, html: string, from: Sen
         "Content-Type": "application/json",
         accept: "application/json",
       },
+      signal: AbortSignal.timeout(8_000),
       body: JSON.stringify({ sender: from, to: [{ email: to }], subject, htmlContent: html, ...(text ? { textContent: text } : {}) }),
     });
     if (!res.ok) {

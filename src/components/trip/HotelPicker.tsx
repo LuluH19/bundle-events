@@ -123,7 +123,7 @@ export function HotelPicker({ hotels, venue, selected, preference, radius, onRad
           return (
             <article
               key={h.id}
-              className={`grid grid-cols-[88px_minmax(0,1fr)] gap-3 rounded-2xl bg-white p-3 ring-inset ${
+              className={`grid grid-cols-[88px_minmax(0,1fr)] gap-3 rounded-2xl bg-white p-3 ring-inset [content-visibility:auto] [contain-intrinsic-size:auto_140px] ${
                 isSelected ? "ring-2 ring-ink" : "ring-1 ring-line"
               }`}
             >

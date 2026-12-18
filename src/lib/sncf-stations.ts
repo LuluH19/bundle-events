@@ -10,8 +10,9 @@ async function fetchAllStations(): Promise<StationData[]> {
   const allStations: StationData[] = [];
   let startPage = 0;
   const pageSize = 1000;
+  const MAX_PAGES = 50;
 
-  while (true) {
+  while (startPage < MAX_PAGES) {
     const params = new URLSearchParams({
       count: String(pageSize),
       start_page: String(startPage),
@@ -19,7 +20,10 @@ async function fetchAllStations(): Promise<StationData[]> {
 
     const res = await fetch(
       `${sncfConfig.baseUrl}/coverage/sncf/stop_areas?${params}`,
-      { headers: { Authorization: `Basic ${btoa(apiKey + ":")}` } }
+      {
+        headers: { Authorization: `Basic ${btoa(apiKey + ":")}` },
+        signal: AbortSignal.timeout(sncfConfig.timeoutMs),
+      }
     );
 
     // Never cache a partial list: a failed page fails the whole fetch (stale copy served instead).
@@ -44,7 +48,13 @@ async function fetchAllStations(): Promise<StationData[]> {
     }
 
     const pagination = data.pagination;
-    if (!pagination || stopAreas.length < pageSize) break;
+    if (
+      !pagination ||
+      stopAreas.length < pageSize ||
+      (typeof pagination.total_result === "number" && (startPage + 1) * pageSize >= pagination.total_result)
+    ) {
+      break;
+    }
     startPage++;
   }
 
@@ -67,11 +77,15 @@ export async function getSncfStations(): Promise<StationData[]> {
 
 export async function nearbySncfStations(point: LatLng, radiusKm: number, limit = 20) {
   const stations = await getSncfStations();
-  return stations
-    .map((s) => ({ ...s, dist: haversineDistance(point, s.coords) }))
-    .filter((s) => s.dist <= radiusKm)
-    .sort((a, b) => a.dist - b.dist)
-    .slice(0, limit);
+  const nearby: (StationData & { dist: number })[] = [];
+  for (const s of stations) {
+    const dist = haversineDistance(point, s.coords);
+    if (dist <= radiusKm) {
+      nearby.push({ ...s, dist });
+    }
+  }
+  nearby.sort((a, b) => a.dist - b.dist);
+  return nearby.slice(0, limit);
 }
 
 /** UIC8 code carried by Navitia stop area ids (`stop_area:SNCF:87686006`). */

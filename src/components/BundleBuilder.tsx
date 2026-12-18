@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState, useMemo, useCallback, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, useMemo, useCallback, type ReactNode } from "react";
 import type { BookedState, BookingKey, BundleSnapshot, Location, PanelKind, Step, TripPreference, TripSummary, Venue } from "@/src/types";
 import { useDepartureSearch } from "@/src/hooks/useDepartureSearch";
 import { useVenueSearch } from "@/src/hooks/useVenueSearch";
@@ -55,6 +55,13 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
 
   const [panel, setPanel] = useState<Panel>(null);
   const [shareOpen, setShareOpen] = useState(false);
+
+  // Pre-warm the map engine on desktop trip/book views in parallel with lazy view chunks.
+  useEffect(() => {
+    if (step !== "trip" && step !== "book") return;
+    if (typeof window === "undefined" || !window.matchMedia?.("(min-width: 1024px)").matches) return;
+    void import("@/src/lib/map-engine").then((m) => m.loadMapEngine()).catch(() => {});
+  }, [step]);
   const openShare = useCallback(() => {
     captureEvent("bundle_share_opened", { step });
     setShareOpen(true);
@@ -143,15 +150,49 @@ export default function BundleBuilder({ uuid, step, initialIdeas, header, footer
     return `${capitalize(formatDay(checkin))} → ${formatDay(sameDay ? stayCheckout : checkout)}`;
   }, [checkin, checkout, roundTrip, sameDay, dayTrip, stayCheckout]);
 
-  const trip: TripSummary = {
-    departure, venue, dateLabel, checkin, stayCheckout, returnDate, roundTrip,
-    sameDay, withHotel, nights, preference, arriveBy, leaveAfter,
-    ...routes.summary,
-    hotel: withHotel ? selectedHotel : null,
-    hotelLoading: hotels.hotelLoading,
-    hotelError: hotels.hotelError,
-    total: tripTotal({ outbound, ret, hotel: selectedHotel, nights, roundTrip, withHotel }),
-  };
+  const trip: TripSummary = useMemo(
+    () => ({
+      departure,
+      venue,
+      dateLabel,
+      checkin,
+      stayCheckout,
+      returnDate,
+      roundTrip,
+      sameDay,
+      withHotel,
+      nights,
+      preference,
+      arriveBy,
+      leaveAfter,
+      ...routes.summary,
+      hotel: withHotel ? selectedHotel : null,
+      hotelLoading: hotels.hotelLoading,
+      hotelError: hotels.hotelError,
+      total: tripTotal({ outbound, ret, hotel: selectedHotel, nights, roundTrip, withHotel }),
+    }),
+    [
+      departure,
+      venue,
+      dateLabel,
+      checkin,
+      stayCheckout,
+      returnDate,
+      roundTrip,
+      sameDay,
+      withHotel,
+      nights,
+      preference,
+      arriveBy,
+      leaveAfter,
+      routes.summary,
+      selectedHotel,
+      hotels.hotelLoading,
+      hotels.hotelError,
+      outbound,
+      ret,
+    ],
+  );
 
   const { hydrated, go, missing, composing, handleCompose } = useBundlePersistence({
     uuid, step, cached, trip, checkout, booked, hotelOptIn: hotels.hotelOptIn,

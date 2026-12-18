@@ -20,7 +20,7 @@ export function haversineDistance(a: LatLng, b: LatLng): number {
     Math.sin(dLat / 2) ** 2 +
     Math.cos(aLat) * Math.cos(bLat) * Math.sin(dLng / 2) ** 2;
 
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(Math.max(0, h))));
 }
 
 export function interpolateGreatCircle(
@@ -33,29 +33,36 @@ export function interpolateGreatCircle(
   const lat2 = toRad(to.lat);
   const lng2 = toRad(to.lng);
 
-  const d =
-    2 *
-    Math.asin(
-      Math.sqrt(
-        Math.sin((lat2 - lat1) / 2) ** 2 +
-          Math.cos(lat1) * Math.cos(lat2) * Math.sin((lng2 - lng1) / 2) ** 2
-      )
-    );
+  const h =
+    Math.sin((lat2 - lat1) / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin((lng2 - lng1) / 2) ** 2;
+  const d = 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, h))));
 
-  if (d < 1e-10) {
+  const sinD = Math.sin(d);
+  if (d < 1e-10 || sinD < 1e-10 || numPoints < 1) {
     return [[from.lat, from.lng]];
   }
+
+  const invSinD = 1 / sinD;
+  const cosLat1 = Math.cos(lat1);
+  const cosLat2 = Math.cos(lat2);
+  const x1 = cosLat1 * Math.cos(lng1);
+  const y1 = cosLat1 * Math.sin(lng1);
+  const z1 = Math.sin(lat1);
+  const x2 = cosLat2 * Math.cos(lng2);
+  const y2 = cosLat2 * Math.sin(lng2);
+  const z2 = Math.sin(lat2);
 
   const points: [number, number][] = [];
 
   for (let i = 0; i <= numPoints; i++) {
     const f = i / numPoints;
-    const a = Math.sin((1 - f) * d) / Math.sin(d);
-    const b = Math.sin(f * d) / Math.sin(d);
+    const a = Math.sin((1 - f) * d) * invSinD;
+    const b = Math.sin(f * d) * invSinD;
 
-    const x = a * Math.cos(lat1) * Math.cos(lng1) + b * Math.cos(lat2) * Math.cos(lng2);
-    const y = a * Math.cos(lat1) * Math.sin(lng1) + b * Math.cos(lat2) * Math.sin(lng2);
-    const z = a * Math.sin(lat1) + b * Math.sin(lat2);
+    const x = a * x1 + b * x2;
+    const y = a * y1 + b * y2;
+    const z = a * z1 + b * z2;
 
     const lat = toDeg(Math.atan2(z, Math.sqrt(x * x + y * y)));
     const lng = toDeg(Math.atan2(y, x));

@@ -20,15 +20,16 @@ export function useDepartureSearch(allowAutofill: boolean, departure: Location |
   const homeAddress = session?.user?.home ?? null;
   const [depSearch, setDepSearch] = useState("");
   const [response, setResponse] = useState<{ query: string; results: DepartureSuggestion[] | null } | null>(null);
-  const searching = !departure && !!depSearch.trim() && response?.query !== depSearch;
+  const searching = !departure && depSearch.trim().length >= 3 && response?.query !== depSearch;
   const searchFailed = !departure && response?.query === depSearch && response.results === null;
 
   useEffect(() => {
-    if (!depSearch.trim() || departure) return;
+    if (depSearch.trim().length < 3 || departure) return;
     let cancelled = false;
+    const controller = new AbortController();
     const t = setTimeout(async () => {
       try {
-        const results = await searchLocation(depSearch);
+        const results = await searchLocation(depSearch, controller.signal);
         if (cancelled) return;
         setResponse({ query: depSearch, results: results.map(({ displayName, address, coords }) => ({ displayName, address, coords })) });
       } catch {
@@ -37,6 +38,7 @@ export function useDepartureSearch(allowAutofill: boolean, departure: Location |
     }, 150);
     return () => {
       cancelled = true;
+      controller.abort();
       clearTimeout(t);
     };
   }, [depSearch, departure]);

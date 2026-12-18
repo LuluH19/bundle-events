@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/src/lib/supabase/server";
 import { getCurrentUser } from "@/src/lib/supabase/session";
 import { flushPostHogLogs, logBundleCreated } from "@/src/lib/posthog-logs";
@@ -36,7 +36,12 @@ export async function POST(request: NextRequest) {
   }
 
   logBundleCreated();
-  await flushPostHogLogs();
+  const flush = () => Promise.resolve(flushPostHogLogs()).catch(() => {});
+  try {
+    after(flush);
+  } catch {
+    void flush();
+  }
 
   return Response.json({ uuid: row.uuid }, { status: 201 });
 }

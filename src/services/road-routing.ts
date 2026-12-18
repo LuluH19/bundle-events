@@ -36,15 +36,19 @@ function parseRoute(data: DirectionsResponse, provider: string): RoadRoute {
 async function mapboxRoute(points: LatLng[], profile: RoadProfile): Promise<RoadRoute> {
   if (!mapboxConfig.token) throw new Error("Mapbox token missing");
   const params = new URLSearchParams({ geometries: "geojson", overview: "full", access_token: mapboxConfig.token });
+  const timeoutMs = mapboxConfig.directionsTimeoutMs ?? 6000;
   const res = await fetch(`${mapboxConfig.directionsBaseUrl}/${MAPBOX_PROFILE[profile]}/${toWaypoints(points)}?${params}`, {
-    signal: AbortSignal.timeout(mapboxConfig.directionsTimeoutMs),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`Mapbox Directions error: ${res.status}`);
   return parseRoute(await res.json(), "Mapbox Directions");
 }
 
 async function osrmRoute(points: LatLng[], profile: RoadProfile): Promise<RoadRoute> {
-  const res = await fetch(`${osrmConfig.baseUrl}/${OSRM_PROFILE[profile]}/${toWaypoints(points)}?overview=full&geometries=geojson`);
+  const timeoutMs = mapboxConfig.directionsTimeoutMs ?? 6000;
+  const res = await fetch(`${osrmConfig.baseUrl}/${OSRM_PROFILE[profile]}/${toWaypoints(points)}?overview=full&geometries=geojson`, {
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   if (!res.ok) throw new Error(`OSRM error: ${res.status}`);
   return parseRoute(await res.json(), "OSRM");
 }

@@ -40,12 +40,23 @@ async function get(path: string, params: Record<string, string>, signal?: AbortS
   }
 }
 
+function isValidFeature(f: AddressFeature | undefined): f is AddressFeature {
+  const coords = f?.geometry?.coordinates;
+  return (
+    Boolean(f?.properties) &&
+    Array.isArray(coords) &&
+    coords.length >= 2 &&
+    Number.isFinite(coords[0]) &&
+    Number.isFinite(coords[1])
+  );
+}
+
 export async function searchAddresses(query: string, signal?: AbortSignal): Promise<GeocodingResult[]> {
   const features = await get("search", { q: query, limit: "5", index: "address", autocomplete: "1" }, signal);
-  return features.map(mapAddressFeature);
+  return features.filter(isValidFeature).map(mapAddressFeature);
 }
 
 export async function reverseAddress(coords: LatLng): Promise<string | null> {
   const [f] = await get("reverse", { lon: String(coords.lng), lat: String(coords.lat), limit: "1", index: "address" });
-  return f?.properties.label ?? null;
+  return f?.properties?.label ?? null;
 }

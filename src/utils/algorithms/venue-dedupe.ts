@@ -24,22 +24,75 @@ export function isInCity(venue: Venue, city: string): boolean {
 
 const isPlace = (v: Venue) => v.id.startsWith("poi-") || v.id.startsWith("osm-");
 
-function isSamePlace(a: Venue, b: Venue): boolean {
-  const na = normalizeName(a.name);
-  const nb = normalizeName(b.name);
-  const km = haversineDistance(a.coords, b.coords);
-  if (na === nb) return km < (isPlace(a) && isPlace(b) ? SAME_PLACE_KM : 0.05);
+interface VenueEntry {
+  v: Venue;
+  norm: string;
+  place: boolean;
+}
+
+const MAX_LAT_DELTA = 0.02;
+
+function isClose(a: Venue, b: Venue, maxKm: number): boolean {
+  if (Math.abs(a.coords.lat - b.coords.lat) > MAX_LAT_DELTA) return false;
+  return haversineDistance(a.coords, b.coords) < maxKm;
+}
+
+function isSameEntry(a: VenueEntry, b: VenueEntry): boolean {
+  if (a.norm === b.norm) {
+    return isClose(a.v, b.v, a.place && b.place ? SAME_PLACE_KM : 0.05);
+  }
   // Fuzzy match only between place sources (Mapbox/OSM), never between events:
   // distinct events can have nested titles ("Concert" / "Concert de jazz").
-  if (!isPlace(a) || !isPlace(b)) return false;
-  return (na.includes(nb) || nb.includes(na)) && km < SAME_PLACE_KM;
+  if (!a.place || !b.place) return false;
+  if (!a.norm || !b.norm) return false;
+  if (!a.norm.includes(b.norm) && !b.norm.includes(a.norm)) return false;
+  return isClose(a.v, b.v, SAME_PLACE_KM);
+}
+
+function toEntry(v: Venue): VenueEntry {
+  return { v, norm: normalizeName(v.name), place: isPlace(v) };
+}
+
+function addEntry(e: VenueEntry, byNorm: Map<string, VenueEntry[]>, keptPlaces: VenueEntry[]): void {
+  const bucket = byNorm.get(e.norm);
+  if (bucket) bucket.push(e);
+  else byNorm.set(e.norm, [e]);
+  if (e.place) keptPlaces.push(e);
+}
+
+function isDuplicateEntry(e: VenueEntry, byNorm: Map<string, VenueEntry[]>, keptPlaces: VenueEntry[]): boolean {
+  const sameNorm = byNorm.get(e.norm);
+  if (sameNorm?.some((k) => isClose(k.v, e.v, k.place && e.place ? SAME_PLACE_KM : 0.05))) {
+    return true;
+  }
+  if (!e.place) return false;
+  return keptPlaces.some((k) => k.norm !== e.norm && isSameEntry(k, e));
 }
 
 /** Keeps the first of each group of venues describing the same place. */
 export function dedupeVenues(venues: Venue[]): Venue[] {
+  const entries = venues.map(toEntry);
+  const byNorm = new Map<string, VenueEntry[]>();
+  const keptPlaces: VenueEntry[] = [];
   const kept: Venue[] = [];
-  for (const v of venues) {
-    if (!kept.some((k) => isSamePlace(k, v))) kept.push(v);
+  for (const e of entries) {
+    if (isDuplicateEntry(e, byNorm, keptPlaces)) continue;
+    addEntry(e, byNorm, keptPlaces);
+    kept.push(e.v);
+  }
+  return kept;
+}
+
+/** Filters `candidates` against already-deduplicated `existing` venues without re-deduping `existing`. */
+export function dedupeVenuesAgainst(existing: Venue[], candidates: Venue[]): Venue[] {
+  const byNorm = new Map<string, VenueEntry[]>();
+  const keptPlaces: VenueEntry[] = [];
+  for (const v of existing) addEntry(toEntry(v), byNorm, keptPlaces);
+  const kept: Venue[] = [];
+  for (const e of candidates.map(toEntry)) {
+    if (isDuplicateEntry(e, byNorm, keptPlaces)) continue;
+    addEntry(e, byNorm, keptPlaces);
+    kept.push(e.v);
   }
   return kept;
 }

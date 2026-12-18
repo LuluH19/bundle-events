@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
     });
     return Response.json(
       { exit: pickNearestExit(exits, target), exits },
-      { headers: { "X-Cache": status } }
+      { headers: { "X-Cache": status, "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" } }
     );
   } catch {
     return Response.json({ exit: null, exits: [], degraded: true }, { status: 200 });

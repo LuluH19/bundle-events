@@ -1,5 +1,5 @@
 import type { GeocodingResult, Venue } from "@/src/types";
-import { dedupeVenues } from "@/src/utils/algorithms/venue-dedupe";
+import { dedupeVenues, dedupeVenuesAgainst } from "@/src/utils/algorithms/venue-dedupe";
 import { looksLikeAddress } from "@/src/utils/places";
 
 export const ADDRESS_ID_PREFIX = "addr-";
@@ -20,7 +20,7 @@ export function addressVenue(r: GeocodingResult): Venue {
 export function mergeVenueSuggestions(events: Venue[], addresses: Venue[], query = "", max = VENUE_SUGGESTIONS_MAX): Venue[] {
   if (looksLikeAddress(query)) return dedupeVenues([...addresses, ...events]).slice(0, max);
   const places = dedupeVenues(events);
-  const extra = dedupeVenues([...places, ...addresses]).slice(places.length);
+  const extra = dedupeVenuesAgainst(places, addresses);
   const addressSlots = Math.min(extra.length, ADDRESS_SUGGESTIONS_MIN);
   return [...places.slice(0, max - addressSlots), ...extra].slice(0, max);
 }

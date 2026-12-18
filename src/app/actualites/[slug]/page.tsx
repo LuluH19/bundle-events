@@ -65,9 +65,11 @@ function Block({ block }: { block: NewsBlock }) {
 }
 
 export default async function NewsArticlePage({ params }: Props) {
-  const article = await getNewsBySlug((await params).slug);
+  const { slug } = await params;
+  const allNews = await getAllNews();
+  const article = allNews.find((a) => a.slug === slug);
   if (!article) notFound();
-  const others = (await getAllNews())
+  const others = allNews
     .filter((a) => a.slug !== article.slug)
     .slice(0, 3);
 
