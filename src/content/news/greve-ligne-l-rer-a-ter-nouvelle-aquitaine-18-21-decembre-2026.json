@@ -1,0 +1,101 @@
+{
+  "slug": "greve-ligne-l-rer-a-ter-nouvelle-aquitaine-18-21-decembre-2026",
+  "title": "Grève ligne L, RER A et TER Nouvelle-Aquitaine : le point",
+  "description": "Ligne L et RER A perturbés jusqu'au lundi 21 décembre, TER Nouvelle-Aquitaine touchés ce week-end : remboursement, vérifications et conseils de départ.",
+  "publishedAt": "2026-12-18",
+  "author": "Équipe Bundle Events",
+  "tags": [
+    "grève ligne L",
+    "grève RER A",
+    "TER Nouvelle-Aquitaine",
+    "grève SNCF 18 décembre 2026",
+    "trains vacances de Noël 2026",
+    "remboursement billet TER"
+  ],
+  "lead": "À la date du vendredi 18 décembre 2026, la grève sur la ligne L est reconduite jusqu'au lundi 21 décembre et touche aussi le RER A vers Cergy et Poissy. En Nouvelle-Aquitaine, la SNCF annonce des TER perturbés tout le week-end à cause d'un mouvement social local. Voici quoi vérifier avant de partir.",
+  "cover": {
+    "src": "/images/news/tgv-inoui-ouigo-gare-rennes.jpg",
+    "alt": "Un TGV Inoui et un TGV Ouigo côte à côte à quai en gare de Rennes",
+    "width": 1600,
+    "height": 900,
+    "caption": "Photo d'illustration : des TGV en gare de Rennes, pas les trains concernés par ces grèves."
+  },
+  "blocks": [
+    {
+      "type": "h2",
+      "text": "Que se passe-t-il sur la ligne L et le RER A ?"
+    },
+    {
+      "type": "p",
+      "text": "La grève a commencé le dimanche 13 décembre, au moment du transfert de l'exploitation de la ligne L à une filiale de la SNCF, d'après France 3. La ligne L transporte plus de 300 000 voyageurs par jour. Le jeudi 17 décembre, la SNCF annonçait un train sur deux sur la ligne L et trois trains sur quatre sur le RER A entre Nanterre-Préfecture et Cergy-le-Haut ou Poissy."
+    },
+    {
+      "type": "p",
+      "text": "Le 16 décembre, France 3 parlait d'une grève jusqu'au vendredi. Depuis, le mouvement a été reconduit jusqu'au lundi 21 décembre, d'après Titres de presse, qui relaie Sortiraparis. Le RER A reste perturbé sur ses branches de l'ouest francilien pour le premier week-end des vacances. Nous n'avons pas trouvé de prévision de trafic par jour pour les 19, 20 et 21 décembre."
+    },
+    {
+      "type": "h2",
+      "text": "Les TER de Nouvelle-Aquitaine sont-ils touchés ce week-end ?"
+    },
+    {
+      "type": "p",
+      "text": "Oui. La SNCF annonce un trafic TER perturbé dès le vendredi 18 décembre et pendant tout le week-end, à cause d'un « mouvement social » local qui touche une catégorie de personnel, d'après Libnanews et Ouest-France. Libnanews précise que ce n'est pas une grève nationale ni une suspension générale des départs de Bordeaux-Saint-Jean. Aucune liste de trains supprimés n'était publiée à la date du 17 décembre au soir."
+    },
+    {
+      "type": "ul",
+      "items": [
+        "Vérifie ton train à partir de 17 h la veille, dans « Info trafic » du site TER Nouvelle-Aquitaine ou sur SNCF Connect, avec la date, les gares et l'heure.",
+        "Un billet TER est remboursable sans frais jusqu'à la veille du voyage, sur le canal où tu l'as acheté, d'après Libnanews.",
+        "Les TGV et les correspondances se vérifient à part : selon Libnanews, ce remboursement ne couvre pas automatiquement un TGV, un Intercités ou une correspondance achetée séparément."
+      ]
+    },
+    {
+      "type": "h2",
+      "text": "Que faire si ton trajet est concerné ?"
+    },
+    {
+      "type": "ul",
+      "items": [
+        "Pars la veille si tu as un concert ou un match le samedi ou le dimanche : un train supprimé ne te fait pas rater la salle.",
+        "Prends un hôtel avec annulation gratuite tant que ton train n'est pas confirmé.",
+        "Regarde un autre horaire ou un autre mode, comme le bus, plutôt que d'attendre le dernier train.",
+        "Relis l'information trafic juste avant de partir : un mouvement social peut être reconduit ou levé au dernier moment.",
+        "Garde ton billet : le remboursement dépend de l'endroit où tu l'as acheté."
+      ]
+    },
+    {
+      "type": "h2",
+      "text": "Préparer ton voyage avec Bundle Events"
+    },
+    {
+      "type": "p",
+      "text": "Bundle Events compare le train, le bus, l'avion et la voiture pour aller à ton événement, avec un hôtel proche de la salle et le retour. Si un train est supprimé, relance la recherche pour comparer un autre horaire ou un autre mode, puis partage le nouveau voyage avec ceux qui viennent avec toi. Le site n'affiche pas les perturbations en direct : pour cela, regarde la SNCF, Transilien ou ton TER."
+    },
+    {
+      "type": "p",
+      "text": "Comment nous avons vérifié : le 18 décembre 2026, nous avons lu France 3, Titres de presse et Libnanews. Nous n'avons pas pu ouvrir les pages officielles de la SNCF et de Transilien ni l'article d'Ouest-France : sa titraille confirme l'annonce TER relayée par Libnanews. Cet article a été rédigé avec l'aide d'une IA (Claude), à partir des sources ci-dessous."
+    }
+  ],
+  "sources": [
+    {
+      "title": "Ligne L et RER A : trafic à nouveau perturbé ce jeudi en raison de la grève des cheminots... à quoi faut-il s'attendre ?",
+      "publisher": "France 3 Paris Île-de-France",
+      "url": "https://france3-regions.franceinfo.fr/paris-ile-de-france/val-d-oise/ligne-l-4eme-jour-de-greve-trafic-toujours-fortement-perturbe-et-devrait-se-poursuivre-jusqu-a-vendredi-3466952.html"
+    },
+    {
+      "title": "Grève ligne L et RER A : quel trafic ce vendredi 18 et ce week-end des 19 et 20 décembre ?",
+      "publisher": "Titres de presse (d'après Sortiraparis)",
+      "url": "https://www.titrespresse.com/33326312603/greve-rer-ligne"
+    },
+    {
+      "title": "TER en Nouvelle-Aquitaine : perturbations dès vendredi",
+      "publisher": "Libnanews Bordeaux",
+      "url": "https://france.libnanews.com/bordeaux/ter-nouvelle-aquitaine-perturbations-18-decembre-2026/"
+    },
+    {
+      "title": "Le trafic TER de la SNCF perturbé tout le week-end en Nouvelle-Aquitaine en raison d’« un mouvement social »",
+      "publisher": "Ouest-France",
+      "url": "https://www.ouest-france.fr/economie/transports/sncf/le-trafic-ter-de-la-sncf-perturbe-tout-le-week-end-en-nouvelle-aquitaine-en-raison-d-un-mouvement-social-c0b74734-f9ec-11f1-bc35-f5b0b2963f67"
+    }
+  ]
+}
