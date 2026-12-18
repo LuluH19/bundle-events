@@ -43,6 +43,8 @@ Les images des articles sont rangées dans `public/images/news/`, en JPEG 1600×
 | `tgv-inoui-ouigo-gare-rennes.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:TGV_OuiGo_764_%26_2N2_826,_Rennes.jpg) | CC0 |
 | `ouigo-gare-valence-tgv.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ouigo_TGV_trainset.jpg) | CC0 |
 | `arc-de-triomphe-nuit.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_de_l%27%C3%89toile_at_night_vertical_fix.jpg) | CC0 |
+| `concert-public-lumieres-jaunes.jpg` | [StockSnap 5FGWJW4Z5D](https://stocksnap.io/photo/concert-show-5FGWJW4Z5D) | CC0 |
+| `aeroport-roissy-porte-embarquement.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Charles_de_Gaulle_International_Airport_in_France.jpg) | CC0 |
 
 Les articles sont créés avec le skill d'équipe `bundle-news` (dépôt bundle-events-skills), qui cherche l'actualité, recoupe les faits et écrit le fichier.
 

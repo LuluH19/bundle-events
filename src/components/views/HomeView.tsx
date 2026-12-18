@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { captureEvent } from "@/src/lib/consent";
 import type { HomeViewProps, LatLng, Venue } from "@/src/types";
@@ -334,26 +334,36 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue, c
   const [ideas, setIdeas] = useState<Record<string, Venue[]>>((): Record<string, Venue[]> =>
     initialIdeas?.length ? { [`|${ALL_CITIES}||`]: initialIdeas } : {},
   );
+  const [failedKeys, setFailedKeys] = useState<Record<string, boolean>>({});
+  const loadedKeysRef = useRef<Set<string>>(new Set(initialIdeas?.length ? [`|${ALL_CITIES}||`] : []));
   const key = `${category}|${city ?? ALL_CITIES}|${dateWindow?.from ?? ""}|${dateWindow?.to ?? ""}`;
   const results = ideas[key];
-  const loading = results === undefined;
+  const failed = failedKeys[key] === true;
+  const loading = results === undefined && !failed;
   const categoryLabel = EVENT_CATEGORIES.find((c) => c.id === category)?.label.toLowerCase();
-  const { featured, rest } = featureMajorEvents(results ?? []);
-  const ordered = [...featured.map((v) => ({ v, featured: true })), ...rest.map((v) => ({ v, featured: false }))];
+  const ordered = useMemo(() => {
+    const { featured, rest } = featureMajorEvents(results ?? []);
+    return [...featured.map((v) => ({ v, featured: true })), ...rest.map((v) => ({ v, featured: false }))];
+  }, [results]);
 
   useEffect(() => {
-    if (ideas[key] !== undefined) return;
+    if (loadedKeysRef.current.has(key)) return;
     let cancelled = false;
     import("@/src/services/events")
       .then(({ searchEventIdeas }) => searchEventIdeas(city ? [city] : CITIES, category || undefined, dateWindow))
-      .catch(() => [] as Venue[])
       .then((r) => {
-        if (!cancelled) setIdeas((prev) => ({ ...prev, [key]: r }));
+        if (cancelled) return;
+        loadedKeysRef.current.add(key);
+        setFailedKeys((prev) => (prev[key] ? { ...prev, [key]: false } : prev));
+        setIdeas((prev) => ({ ...prev, [key]: r }));
+      })
+      .catch(() => {
+        if (!cancelled) setFailedKeys((prev) => ({ ...prev, [key]: true }));
       });
     return () => {
       cancelled = true;
     };
-  }, [city, category, dateWindow, key, ideas]);
+  }, [city, category, dateWindow, key]);
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 md:px-8">
@@ -391,7 +401,7 @@ export function CityIdeas({ onPick, near, initialIdeas }: { onPick: (v: Venue, c
       />
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {loading && [0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-mist" />)}
-        {!loading && results.length === 0 && (
+        {!loading && (results?.length ?? 0) === 0 && (
           <p className="text-[14px] text-slate-500">
             {`Rien trouvé${categoryLabel ? ` en ${categoryLabel}` : ""}${city ? ` à ${city}` : ""}${period ? ` ${period}` : " pour l'instant"}.`} Tape directement le nom de la salle plus haut.
           </p>

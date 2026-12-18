@@ -19,7 +19,8 @@ import { pricesConfig } from "@/src/config/prices";
 /** Operators whose fares we cannot fetch: their leg keeps the local estimate. */
 const UNPRICED_BUS_OPERATORS = new Set(["BlaBlaCar Bus"]);
 
-const inflight = new Map<string, Promise<PriceQuote | null>>();
+const MAX_INFLIGHT = 200;
+const inflight = new Map<string, { promise: Promise<PriceQuote | null>; expiresAt: number }>();
 let fuelPrice: Promise<number> | null = null;
 
 async function getJson<T>(url: string): Promise<T | null> {
@@ -57,15 +58,24 @@ async function apiQuote(path: "train" | "bus", leg: PriceLeg): Promise<PriceQuot
 function quoteSpan(span: MainSpan, leg: PriceLeg): Promise<PriceQuote | null> {
   if (span.mode === "bus" && span.label && UNPRICED_BUS_OPERATORS.has(span.label)) return Promise.resolve(null);
   const key = `${span.mode}|${priceLegKey(leg)}`;
-  let pending = inflight.get(key);
-  if (!pending) {
-    pending = span.mode === "plane" ? flightQuote(leg) : apiQuote(span.mode === "train" ? "train" : "bus", leg);
-    pending.then((q) => {
-      if (!q) inflight.delete(key);
-    });
-    inflight.set(key, pending);
+  const now = Date.now();
+  const cached = inflight.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.promise;
   }
-  return pending;
+  const promise = span.mode === "plane" ? flightQuote(leg) : apiQuote(span.mode === "train" ? "train" : "bus", leg);
+  const entry = { promise, expiresAt: now + pricesConfig.quoteCacheTtl };
+  inflight.delete(key);
+  inflight.set(key, entry);
+  while (inflight.size > MAX_INFLIGHT) {
+    const oldest = inflight.keys().next().value;
+    if (oldest === undefined) break;
+    inflight.delete(oldest);
+  }
+  promise.then((q) => {
+    if (!q && inflight.get(key) === entry) inflight.delete(key);
+  });
+  return promise;
 }
 
 /**

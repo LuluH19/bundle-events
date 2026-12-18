@@ -78,8 +78,9 @@ export async function searchEventsAndVenues(query: string): Promise<EventSearchR
 
   const aliased = resolveVenueAlias(trimmed);
   const searchQuery = aliased ?? trimmed;
+  const term = normalizeName(query);
   const { events: eventBudget, venues: venueBudget } = eventsConfig.searchBudgetMs;
-  const [inCity, eventResult, placeResult] = await Promise.all([
+  const [inCity, eventResult, placeResult, catalog] = await Promise.all([
     aliased
       ? Promise.resolve([] as Venue[])
       : withBudget(eventsInCity(cityFromQuery(searchQuery), eventsConfig.defaultLimit), eventBudget, [] as Venue[]),
@@ -93,10 +94,10 @@ export async function searchEventsAndVenues(query: string): Promise<EventSearchR
       venueBudget,
       NO_RESULT
     ),
+    term.length >= 3 ? catalogIndex() : Promise.resolve(null),
   ]);
-  const term = normalizeName(query);
-  const museums = term.length >= 3
-    ? (await catalogIndex()).museums.filter((m) => normalizeName(m.name).includes(term)).slice(0, eventsConfig.defaultLimit)
+  const museums = catalog
+    ? catalog.museums.filter((m) => normalizeName(m.name).includes(term)).slice(0, eventsConfig.defaultLimit)
     : [];
   const places = [...museums.map(museumVenue), ...placeResult.value];
   return {

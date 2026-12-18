@@ -86,7 +86,7 @@ const object =
       if (err) return err;
     }
     for (const key of Object.keys(v)) {
-      if (key in shape) continue;
+      if (Object.hasOwn(shape, key)) continue;
       if (!extraKeys) return `${path}.${key} is not allowed`;
       const err = bounded(v[key], `${path}.${key}`, depth + 1);
       if (err) return err;

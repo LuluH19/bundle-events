@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { captureEvent } from "@/src/lib/consent";
 import type { RouteOption, TransportMode, TripPreference } from "@/src/types";
 import { optionBadges } from "@/src/utils/algorithms/recommend";
@@ -28,9 +28,9 @@ interface OptionListProps {
 }
 
 export function OptionList({ direction, options, selectedId, loading, pricesLoading, onSelect }: OptionListProps) {
-  const badges = optionBadges(options);
+  const badges = useMemo(() => optionBadges(options), [options]);
   const [modes, setModes] = useState<TransportMode[]>([]);
-  const counts = modeCounts(options);
+  const counts = useMemo(() => modeCounts(options), [options]);
   const active = modes.filter((m) => counts.some((c) => c.mode === m));
   const visible = filterByModes(options, active);
 

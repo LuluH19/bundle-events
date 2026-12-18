@@ -17,6 +17,7 @@ const timeFormat = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "
 
 export function formatCancellationDeadline(iso: string): string {
   const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
   return `${dayFormat.format(d)} à ${timeFormat.format(d).replace(":", "h")}`;
 }
 
@@ -29,10 +30,15 @@ export function hotelConditions(
   if (hotel.refundable === false) {
     cancellation = { label: "Non remboursable", free: false };
   } else if (hotel.refundable && hotel.freeCancellationUntil) {
-    cancellation =
-      new Date(hotel.freeCancellationUntil) > now
-        ? { label: `Annulation gratuite jusqu'au ${formatCancellationDeadline(hotel.freeCancellationUntil)}`, free: true }
-        : { label: "Annulation payante", free: false };
+    const deadline = new Date(hotel.freeCancellationUntil);
+    if (Number.isNaN(deadline.getTime())) {
+      cancellation = { label: "Annulation gratuite", free: true };
+    } else {
+      cancellation =
+        deadline > now
+          ? { label: `Annulation gratuite jusqu'au ${formatCancellationDeadline(hotel.freeCancellationUntil)}`, free: true }
+          : { label: "Annulation payante", free: false };
+    }
   } else if (hotel.refundable) {
     cancellation = { label: "Annulation gratuite", free: true };
   }

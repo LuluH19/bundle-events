@@ -42,7 +42,12 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "Invalid local journey" }, { status: 400 });
   }
 
-  if (haversineDistance(from, to) < 0.5) return Response.json({ segments: [] });
+  if (haversineDistance(from, to) < 0.5) {
+    return Response.json(
+      { segments: [] },
+      { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } }
+    );
+  }
 
   if (sncfConfig.apiKey) {
     const origin = `${from.lng};${from.lat}`;
@@ -57,7 +62,10 @@ export async function GET(request: NextRequest) {
         ...apiCacheConfig.policies.localTransit,
         fetcher: () => fetchTransit(origin, destination),
       });
-      return Response.json({ segments }, { headers: { "X-Cache": status } });
+      return Response.json(
+        { segments },
+        { headers: { "X-Cache": status, "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } }
+      );
     } catch {
       // The client keeps its walking and road alternatives.
     }

@@ -17,7 +17,14 @@ export function priceEstimate(mode: TransportMode, km: number): number {
 }
 
 export function findNearest<T extends { coords: LatLng; id: string }>(point: LatLng, items: T[]): T {
-  return items.reduce((best, item) =>
-    haversineDistance(point, item.coords) < haversineDistance(point, best.coords) ? item : best
-  );
+  let best = items[0];
+  let bestDist = haversineDistance(point, best.coords);
+  for (let i = 1; i < items.length; i++) {
+    const dist = haversineDistance(point, items[i].coords);
+    if (dist < bestDist) {
+      best = items[i];
+      bestDist = dist;
+    }
+  }
+  return best;
 }

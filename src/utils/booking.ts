@@ -109,7 +109,7 @@ export function getBookingLinks(
   dep: Location | null,
   arr: Location | null,
   dateISO: string,
-  opts?: { returnDateISO?: string }
+  opts?: { returnDateISO?: string; roundTripModes?: ReadonlySet<TransportMode> }
 ): BookingLink[] {
   if (!dateISO) return [];
   const date = dateOnly(dateISO);
@@ -128,8 +128,12 @@ export function getBookingLinks(
     const candidates = segs.filter((s) => isLongDistanceTicket(option, mode, s));
     if (!candidates.length) continue;
     const seg = candidates.reduce((a, b) => (b.distanceKm > a.distanceKm ? b : a));
-    const rt = mode === "car" || mode === "walking" ? undefined : returnDate;
-    const link = segmentLink(mode, seg, date, rt);
+    const useReturn =
+      mode !== "car" &&
+      mode !== "walking" &&
+      returnDate &&
+      (!opts?.roundTripModes || opts.roundTripModes.has(mode));
+    const link = segmentLink(mode, seg, date, useReturn ? returnDate : undefined);
     if (link) links.push(link);
   }
 
@@ -163,11 +167,14 @@ export function tripBookingLinks(trip: TripSummary): TripBookingLinks {
   const { outbound, ret, departure, venue, checkin, returnDate, roundTrip } = trip;
   if (!outbound) return { outbound: [], ret: [], roundTripModes: new Set() };
   const retLinks = roundTrip && ret ? getBookingLinks(ret, venue, departure, returnDate) : [];
-  const retModes = new Set(retLinks.filter((l) => l.provider !== "Google Maps").map((l) => l.mode));
-  const combined =
-    roundTrip && ret ? getBookingLinks(outbound, departure, venue, checkin, { returnDateISO: returnDate }).filter((l) => l.roundTrip && retModes.has(l.mode)) : [];
+  const retModes = new Set<TransportMode>(retLinks.filter((l) => l.provider !== "Google Maps").map((l) => l.mode));
+  const outboundLinks = getBookingLinks(outbound, departure, venue, checkin, {
+    returnDateISO: roundTrip && ret ? returnDate : undefined,
+    roundTripModes: retModes,
+  });
+  const combined = outboundLinks.filter((l) => l.roundTrip);
+  const single = outboundLinks.filter((l) => !l.roundTrip);
   const roundTripModes = new Set<string>(combined.map((l) => l.mode));
-  const single = getBookingLinks(outbound, departure, venue, checkin).filter((l) => !roundTripModes.has(l.mode));
   return {
     outbound: [...combined, ...single],
     ret: retLinks.filter((l) => !roundTripModes.has(l.mode)),

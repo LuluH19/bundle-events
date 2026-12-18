@@ -171,31 +171,25 @@ body {
 @keyframes logo-trail-tail {
   from {
     stroke-dashoffset: 42;
-    stroke-width: 3;
   }
   to {
     stroke-dashoffset: -100;
-    stroke-width: 6;
   }
 }
 @keyframes logo-trail-mid {
   from {
     stroke-dashoffset: 24;
-    stroke-width: 5;
   }
   to {
     stroke-dashoffset: -118;
-    stroke-width: 10;
   }
 }
 @keyframes logo-trail-head {
   from {
     stroke-dashoffset: 10;
-    stroke-width: 7;
   }
   to {
     stroke-dashoffset: -132;
-    stroke-width: 14;
   }
 }
 @keyframes logo-star {

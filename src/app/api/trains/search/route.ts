@@ -47,7 +47,10 @@ export async function GET(request: NextRequest) {
       ...policy,
       fetcher: () => fetchJourneys(url, apiKey),
     });
-    return Response.json({ journeys }, { headers: { "X-Cache": status } });
+    return Response.json(
+      { journeys },
+      { headers: { "X-Cache": status, "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } }
+    );
   } catch {
     return Response.json({ journeys: [], degraded: true }, { status: 503 });
   }
@@ -58,6 +61,7 @@ async function fetchJourneys(url: string, apiKey: string) {
     headers: {
       Authorization: `Basic ${btoa(apiKey + ":")}`,
     },
+    signal: AbortSignal.timeout(sncfConfig.timeoutMs),
   });
 
   if (!res.ok) {

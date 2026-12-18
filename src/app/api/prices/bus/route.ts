@@ -10,7 +10,15 @@ export async function GET(request: NextRequest) {
 
   try {
     const quote = await memoize(`bus|${priceLegKey(leg)}`, pricesConfig.quoteCacheTtl, () => flixbusQuote(leg));
-    return Response.json({ quote }, { headers: { "X-Data-Source": "flixbus" } });
+    return Response.json(
+      { quote },
+      {
+        headers: {
+          "X-Data-Source": "flixbus",
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        },
+      }
+    );
   } catch (e) {
     console.warn("[prices/bus] no price:", (e as Error).message);
     return Response.json({ quote: null }, { headers: { "X-Data-Source": "none" } });

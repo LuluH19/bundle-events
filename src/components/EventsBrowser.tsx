@@ -52,20 +52,35 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
   const { dateWindow, period } = dates;
   const [found, setFound] = useState<Record<string, Venue[]>>({});
   const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const [retryTick, setRetryTick] = useState(0);
   const requested = useRef(new Set<string>());
 
   useEffect(() => {
     if (!dateWindow && !category) return;
+    let cancelled = false;
+    const requestedSet = requested.current;
+    const inFlight = new Set<string>();
     const targets = city === ALL_CITIES ? cities : [city];
     for (const c of targets) {
       const key = `${c}|${category}|${dateWindow?.from ?? ""}|${dateWindow?.to ?? ""}`;
-      if (requested.current.has(key)) continue;
-      requested.current.add(key);
+      if (requestedSet.has(key)) continue;
+      requestedSet.add(key);
+      inFlight.add(key);
       searchEventIdeas([c], category || undefined, dateWindow)
-        .then((venues) => setFound((prev) => ({ ...prev, [key]: venues.filter((v) => isInDateWindow(v, dateWindow)) })))
-        .catch(() => setFailed((prev) => ({ ...prev, [key]: true })));
+        .then((venues) => {
+          inFlight.delete(key);
+          if (!cancelled) setFound((prev) => ({ ...prev, [key]: venues.filter((v) => isInDateWindow(v, dateWindow)) }));
+        })
+        .catch(() => {
+          inFlight.delete(key);
+          if (!cancelled) setFailed((prev) => ({ ...prev, [key]: true }));
+        });
     }
-  }, [city, category, dateWindow, cities, failed]);
+    return () => {
+      cancelled = true;
+      for (const key of inFlight) requestedSet.delete(key);
+    };
+  }, [city, category, dateWindow, cities, retryTick]);
 
   const filtering = !!dateWindow || !!category;
   const shown = city === ALL_CITIES ? groups.filter((g) => filtering || g.events.length > 0) : groups.filter((g) => g.city === city);
@@ -108,7 +123,7 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
           const error = failures[i];
           const anchor = cityAnchor(g.city);
           return (
-            <section key={g.city} id={anchor} aria-labelledby={`titre-${anchor}`} className="mt-10 scroll-mt-24">
+            <section key={g.city} id={anchor} aria-labelledby={`titre-${anchor}`} className="mt-10 scroll-mt-24 [content-visibility:auto] [contain-intrinsic-size:auto_140px]">
               <h2 id={`titre-${anchor}`} className="font-display text-[24px] font-extrabold text-ink md:text-[28px]">
                 Événements à {g.city}
               </h2>
@@ -120,6 +135,7 @@ export function EventsBrowser({ groups }: { groups: CityGroup[] }) {
                     onClick={() => {
                       requested.current.delete(keyOf(g));
                       setFailed((prev) => ({ ...prev, [keyOf(g)]: false }));
+                      setRetryTick((n) => n + 1);
                     }}
                     className="font-semibold text-ink underline hover:text-billet"
                   >

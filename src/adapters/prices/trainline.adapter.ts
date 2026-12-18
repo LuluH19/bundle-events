@@ -14,7 +14,11 @@ export type TrainlineSearchResponse = {
   };
 };
 
-const toAmount = (m?: TrainlineMoney) => (m?.amount != null && Number.isFinite(Number(m.amount)) ? Number(m.amount) : null);
+const toAmount = (m?: TrainlineMoney) => {
+  if (m?.amount == null || (typeof m.amount === "string" && m.amount.trim() === "")) return null;
+  const n = Number(m.amount);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
 
 /**
  * Cheapest priced journey (Trainline « Le moins cher »), preferring offers close
@@ -36,7 +40,10 @@ export function parseTrainlineQuote(body: TrainlineSearchResponse, targetISO: st
         if (!prices.length) return null;
         total += Math.min(...prices);
       }
-      const gap = Number.isFinite(target) && j.departAt ? Math.abs(Date.parse(j.departAt) - target) : 0;
+      const depMs = j.departAt ? Date.parse(j.departAt) : NaN;
+      const gap = Number.isFinite(target)
+        ? (Number.isFinite(depMs) ? Math.abs(depMs - target) : Number.MAX_SAFE_INTEGER)
+        : 0;
       return j.sections?.length ? { total, gap } : null;
     })
     .filter((j): j is { total: number; gap: number } => j != null)

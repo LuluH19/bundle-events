@@ -1,7 +1,9 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import { captureEvent } from "@/src/lib/consent";
+import { useMediaQuery } from "@/src/hooks/useMediaQuery";
 import type { BookingKey, BookViewProps, HotelMapItem, RouteOption, TripSummary } from "@/src/types";
 import { bookingLinkPrice, bookingLinkVerb, getHotelBookingLink, tripBookingLinks, type BookingLink } from "@/src/utils/booking";
 import { formatDay, toLocalIso } from "@/src/utils/date";
@@ -179,10 +181,22 @@ function LegCard({
   const { option } = item;
   const journeys = item.key === "outbound" ? trip.outboundTrains : trip.returnTrains;
   const isReturn = item.key === "return";
-  const timing = getLegTiming({
-    option, isReturn, journey: journeys[0], flights: isReturn ? trip.returnFlights : trip.outboundFlights,
-    date: isReturn ? trip.returnDate : trip.checkin, arriveBy: trip.arriveBy, leaveAfter: trip.leaveAfter,
-  });
+  const journey = journeys[0];
+  const flights = isReturn ? trip.returnFlights : trip.outboundFlights;
+  const legDate = isReturn ? trip.returnDate : trip.checkin;
+  const timing = useMemo(
+    () =>
+      getLegTiming({
+        option,
+        isReturn,
+        journey,
+        flights,
+        date: legDate,
+        arriveBy: trip.arriveBy,
+        leaveAfter: trip.leaveAfter,
+      }),
+    [option, isReturn, journey, flights, legDate, trip.arriveBy, trip.leaveAfter],
+  );
   const Icon = option.mode === "bus" ? IconBus : option.mode === "train" ? IconTrain : MODE_ICON[option.mode];
   const color = MODE_COLOR[option.mode];
   return (
@@ -424,15 +438,19 @@ function RoadmapLeg({
   arriveBy?: string;
   leaveAfter?: string;
 }) {
-  const timedSegments = resolveTimedSegments({
-    option,
-    journey,
-    flights,
-    date,
-    isReturn,
-    arriveBy,
-    leaveAfter,
-  });
+  const timedSegments = useMemo(
+    () =>
+      resolveTimedSegments({
+        option,
+        journey,
+        flights,
+        date,
+        isReturn,
+        arriveBy,
+        leaveAfter,
+      }),
+    [option, journey, flights, date, isReturn, arriveBy, leaveAfter],
+  );
   const segments = timedSegments.length > 0 ? timedSegments : option.route.segments;
   const depTime = toLocalIso(segments[0]?.departureTime) ?? undefined;
   const arrTime = toLocalIso(segments[segments.length - 1]?.arrivalTime) ?? undefined;
@@ -621,7 +639,9 @@ function scrollToCard(key: BookingKey) {
 }
 
 export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenPanel, onShare, onAddHotel, onRemoveHotel }: BookViewProps) {
-  const links = tripBookingLinks(trip);
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const [mapOpen, setMapOpen] = useState(false);
+  const links = useMemo(() => tripBookingLinks(trip), [trip]);
   const legs: LegItem[] = [];
   if (trip.outbound) {
     legs.push({ key: "outbound", kind: "Aller", date: formatDay(trip.checkin), option: trip.outbound, links: links.outbound, includedInRoundTrip: false });
@@ -706,17 +726,21 @@ export function BookView({ bundleId, trip, booked, onToggleBooked, onGo, onOpenP
             </div>
           )}
         </div>
-        <details className="overflow-hidden rounded-2xl bg-white ring-1 ring-line lg:hidden">
+        <details
+          open={mapOpen}
+          onToggle={(e) => setMapOpen(e.currentTarget.open)}
+          className="overflow-hidden rounded-2xl bg-white ring-1 ring-line lg:hidden"
+        >
           <summary className="px-4 py-3 text-[14px] font-semibold text-ink">Programme jour par jour et carte</summary>
           <div className="grid gap-3 border-t border-line p-3">
-            <TripMap trip={trip} />
+            {!isDesktop && mapOpen && <TripMap trip={trip} />}
             <Roadmap trip={trip} />
           </div>
         </details>
       </div>
 
       <aside className="hidden lg:grid lg:content-start lg:gap-4">
-        <TripMap trip={trip} />
+        {isDesktop && <TripMap trip={trip} />}
         <Roadmap trip={trip} />
       </aside>
 

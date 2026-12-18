@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { captureEvent } from "@/src/lib/consent";
 import { saveBundleEmail } from "@/src/services/bundles";
 import { useCurrentUser } from "@/src/hooks/useCurrentUser";
@@ -37,6 +37,7 @@ export function SaveBundleModal({ bundleId, step, trip, booked, onClose }: SaveB
     () => false
   );
   const [copied, setCopied] = useState<"" | "ok" | "failed">("");
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [pdfStatus, setPdfStatus] = useState<"idle" | "preparing" | "error">("idle");
   const [qrSrc, setQrSrc] = useState("");
@@ -48,6 +49,13 @@ export function SaveBundleModal({ bundleId, step, trip, booked, onClose }: SaveB
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    },
+    [],
+  );
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -56,7 +64,15 @@ export function SaveBundleModal({ bundleId, step, trip, booked, onClose }: SaveB
     } catch {
       setCopied("failed");
     }
-    setTimeout(() => setCopied(""), 2500);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopied("");
+    }, 2500);
+  };
+
+  const preloadPdf = () => {
+    void import("@/src/components/pdf/BundlePdfDocument").then((m) => m.preloadPdfAssets()).catch(() => {});
   };
 
   const downloadPdf = async () => {
@@ -184,6 +200,8 @@ export function SaveBundleModal({ bundleId, step, trip, booked, onClose }: SaveB
           <button
             type="button"
             onClick={downloadPdf}
+            onPointerEnter={preloadPdf}
+            onFocus={preloadPdf}
             disabled={!link || pdfStatus === "preparing"}
             className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-mist disabled:opacity-40"
           >

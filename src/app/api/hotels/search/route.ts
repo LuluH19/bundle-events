@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import { LiteApiHotelAdapter, OverpassHotelAdapter } from "@/src/adapters/hotels";
 import { apiCacheConfig, overpassConfig } from "@/src/config";
 import { cached, peek, prime, type CacheStatus } from "@/src/lib/api-cache";
@@ -60,7 +60,14 @@ export async function GET(request: NextRequest) {
     if (data.length) {
       const sorted = [...data].sort((a, b) => (a.pricePerNight ?? Infinity) - (b.pricePerNight ?? Infinity));
       // Shared by every search around the venue: a small-radius call must not shrink it.
-      if (status === "miss" && Number(radiusKm) === MAX_RADIUS_KM) void prime("liteapi", venueKey, withoutPrices(sorted), venueHotels.ttlMs).catch(() => {});
+      if (status === "miss" && Number(radiusKm) === MAX_RADIUS_KM) {
+        const primeTask = () => Promise.resolve(prime("liteapi", venueKey, withoutPrices(sorted), venueHotels.ttlMs)).catch(() => {});
+        try {
+          after(primeTask);
+        } catch {
+          void primeTask();
+        }
+      }
       return respond(sorted, "liteapi", status);
     }
   } catch {
@@ -85,7 +92,11 @@ export async function GET(request: NextRequest) {
 }
 
 function respond(hotels: HotelMapItem[], source: string, status: CacheStatus) {
-  return Response.json(hotels, { headers: { "X-Data-Source": source, "X-Cache": status } });
+  const headers: Record<string, string> = { "X-Data-Source": source, "X-Cache": status };
+  if (source !== "none") {
+    headers["Cache-Control"] = "public, s-maxage=300, stale-while-revalidate=600";
+  }
+  return Response.json(hotels, { headers });
 }
 
 // Rates depend on dates: only the hotel itself (name, photo, coords, rating) is reusable.

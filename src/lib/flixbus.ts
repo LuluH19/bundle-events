@@ -1,6 +1,11 @@
 import { haversineDistance } from "@/src/utils/algorithms/geodesic";
+import { pricesConfig } from "@/src/config/prices";
+import { memoize } from "@/src/lib/memo-cache";
 
 export const FLIXBUS_HEADERS = { "User-Agent": "Mozilla/5.0", Accept: "application/json" };
+
+const CITY_ID_TTL_MS = 24 * 60 * 60 * 1000;
+const NOT_FOUND = Symbol("flixbus-city-not-found");
 
 /** FlixBus wants ride dates as DD.MM.YYYY. */
 export function toFlixDate(iso: string): string {
@@ -31,25 +36,32 @@ export function flixbusSearchUrl(departureCity: string, arrivalCity: string, dat
  * name won't do), so we resolve them via their public autocomplete server-side.
  */
 export async function resolveFlixbusCityId(name: string, lat: number, lng: number): Promise<string | null> {
+  const key = `flixbus:city:${name.trim().toLowerCase()}:${lat.toFixed(2)},${lng.toFixed(2)}`;
   try {
-    const url = `https://global.api.flixbus.com/search/autocomplete/cities?q=${encodeURIComponent(
-      name
-    )}&lang=fr&country=FR`;
-    const res = await fetch(url, { headers: FLIXBUS_HEADERS });
-    if (!res.ok) return null;
+    return await memoize(key, CITY_ID_TTL_MS, async () => {
+      const url = `https://global.api.flixbus.com/search/autocomplete/cities?q=${encodeURIComponent(
+        name
+      )}&lang=fr&country=FR`;
+      const res = await fetch(url, {
+        headers: FLIXBUS_HEADERS,
+        signal: AbortSignal.timeout(pricesConfig.timeoutMs),
+      });
+      if (!res.ok) throw new Error(`FlixBus autocomplete HTTP ${res.status}`);
 
-    const data = (await res.json()) as {
-      id: string;
-      location?: { lat: number; lon: number };
-    }[];
-    if (!Array.isArray(data) || !data.length) return null;
+      const data = (await res.json()) as {
+        id: string;
+        location?: { lat: number; lon: number };
+      }[];
+      if (!Array.isArray(data) || !data.length) throw NOT_FOUND;
 
-    const best = data
-      .filter(c => c.id && c.location)
-      .map(c => ({ id: c.id, d: haversineDistance({ lat, lng }, { lat: c.location!.lat, lng: c.location!.lon }) }))
-      .sort((a, b) => a.d - b.d)[0];
+      const best = data
+        .filter(c => c.id && c.location)
+        .map(c => ({ id: c.id, d: haversineDistance({ lat, lng }, { lat: c.location!.lat, lng: c.location!.lon }) }))
+        .sort((a, b) => a.d - b.d)[0];
 
-    return best?.id ?? null;
+      if (!best?.id) throw NOT_FOUND;
+      return best.id;
+    });
   } catch {
     return null;
   }

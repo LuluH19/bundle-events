@@ -108,11 +108,18 @@ export const DEFAULT_OUTBOUND_TIME = "08:00";
 export const DEFAULT_RETURN_TIME = "10:00";
 export const DEFAULT_DAY_TRIP_RETURN_TIME = "18:00";
 
+const parisIsoDateFmt = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 export function parisIsoDate(iso: string | null | undefined): string | undefined {
   if (!iso) return undefined;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return undefined;
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  return parisIsoDateFmt.format(d);
 }
 
 const HOUR_MINUTE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -122,21 +129,32 @@ export function hourMinute(value: string | null | undefined): string | undefined
   return HOUR_MINUTE.test(t) ? t : undefined;
 }
 
+const parisHourMinuteFmt = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
 export function parisHourMinute(iso: string | null | undefined): string | undefined {
   if (!iso || !iso.includes("T")) return undefined;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return undefined;
-  const t = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  const t = parisHourMinuteFmt.format(d);
   return t === "00:00" ? undefined : hourMinute(t);
 }
 
 export const MAX_EVENT_DAYS = 31;
 
 export function eventDays(start?: string, end?: string): string[] {
-  if (!start) return [];
-  const last = end && end >= start ? end : start;
+  const startLocal = toLocalIso(start);
+  if (!startLocal) return [];
+  const first = dateOnly(startLocal);
+  const endLocal = toLocalIso(end);
+  const endDay = endLocal ? dateOnly(endLocal) : undefined;
+  const last = endDay && endDay >= first ? endDay : first;
   const days: string[] = [];
-  for (let day = start; day <= last && days.length < MAX_EVENT_DAYS; day = addDaysIso(day, 1)) days.push(day);
+  for (let day = first; day && day <= last && days.length < MAX_EVENT_DAYS; day = addDaysIso(day, 1)) days.push(day);
   return days;
 }
 
@@ -180,11 +198,18 @@ export function returnSearch(
   return { iso: `${day}T${time}`, represents: "departure" };
 }
 
+const dayFmt = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
 export function formatDay(iso: string): string {
   if (!iso) return "";
   const local = toLocalIso(iso);
   if (!local) return "";
-  const d = new Date(`${local.slice(0, 10)}T00:00`);
+  const d = new Date(Date.UTC(Number(local.slice(0, 4)), Number(local.slice(5, 7)) - 1, Number(local.slice(8, 10))));
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  return dayFmt.format(d);
 }

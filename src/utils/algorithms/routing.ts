@@ -14,23 +14,42 @@ import { fetchRoadRoute } from "@/src/services/road-routing";
 import { mergeSegments, countTransports, dropTrailingWait, segmentMinutes } from "./segments";
 import { removeEmptySegments } from "@/src/utils/algorithms/empty-segments";
 
-const stationCache = new Map<string, DynamicStation[]>();
+const MAX_CACHE_ENTRIES = 200;
 
-export async function fetchNearbyStations(point: LatLng, radiusKm: number = 80): Promise<DynamicStation[]> {
+function setBoundedCache<K, V>(cache: Map<K, V>, key: K, value: V): void {
+  if (!cache.has(key) && cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+}
+
+const stationCache = new Map<string, Promise<DynamicStation[]>>();
+
+export function fetchNearbyStations(point: LatLng, radiusKm: number = 80): Promise<DynamicStation[]> {
   const cacheKey = `${point.lat.toFixed(2)},${point.lng.toFixed(2)},${radiusKm}`;
   const cached = stationCache.get(cacheKey);
   if (cached) return cached;
 
-  try {
-    const res = await fetch(`/api/stations?lat=${point.lat}&lng=${point.lng}&radius=${radiusKm}`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    const stations = data.stations || [];
-    stationCache.set(cacheKey, stations);
-    return stations;
-  } catch {
-    return [];
-  }
+  const run = (async (): Promise<DynamicStation[]> => {
+    try {
+      const res = await fetch(`/api/stations?lat=${point.lat}&lng=${point.lng}&radius=${radiusKm}`);
+      if (!res.ok) {
+        stationCache.delete(cacheKey);
+        return [];
+      }
+      const data = await res.json();
+      const stations: DynamicStation[] = data.stations || [];
+      if (stations.length === 0) stationCache.delete(cacheKey);
+      return stations;
+    } catch {
+      stationCache.delete(cacheKey);
+      return [];
+    }
+  })();
+
+  setBoundedCache(stationCache, cacheKey, run);
+  return run;
 }
 
 function findNearestSorted<T extends { coords: LatLng; id: string }>(point: LatLng, items: T[], count: number = 3): T[] {
@@ -352,7 +371,7 @@ function railJourneyDurationMin(
     if (d == null) railDurationCache.delete(key);
     return d;
   });
-  railDurationCache.set(key, run);
+  setBoundedCache(railDurationCache, key, run);
   return run;
 }
 
@@ -462,7 +481,13 @@ export async function computeMultimodalRoute(
   if (candidates.length === 0) return computeDirectRoute(from, to, "car");
   const results = (await Promise.all(candidates)).filter(Boolean) as RouteResult[];
   if (results.length === 0) return computeDirectRoute(from, to, "car");
-  return results.reduce((best, r) => r.totalDurationMinutes < best.totalDurationMinutes ? r : best);
+  return results.reduce((best, r) => {
+    const rValid = Number.isFinite(r.totalDurationMinutes);
+    const bestValid = Number.isFinite(best.totalDurationMinutes);
+    if (!rValid) return best;
+    if (!bestValid) return r;
+    return r.totalDurationMinutes < best.totalDurationMinutes ? r : best;
+  });
 }
 
 export async function computeRoute(
