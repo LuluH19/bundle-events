@@ -44,7 +44,14 @@ import { PATCH } from "@/src/app/api/bundles/[uuid]/route";
 
 const ctx = { params: Promise.resolve({ uuid: UUID }) };
 const patch = (data: Record<string, unknown>) =>
-  PATCH(new NextRequest(`http://localhost/api/bundles/${UUID}`, { method: "PATCH", body: JSON.stringify({ data }) }), ctx);
+  PATCH(
+    new NextRequest(`http://localhost/api/bundles/${UUID}`, {
+      method: "PATCH",
+      body: JSON.stringify({ data }),
+      headers: { origin: "http://localhost", host: "localhost" },
+    }),
+    ctx,
+  );
 
 beforeEach(() => {
   store.exists = true;

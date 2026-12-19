@@ -120,7 +120,7 @@ export function SignupRequestForm({ onSwitch }: { onSwitch: (m: AuthMode) => voi
     return (
       <div className="flex flex-col gap-4">
         <SentNotice>
-          C&apos;est envoyé à <strong>{email}</strong>. Ouvre l&apos;e-mail de Bundle Events et clique sur le lien pour choisir ton pseudo et ton
+          C&apos;est envoyé à <strong className="ph-no-capture">{email}</strong>. Ouvre l&apos;e-mail de Bundle Events et clique sur le lien pour choisir ton pseudo et ton
           mot de passe. Pense à regarder tes spams.
         </SentNotice>
         <Switch>
@@ -170,7 +170,7 @@ export function ForgotForm({ onSwitch }: { onSwitch: (m: AuthMode) => void }) {
     return (
       <div className="flex flex-col gap-4">
         <SentNotice>
-          Si un compte existe pour <strong>{email}</strong>, tu vas recevoir un lien pour choisir un nouveau mot de passe. Pense à regarder tes spams.
+          Si un compte existe pour <strong className="ph-no-capture">{email}</strong>, tu vas recevoir un lien pour choisir un nouveau mot de passe. Pense à regarder tes spams.
         </SentNotice>
         <Switch>
           <SwitchButton onClick={() => onSwitch("login")}>Retour à la connexion</SwitchButton>

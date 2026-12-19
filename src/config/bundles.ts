@@ -20,6 +20,8 @@ export const bundlesConfig = {
   maxDepth: 12,
   /** Creations per client IP and per server instance (in memory, best effort). */
   createPerIp: { max: 20, windowMs: 10 * MIN },
+  /** Updates per client IP and per server instance (in memory, best effort). */
+  patchPerIp: { max: 60, windowMs: 5 * MIN },
   /** Creations per UTC day for the whole site, counted in Supabase `api_usage` (shared by every instance). */
   dailyCreateLimit: positiveInt(process.env.BUNDLES_DAILY_CREATE_LIMIT, 5000),
   /** Recap emails per UTC day for the whole site: keeps part of the Brevo quota for sign-up and password emails. */

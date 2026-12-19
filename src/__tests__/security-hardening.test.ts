@@ -3,6 +3,8 @@ import { NextRequest } from "next/server";
 
 const calls: { op: string; args: unknown[] }[] = [];
 let updateRows: { uuid: string }[] = [{ uuid: "x" }];
+let bundleOwnerId: string | null = null;
+let currentUser: { id: string; email: string | null } | null = null;
 let dailyTotal = 1;
 
 function chain() {
@@ -13,7 +15,10 @@ function chain() {
       return q;
     };
   }
-  q.maybeSingle = async () => ({ data: { uuid: "x", data: { venue: { name: "Concert" }, checkin: "2099-05-01", roundTrip: false } }, error: null });
+  q.maybeSingle = async () => ({
+    data: { uuid: "x", user_id: bundleOwnerId, data: { venue: { name: "Concert" }, checkin: "2099-05-01", roundTrip: false } },
+    error: null,
+  });
   q.single = async () => ({ data: { uuid: "x" }, error: null });
   q.then = (resolve: (v: unknown) => void) => resolve({ data: updateRows, error: null });
   return q;
@@ -25,7 +30,7 @@ vi.mock("@/src/lib/supabase/server", () => ({
 }));
 vi.mock("@/src/lib/supabase/session", async (original) => ({
   ...(await original<typeof import("@/src/lib/supabase/session")>()),
-  getCurrentUser: async () => null,
+  getCurrentUser: async () => currentUser,
 }));
 vi.mock("@/src/lib/email", () => ({ sendBundleLinkEmail }));
 vi.mock("@/src/lib/posthog-logs", () => ({ flushPostHogLogs: async () => {}, logBundleLinkEmailRequested: () => {}, logBundleCreated: () => {} }));
@@ -48,6 +53,8 @@ const request = (path: string, method: string, body: unknown, headers: Record<st
 beforeEach(() => {
   calls.length = 0;
   updateRows = [{ uuid: "x" }];
+  bundleOwnerId = null;
+  currentUser = null;
   dailyTotal = 1;
   sendBundleLinkEmail.mockClear();
   resetRateLimits();
@@ -63,7 +70,10 @@ describe("trip save time", () => {
 
   it("stores the corrected time and can overwrite a stored time from the future", async () => {
     const before = Date.now();
-    const res = await PATCH(request("/api/bundles/x", "PATCH", { data: { savedAt: Number.MAX_SAFE_INTEGER } }), ctx);
+    const res = await PATCH(
+      request("/api/bundles/x", "PATCH", { data: { savedAt: Number.MAX_SAFE_INTEGER } }, { origin: "https://site.test" }),
+      ctx,
+    );
     expect(res.status).toBe(200);
     const stored = (calls.find((c) => c.op === "update")!.args[0] as { data: { savedAt: number } }).data.savedAt;
     expect(stored).toBeGreaterThanOrEqual(before);
@@ -71,6 +81,19 @@ describe("trip save time", () => {
     const limit = /data->>savedAt\.gt\.(\d+)$/.exec(calls.find((c) => c.op === "or")!.args[0] as string)![1];
     // Postgres compares these as text.
     for (const locked of ["9", "9.5", String(Number.MAX_SAFE_INTEGER)]) expect(locked > limit).toBe(true);
+  });
+
+  it("checks origin and owner on trip updates", async () => {
+    expect((await PATCH(request("/api/bundles/x", "PATCH", { data: { checkin: "2099-05-01" } }, { origin: "https://other.test" }), ctx)).status).toBe(403);
+
+    bundleOwnerId = "owner-1";
+    expect((await PATCH(request("/api/bundles/x", "PATCH", { data: { checkin: "2099-05-01" } }, { origin: "https://site.test" }), ctx)).status).toBe(403);
+
+    currentUser = { id: "other-2", email: "other@example.fr" };
+    expect((await PATCH(request("/api/bundles/x", "PATCH", { data: { checkin: "2099-05-01" } }, { origin: "https://site.test" }), ctx)).status).toBe(403);
+
+    currentUser = { id: "owner-1", email: "owner@example.fr" };
+    expect((await PATCH(request("/api/bundles/x", "PATCH", { data: { checkin: "2099-05-01" } }, { origin: "https://site.test" }), ctx)).status).toBe(200);
   });
 });
 
@@ -81,6 +104,7 @@ describe("recap email", () => {
     expect((await save()).status).toBe(200);
     const update = calls.findIndex((c) => c.op === "update");
     expect(calls.slice(update)).toContainEqual({ op: "is", args: ["email", null] });
+    expect(calls.slice(update)).toContainEqual({ op: "is", args: ["user_id", null] });
     expect(sendBundleLinkEmail).toHaveBeenCalledOnce();
   });
 

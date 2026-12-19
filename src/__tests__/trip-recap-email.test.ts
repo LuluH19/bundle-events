@@ -9,7 +9,7 @@ vi.mock("@/src/lib/supabase/server", () => ({
   getSupabaseAdmin: () => ({
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row.data ? { uuid: UUID, data: row.data } : null, error: null }) }) }),
-      update: () => ({ eq: () => ({ is: async () => ({ error: null }) }) }),
+      update: () => ({ eq: () => ({ is: () => ({ is: async () => ({ error: null }) }) }) }),
     }),
   }),
 }));

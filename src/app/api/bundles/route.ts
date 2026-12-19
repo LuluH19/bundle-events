@@ -4,12 +4,16 @@ import { getCurrentUser } from "@/src/lib/supabase/session";
 import { flushPostHogLogs, logBundleCreated } from "@/src/lib/posthog-logs";
 import { allowRequest, clientIp, underDailyLimit } from "@/src/lib/rate-limit";
 import { bundlesConfig } from "@/src/config";
+import { sameOrigin } from "@/src/utils/auth";
 import { normalizeSavedAt, validateBundleData } from "@/src/utils/bundle-validation";
 import { readJsonBody } from "@/src/utils/request-body";
 
 const tooMany = () => Response.json({ error: "Too many bundles created, try again later" }, { status: 429 });
 
 export async function POST(request: NextRequest) {
+  if (!sameOrigin(request.headers.get("origin"), request.headers.get("host"))) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { max, windowMs } = bundlesConfig.createPerIp;
   if (!allowRequest(`bundles:create:${clientIp(request)}`, max, windowMs)) return tooMany();
 

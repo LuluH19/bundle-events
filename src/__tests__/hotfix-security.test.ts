@@ -79,12 +79,18 @@ describe("/api/bundles/[uuid]", () => {
   it("answers 404 when PATCH matches no row", async () => {
     db.missing = true;
     const body = JSON.stringify({ data: { checkin: "2026-12-01" } });
-    const res = await patchBundle(req(`/api/bundles/${UUID}`, { method: "PATCH", body }), ctx(UUID));
+    const res = await patchBundle(
+      req(`/api/bundles/${UUID}`, { method: "PATCH", body, headers: { origin: "http://localhost", host: "localhost" } }),
+      ctx(UUID),
+    );
     expect(res.status).toBe(404);
   });
 
   it("rejects an array as bundle data", async () => {
-    const res = await patchBundle(req(`/api/bundles/${UUID}`, { method: "PATCH", body: '{"data":[]}' }), ctx(UUID));
+    const res = await patchBundle(
+      req(`/api/bundles/${UUID}`, { method: "PATCH", body: '{"data":[]}', headers: { origin: "http://localhost", host: "localhost" } }),
+      ctx(UUID),
+    );
     expect(res.status).toBe(400);
   });
 
