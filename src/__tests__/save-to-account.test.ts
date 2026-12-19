@@ -21,14 +21,16 @@ vi.mock("@/src/lib/supabase/server", () => ({
       update: (values: { user_id: string }) => ({
         eq: () => ({
           is: () => ({
-            select: async () => {
-              if (row && row.user_id === null) {
-                updates.push(values);
-                row = { ...row, user_id: values.user_id };
-                return { data: [{ uuid: UUID }], error: null };
-              }
-              return { data: [], error: null };
-            },
+            is: () => ({
+              select: async () => {
+                if (row && row.user_id === null && row.email === null) {
+                  updates.push(values);
+                  row = { ...row, user_id: values.user_id };
+                  return { data: [{ uuid: UUID }], error: null };
+                }
+                return { data: [], error: null };
+              },
+            }),
           }),
         }),
       }),
@@ -55,6 +57,7 @@ describe("accountBundleStatus", () => {
   it("only lets an unowned trip be claimed", () => {
     expect(accountBundleStatus({ user_id: null, email: null }, me)).toEqual({ saved: false, claimable: true });
     expect(accountBundleStatus({ user_id: "someone", email: null }, me)).toEqual({ saved: false, claimable: false });
+    expect(accountBundleStatus({ user_id: null, email: "other@exemple.fr" }, me)).toEqual({ saved: false, claimable: false });
   });
 });
 
@@ -90,6 +93,11 @@ describe("/api/me/bundles/[uuid]", () => {
     const res = await POST(req("POST"), ctx());
     expect(res.status).toBe(409);
     expect(row.user_id).toBe("someone");
+
+    row = { user_id: null, email: "other@exemple.fr" };
+    const res2 = await POST(req("POST"), ctx());
+    expect(res2.status).toBe(409);
+    expect(row.user_id).toBeNull();
   });
 
   it("refuses anonymous users, other origins and unknown trips", async () => {

@@ -11,6 +11,7 @@ vi.mock("@/src/lib/supabase/server", () => ({
   getSupabaseAdmin: () => ({
     rpc: () => ({ abortSignal: async () => ({ data: db.usage, error: null }) }),
     from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { uuid: UUID, user_id: null }, error: null }) }) }),
       insert: (row: unknown) => {
         db.insert(row);
         return { select: () => ({ single: async () => ({ data: { uuid: UUID }, error: null }) }) };
@@ -84,13 +85,31 @@ const snapshot: BundleSnapshot = {
 };
 
 const post = (body: string, headers: Record<string, string> = {}) =>
-  createBundle(new NextRequest("http://localhost/api/bundles", { method: "POST", body, headers }));
-const patch = (body: string) =>
-  patchBundle(new NextRequest(`http://localhost/api/bundles/${UUID}`, { method: "PATCH", body }), ctx);
+  createBundle(
+    new NextRequest("http://localhost/api/bundles", {
+      method: "POST",
+      body,
+      headers: { origin: "http://localhost", host: "localhost", ...headers },
+    }),
+  );
+const patch = (body: string, headers: Record<string, string> = {}) =>
+  patchBundle(
+    new NextRequest(`http://localhost/api/bundles/${UUID}`, {
+      method: "PATCH",
+      body,
+      headers: { origin: "http://localhost", host: "localhost", ...headers },
+    }),
+    ctx,
+  );
 
 describe("validateBundleData", () => {
   it("accepts a full snapshot", () => {
     expect(validateBundleData(snapshot)).toEqual({ ok: true, data: snapshot });
+    const withPhoto = {
+      ...snapshot,
+      selectedHotel: { ...snapshot.selectedHotel!, photo: "https://static.cupid.travel/hotels/123.jpg" },
+    };
+    expect(validateBundleData(withPhoto).ok).toBe(true);
   });
 
   it("accepts a long car route with full geometry", () => {
@@ -120,6 +139,7 @@ describe("validateBundleData", () => {
     ["a malformed point", { ...snapshot, outboundOption: { ...option, route: { ...option.route, segments: [{ ...option.route.segments[0], coordinates: [[1, "2"]] }] } } }],
     ["a string that is too long", { ...snapshot, checkin: "x".repeat(41) }],
     ["an over-long extra string", { ...snapshot, outboundOption: { ...option, note: "x".repeat(bundlesConfig.maxStringLength + 1) } }],
+    ["an invalid hotel image URL", { ...snapshot, selectedHotel: { ...snapshot.selectedHotel!, photo: "https://other.example/p.png" } }],
     ["an array", []],
     ["null", null],
   ])("rejects %s", (_label, data) => {

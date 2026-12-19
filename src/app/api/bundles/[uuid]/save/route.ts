@@ -61,13 +61,14 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     return Response.json(TOO_MANY_TODAY, { status: 429 });
   }
 
-  // `email` puts the trip in that account's « Mes voyages »: only the first address is kept, so
-  // sending the trip to a friend never takes it away from the person who saved it.
+  // `email` puts the trip in that account's « Mes voyages »: only kept when unowned, so
+  // sending the trip to a friend never takes it away or attaches it to another account.
   const { error: updateError } = await supabase
     .from("bundles")
     .update({ email })
     .eq("uuid", uuid)
-    .is("email", null);
+    .is("email", null)
+    .is("user_id", null);
 
   if (updateError) {
     console.error("[bundles] email update failed:", updateError.message);

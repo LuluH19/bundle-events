@@ -176,6 +176,21 @@ const routeOption = object(
   { extraKeys: true }
 );
 
+const hotelPhoto: Check = (v, path, depth) => {
+  const err = str()(v, path, depth);
+  if (err) return err;
+  if (v === "") return null;
+  try {
+    const url = new URL(v as string);
+    if (url.protocol === "https:" && url.hostname === "static.cupid.travel" && url.pathname.startsWith("/hotels/")) {
+      return null;
+    }
+  } catch {
+    // invalid URL
+  }
+  return `${path} must be a valid hotel image URL`;
+};
+
 const hotel = object(
   {
     id: req(str()),
@@ -186,7 +201,7 @@ const hotel = object(
     website: opt(str()),
     phone: opt(str()),
     type: opt(str()),
-    photo: opt(str()),
+    photo: opt(hotelPhoto),
     pricePerNight: opt(num),
     currency: opt(str()),
     rating: opt(num),

@@ -50,6 +50,7 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     .update({ user_id: user.id })
     .eq("uuid", uuid)
     .is("user_id", null)
+    .is("email", null)
     .select("uuid");
   if (error) {
     console.error("[me/bundles/uuid] claim failed:", error.message);

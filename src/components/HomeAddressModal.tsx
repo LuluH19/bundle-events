@@ -87,7 +87,7 @@ export function HomeAddressModal({ open, current, onClose }: HomeAddressModalPro
       </p>
 
       {current && (
-        <div className="mt-5 flex items-center gap-3 rounded-xl bg-page px-3 py-2.5">
+        <div className="ph-no-capture mt-5 flex items-center gap-3 rounded-xl bg-page px-3 py-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink text-white">
             <IconHome size={18} />
           </span>
@@ -104,7 +104,7 @@ export function HomeAddressModal({ open, current, onClose }: HomeAddressModalPro
           {current ? "Nouvelle adresse" : "Ton adresse"}
         </label>
         {choice ? (
-          <div className="flex items-center gap-3 rounded-xl border border-ink bg-white px-4 py-3">
+          <div className="ph-no-capture flex items-center gap-3 rounded-xl border border-ink bg-white px-4 py-3">
             <IconPin size={16} className="shrink-0 text-billet" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-semibold text-ink">{choice.label}</span>
@@ -128,7 +128,7 @@ export function HomeAddressModal({ open, current, onClose }: HomeAddressModalPro
           />
         )}
         {showList && (
-          <ul id="home-address-list" role="listbox" aria-busy={searching} className="grid gap-1 rounded-xl bg-white p-1.5 ring-1 ring-line">
+          <ul id="home-address-list" role="listbox" aria-busy={searching} className="ph-no-capture grid gap-1 rounded-xl bg-white p-1.5 ring-1 ring-line">
             {searching && results.length === 0 && (
               <li role="presentation" className="px-3 py-2 text-[13px] text-slate-500">
                 Recherche…

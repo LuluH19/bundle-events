@@ -239,7 +239,7 @@ export function SaveBundleModal({ bundleId, step, trip, booked, onClose }: SaveB
             <p className="text-[13px] text-ember-ink">
               {sent ? (
                 <>
-                  Ton voyage complet est parti à <strong>{email}</strong> : trajets, hôtel, prix et liens pour réserver. Pense à vérifier tes spams.
+                  Ton voyage complet est parti à <strong className="ph-no-capture">{email}</strong> : trajets, hôtel, prix et liens pour réserver. Pense à vérifier tes spams.
                 </>
               ) : (
                 <>Ton e-mail est enregistré. En attendant, utilise le lien ci-dessus pour retrouver ton voyage.</>
